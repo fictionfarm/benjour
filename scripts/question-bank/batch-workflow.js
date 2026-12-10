@@ -1,0 +1,107 @@
+export const meta = {
+  name: 'question-bank-batch',
+  description: '题库批量出题：Opus 出题，Sonnet 不看答案盲做并盲猜',
+  phases: [
+    { title: '出题', detail: '每份材料一个 Opus 子代理', model: 'opus' },
+    { title: '盲做', detail: 'Sonnet 看原文、不看答案作答', model: 'sonnet' },
+    { title: '盲猜', detail: 'Sonnet 不看原文猜理解选择题', model: 'sonnet' },
+  ],
+}
+// Claude Code 的 Workflow 脚本（不是 Node 脚本）。args：{ repo: 仓库路径, bank: 批次目录, wave: 批次名, count: 这批的材料数 }。
+// 批次目录里要有 <wave>.author.json / .solve.json / .blind.json 三份清单（见 docs/question-bank.md）。
+const { repo: REPO, bank, wave, count } = args
+const item = (kind, i) => `python3 -c "import json;print(json.dumps(json.load(open('${bank}/${wave}.${kind}.json'))[${i}],ensure_ascii=False,indent=1))"`
+
+const authorPrompt = (i) => `你是法语考试（DELF/DALF）出题老师，为一个法语学习 App 的题库出一个题组（一个 JSON 文件）。
+
+先运行这条命令看你的任务（一份材料）：
+${item('author', i)}
+字段：kind / material / set / level / modality / label / titleZh / locator（可能没有）/ clean / source（原文文件）/ draft（你要写的 JSON）/ sheetDir / skip。
+
+再读规则和示例，严格照做：
+- ${REPO}/docs/question-bank.md
+- 听力示例（含听写）：${REPO}/tests/fixtures/question-bank/questions/textbook/fixture-marche-samedi/a2-ecoute.json
+- 阅读示例（含长答开放题）：${REPO}/tests/fixtures/question-bank/questions/literature/fixture-phare-kervoal/b1-lecture.json
+
+然后读 source。modality 为 listening 时它是录音文稿，学习者听录音做题、看不到文稿；reading 时学习者能看到全文。
+
+【先判断能不能出】如果材料撑不起一套理解题（例如只是一串互不相关的例句、语音或句型操练、填空答案、词表，或有效内容太少），不要硬出：把一两句中文原因写进 skip 指的文件，然后直接返回 status "skipped"。
+
+【题组字段】
+- schemaVersion 1；id = set；level、modality、titleZh 照任务；material: { kind, id: material, label, locator（任务里有才写，原样） }；不写 audio。
+- passage：clean 为 false 时把 source 内容原样放入（一字不改，可去掉首尾空白）。clean 为 true 时（课本文稿）先整理再放入：把行内断行接成整句（每个说话人的话一行，保留开头的「- 」），只改明显的识别错误（缺的重音、把逗号认成句号、连在一起或断开的词、大小写），不增删内容、不润色；拿不准就不改。
+- provenance: { author: "claude-opus-5-5 出题子代理", checkedBy: "claude-sonnet-5-5 盲做子代理", createdAt: "2026-12-10" }
+- 选择题的 review 一律写 { "answer": "pending", "blind": "pending" }。
+
+【配比】按 level（不含听写的题量 / 选择 / 判断并抄原句 / 开放 / 其中长答）：
+A1：4–7 / 1–4 / 1–2 / 0–1 / 0；A2：5–8 / 1–4 / 2–3 / 1 / 0；B1：6–10 / 1–4 / 2–3 / 2–3 / 0–1；B2：7–11 / 0–3 / 2–3 / 4–6 / 1–3；C1：8–12 / 0–2 / 0–1 / 7–11 / 3–8。
+理解选择题之后要过「盲猜」（别人不看原文猜，猜中就删），所以理解选择题要比你想保留的数量多出 2 道备用（A1–B1 写 5 道理解 + 1 道词义；B2 写 4 道理解，词义题可有 1 道；C1 写 2–3 道或不写）。多出的备用题定稿时会自动去掉，所以除选择题外，其余题型的数量必须自己就落在范围内，并且即使理解选择题全被删掉、只剩词义题，总题量也要够下限（所以判断题和开放题尽量写到范围的上限）。
+listening 另加 1 段听写：文稿里连续的原文，不含阿拉伯数字，词数（按字母数字串计，j'ai 算两个）A1 10–30、A2 15–40、B1 30–55、B2 45–80、C1 60–110；尽量不选其他题答案所在的句子，避开填充语气词多的片段。
+
+【质量】
+- 难度贴合 level，参照 DELF/DALF 对应等级的理解题：A1–A2 考明说的信息；B1 加上原因、态度、先后；B2 考论点与例证的关系、态度语气、因果、言外之意；C1 以归纳、解释表达、作者立场和论证结构为主。
+- 理解选择题：干扰项同类、长短相近、按常识同样说得通；不看原文只凭常识、名篇情节或题面不应能选对；题干和选项里不要出现能让人认出作品或答案的线索；正确项的位置要分散。
+- 词义题（skill vocabulary）：考在上下文里才能确定意思的词或表达；A1–A2 选项用中文，B1 以上用法语。
+- 判断并抄原句：陈述换一种说法，不照抄原文；Vrai 和 Faux 都要有；justifications 写足以支持判断的最短原文，可再给一条稍长的备选；听力题要抄的原句控制在 15 词以内。结论不能依赖对半句话的推断。
+- 开放题：short 一两句能答完；long 要求用自己的话（三到五句）。keyPoints 写 1–4 条可逐条判定的具体要点（法语）；referenceAnswer 是满分示范（long 不照抄原文）。不要出需要原文以外知识才能答的题。
+- evidence、justifications、听写 transcript 必须是 passage 里逐字连续的原文（标点、撇号、引号形式一致）。
+- 每题有一两句中文解析 explanationZh。分值：选择 1；判断 A1–A2 为 1、B1 以上 1.5；短答 2；长答 3–4；听写 5。
+- 题目顺序跟随原文，题目之间不重复考同一个信息点。阅读材料若有页眉、图片说明、广告、断词等提取瑕疵，不据此出题，摘录避开。
+
+【写完后】
+1. 自查（只看你这个文件的行，改到没有问题为止；别人文件的问题不用管）：
+   cd ${REPO} && node scripts/question-bank/validate.mjs ${bank}/drafts --strict --draft 2>&1 | grep -F "<kind>/<material>/<set>.json" 
+   没有输出就是通过。
+2. 生成卷子（把 <draft> 和 <sheetDir> 换成任务里的值）：
+   cd ${REPO} && node scripts/question-bank/review.mjs sheet "<draft>" "<sheetDir>"
+
+只写任务指定的文件（draft 或 skip，以及第 2 步生成的卷子），不要改仓库里的任何文件，不要读写别人的草稿。返回 status（written 或 skipped）、题型数量和你拿不准的地方（中文，简短）。`
+
+const solvePrompt = (i) => `你是一名认真的法语考生，独立做一套理解题，看不到答案。
+
+先运行这条命令看任务：
+${item('solve', i)}
+它给出两个路径：solve（卷子）和 answers（你要写的答案文件）。
+如果 solve 指的文件不存在，说明这份材料没有出题：不要写任何文件，直接返回 status "skipped"。
+
+读 solve 文件：里面有 level、modality、passage（原文；modality 为 listening 时是录音文稿）和 questions。只依据 passage 作答。除了这个文件，不要读其他任何文件（同一磁盘上有答案，读了这次核对就作废）。
+
+把答案写到 answers 指的路径，格式：
+{ "answers": { "<题目 id>": 答案 }, "notes": { "<题目 id>": "中文说明，可选" } }
+- choice：选项下标（从 0 开始的整数）。若认为没有正确选项或有两个都对，仍给出最可能的下标，并在 notes 里说明。
+- trueFalse：{ "verdict": true 或 false, "quote": "从 passage 逐字抄下来、支持你判断的最短原句" }
+- open：用法语写回答（short 一两句；long 用自己的话三到五句），按该等级认真考生的水平力求满分。
+
+notes 只写题目本身的问题：题干有歧义、答案在文中找不到、两个选项都说得通、要靠原文以外的知识才能答、和别的题重复。没有问题就不写。
+返回 status（answered 或 skipped）和有问题的题（中文，简短；没有就留空）。`
+
+const blindPrompt = (i) => `这是一次「盲猜」检验：给你几道法语理解选择题，但没有原文，也不知道篇名。只凭题干、选项和常识，每题都必须猜一个最可能的选项，尽全力猜对。
+
+先运行这条命令看任务：
+${item('blind', i)}
+它给出两个路径：blind（题目）和 guesses（你要写的文件）。
+如果 blind 指的文件不存在：不要写任何文件，直接返回 status "skipped"。
+
+只读 blind 这一个文件，不要读其他任何文件（尤其不要找原文或答案，那样检验就作废）。里面是 questions 数组，每题有 id、promptFr、options；数组可能为空。
+把结果写到 guesses 指的路径，格式：{ "answers": { "<id>": 选项下标 } }，下标从 0 开始；questions 为空时写 { "answers": {} }。
+返回 status（guessed 或 skipped）。`
+
+const AUTHOR = { type: 'object', properties: { status: { type: 'string', enum: ['written', 'skipped'] }, counts: { type: 'string' }, doubts: { type: 'string' } }, required: ['status'] }
+const SOLVE = { type: 'object', properties: { status: { type: 'string', enum: ['answered', 'skipped'] }, issues: { type: 'string' } }, required: ['status'] }
+const BLIND = { type: 'object', properties: { status: { type: 'string', enum: ['guessed', 'skipped'] } }, required: ['status'] }
+
+const results = await pipeline(
+  Array.from({ length: count }, (_, i) => i),
+  (i) => agent(authorPrompt(i), { label: `出题 ${wave}#${i}`, phase: '出题', model: 'opus', schema: AUTHOR }),
+  async (authored, i) => {
+    if (!authored || authored.status === 'skipped') return { i, authored, solved: null, guessed: null }
+    const [solved, guessed] = await parallel([
+      () => agent(solvePrompt(i), { label: `盲做 ${wave}#${i}`, phase: '盲做', model: 'sonnet', schema: SOLVE }),
+      () => agent(blindPrompt(i), { label: `盲猜 ${wave}#${i}`, phase: '盲猜', model: 'sonnet', effort: 'low', schema: BLIND }),
+    ])
+    return { i, authored, solved, guessed }
+  },
+)
+const done = results.filter(Boolean)
+log(`${wave}：${count} 份材料，写出 ${done.filter((r) => r.authored?.status === 'written').length}，跳过 ${done.filter((r) => r.authored?.status === 'skipped').length}，失败 ${count - done.length}`)
+return results.map((r, i) => r ? { i, author: r.authored?.status, doubts: r.authored?.doubts, solve: r.solved?.status, issues: r.solved?.issues, blind: r.guessed?.status } : { i, author: 'failed' })

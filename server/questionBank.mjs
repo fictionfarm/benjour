@@ -34,13 +34,13 @@ const SEGMENT = /^[a-z0-9][a-z0-9-]{0,99}$/u
 /**
  * 每份材料（一篇文档或一段录音）的题量，参照 DELF/DALF 对应等级一篇文档的题量。
  * A1–B1：选择和判断为主，少量开放题；B2：开放题增多；C1：开放题为主，选择题最多 2 道热身。
- * `open.long` 是开放题里长答的下限。听力题组另加 1 段听写。
+ * 选择题的下限定得低：理解选择题要过盲猜，被猜中的删掉后宁可少，不拿猜得中的题凑数。听力题组另加 1 段听写。
  */
 export const BANK_BLUEPRINT = Object.freeze({
-  A1: { total: [5, 7], choice: [2, 4], trueFalse: [1, 2], open: [0, 1], longOpen: [0, 0] },
-  A2: { total: [6, 8], choice: [2, 4], trueFalse: [2, 3], open: [1, 1], longOpen: [0, 0] },
-  B1: { total: [7, 10], choice: [2, 4], trueFalse: [2, 3], open: [2, 3], longOpen: [0, 1] },
-  B2: { total: [8, 11], choice: [1, 3], trueFalse: [2, 3], open: [4, 6], longOpen: [1, 3] },
+  A1: { total: [4, 7], choice: [1, 4], trueFalse: [1, 2], open: [0, 1], longOpen: [0, 0] },
+  A2: { total: [5, 8], choice: [1, 4], trueFalse: [2, 3], open: [1, 1], longOpen: [0, 0] },
+  B1: { total: [6, 10], choice: [1, 4], trueFalse: [2, 3], open: [2, 3], longOpen: [0, 1] },
+  B2: { total: [7, 11], choice: [0, 3], trueFalse: [2, 3], open: [4, 6], longOpen: [1, 3] },
   C1: { total: [8, 12], choice: [0, 2], trueFalse: [0, 1], open: [7, 11], longOpen: [3, 8] },
 })
 export const BANK_DICTATION_WORDS = Object.freeze({ A1: [10, 30], A2: [15, 40], B1: [30, 55], B2: [45, 80], C1: [60, 110] })

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 批量出题的取材：把固定材料切成「一份材料一个题组」，导出原文和任务清单。只读内容库，不调用模型。
-// 用法：node scripts/question-bank/jobs.mjs <内容库> <输出目录> [--only literature,textbook,edito,cahiers] [--issue <期刊 id>]
-// 输出：<输出目录>/sources/<种类>/<材料>/<题组>.txt（原文，私有，别放进仓库）和 <输出目录>/jobs.json。
+// 用法：node scripts/question-bank/jobs.mjs <内容库> <输出目录> [--only literature,textbook,edito,cahiers] [--issue <期刊 id>] [--wave-size 72]
+// 输出：<输出目录>/sources/<种类>/<材料>/<题组>.txt（原文，私有，别放进仓库）、<输出目录>/jobs.json，以及每批的 waveN.author.json / .solve.json / .blind.json。
 // 取材规则写在下面各段的注释里；杂志默认不取，要 --only cahiers。
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -84,6 +84,18 @@ if (only.has('cahiers')) {
 }
 
 await writeFile(join(out, 'jobs.json'), `${JSON.stringify(jobs, null, 1)}\n`)
+// 分批：每批三份分开的清单，出题者、盲做者、盲猜者各看各的（盲做和盲猜的清单里没有草稿路径）。
+const size = Number(option('--wave-size') ?? 72)
+for (let wave = 0; wave * size < jobs.length; wave++) {
+  const batch = jobs.slice(wave * size, (wave + 1) * size)
+  const sheets = (job) => join(out, 'sheets', job.kind, job.material)
+  const lists = {
+    author: batch.map((job) => ({ ...job, sheetDir: sheets(job), skip: job.draft.replace(/\.json$/u, '.skip.txt') })),
+    solve: batch.map((job) => ({ solve: join(sheets(job), `${job.set}.solve.json`), answers: join(sheets(job), `${job.set}.answers.json`) })),
+    blind: batch.map((job) => ({ blind: join(sheets(job), `${job.set}.blind.json`), guesses: join(sheets(job), `${job.set}.guesses.json`) })),
+  }
+  for (const [name, list] of Object.entries(lists)) await writeFile(join(out, `wave${wave + 1}.${name}.json`), `${JSON.stringify(list, null, 1)}\n`)
+}
 const tally = {}
 for (const job of jobs) tally[`${job.kind} ${job.level}`] = (tally[`${job.kind} ${job.level}`] ?? 0) + 1
 console.log(`共 ${jobs.length} 份材料：${Object.entries(tally).map(([key, count]) => `${key} ${count}`).join(' · ')}`)
