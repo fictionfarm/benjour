@@ -7,9 +7,9 @@ export const meta = {
     { title: '盲猜', detail: 'Sonnet 不看原文猜理解选择题', model: 'sonnet' },
   ],
 }
-// Claude Code 的 Workflow 脚本（不是 Node 脚本）。args：{ repo: 仓库路径, bank: 批次目录, wave: 批次名, count: 这批的材料数 }。
+// Claude Code 的 Workflow 脚本（不是 Node 脚本）。args：{ repo: 仓库路径, bank: 批次目录, wave: 批次名, count: 这批的材料数, start: 从清单第几项开始（可选，默认 0） }。
 // 批次目录里要有 <wave>.author.json / .solve.json / .blind.json 三份清单（见 docs/question-bank.md）。
-const { repo: REPO, bank, wave, count } = args
+const { repo: REPO, bank, wave, count, start = 0 } = args
 const item = (kind, i) => `python3 -c "import json;print(json.dumps(json.load(open('${bank}/${wave}.${kind}.json'))[${i}],ensure_ascii=False,indent=1))"`
 
 const authorPrompt = (i) => `你是法语考试（DELF/DALF）出题老师，为一个法语学习 App 的题库出一个题组（一个 JSON 文件）。
@@ -27,7 +27,13 @@ ${item('author', i)}
 
 【先判断能不能出】如果材料撑不起一套理解题（例如只是一串互不相关的例句、语音或句型操练、填空答案、词表，或有效内容太少），不要硬出：把一两句中文原因写进 skip 指的文件，然后直接返回 status "skipped"。
 
-【题组字段】
+【怎么写文件】
+- 任务里 clean 为 false（原文不用整理）：不要自己抄原文。只把题目数组写到 <sheetDir>/<set>.questions.json（内容是 { "questions": [ … ] }，目录不存在就先建），然后运行
+  cd ${REPO} && node scripts/question-bank/assemble.mjs ${bank}/${wave}.author.json ${i}
+  它会把原文填进 passage、补上其余字段和选择题的 review，写出 draft。之后改题就改 questions 文件再运行一次这条命令。
+- clean 为 true：自己写完整的题组文件到 draft，字段如下。
+
+【题组字段（clean 为 true 时自己写；false 时由上面的命令生成）】
 - schemaVersion 1；id = set；level、modality、titleZh 照任务；material: { kind, id: material, label, locator（任务里有才写，原样） }；不写 audio。
 - passage：clean 为 false 时把 source 内容原样放入（一字不改，可去掉首尾空白）。clean 为 true 时（课本文稿）先整理再放入：把行内断行接成整句（每个说话人的话一行，保留开头的「- 」），只改明显的识别错误（缺的重音、把逗号认成句号、连在一起或断开的词、大小写），不增删内容、不润色；拿不准就不改。
 - provenance: { author: "claude-opus-5-5 出题子代理", checkedBy: "claude-sonnet-5-5 盲做子代理", createdAt: "2026-12-10" }
@@ -46,7 +52,9 @@ listening 另加 1 段听写：文稿里连续的原文，不含阿拉伯数字�
 - 开放题：short 一两句能答完；long 要求用自己的话（三到五句）。keyPoints 写 1–4 条可逐条判定的具体要点（法语）；referenceAnswer 是满分示范（long 不照抄原文）。不要出需要原文以外知识才能答的题。
 - evidence、justifications、听写 transcript 必须是 passage 里逐字连续的原文（标点、撇号、引号形式一致）。
 - 每题有一两句中文解析 explanationZh。分值：选择 1；判断 A1–A2 为 1、B1 以上 1.5；短答 2；长答 3–4；听写 5。
-- 题目顺序跟随原文，题目之间不重复考同一个信息点。阅读材料若有页眉、图片说明、广告、断词等提取瑕疵，不据此出题，摘录避开。
+- 题目顺序跟随原文，题目之间不重复考同一个信息点。阅读材料若有页眉、页码、图片说明、广告、断词（如 oficielle、étofer 这类丢了连字的词）等提取瑕疵，不据此出题，摘录避开这些地方。
+- 杂志里有些条目是多篇短评、短讯或读者来信的合集：可以只就其中内容充实的几篇出题，题干里用片名、人名或小标题点明问的是哪一篇（长答题尤其要点明），不要出需要通读全部短篇才能定位的题。纯活动预告、目录、订阅广告一类撑不起理解题的，按上面的规则跳过。
+- 访谈：题干说清问的是谁的看法（受访者还是提问者）。
 
 【写完后】
 1. 自查（只看你这个文件的行，改到没有问题为止；别人文件的问题不用管）：
@@ -91,7 +99,7 @@ const SOLVE = { type: 'object', properties: { status: { type: 'string', enum: ['
 const BLIND = { type: 'object', properties: { status: { type: 'string', enum: ['guessed', 'skipped'] } }, required: ['status'] }
 
 const results = await pipeline(
-  Array.from({ length: count }, (_, i) => i),
+  Array.from({ length: count }, (_, k) => start + k),
   (i) => agent(authorPrompt(i), { label: `出题 ${wave}#${i}`, phase: '出题', model: 'opus', schema: AUTHOR }),
   async (authored, i) => {
     if (!authored || authored.status === 'skipped') return { i, authored, solved: null, guessed: null }
@@ -103,5 +111,5 @@ const results = await pipeline(
   },
 )
 const done = results.filter(Boolean)
-log(`${wave}：${count} 份材料，写出 ${done.filter((r) => r.authored?.status === 'written').length}，跳过 ${done.filter((r) => r.authored?.status === 'skipped').length}，失败 ${count - done.length}`)
-return results.map((r, i) => r ? { i, author: r.authored?.status, doubts: r.authored?.doubts, solve: r.solved?.status, issues: r.solved?.issues, blind: r.guessed?.status } : { i, author: 'failed' })
+log(`${wave}（从第 ${start} 项起）：${count} 份材料，写出 ${done.filter((r) => r.authored?.status === 'written').length}，跳过 ${done.filter((r) => r.authored?.status === 'skipped').length}，失败 ${count - done.length}`)
+return results.map((r, k) => r ? { i: start + k, author: r.authored?.status, doubts: r.authored?.doubts, solve: r.solved?.status, issues: r.solved?.issues, blind: r.guessed?.status } : { i: start + k, author: 'failed' })
