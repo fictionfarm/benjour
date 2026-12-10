@@ -6,6 +6,7 @@ import { listeningPlayLimit, listeningResultUrl, textbookListeningUrl, type Blin
 import { useRecords } from '@/v3/learn/recordsContext'
 import { useTodayPlan } from '@/v3/learn/useTodayPlan'
 import type { ListeningRecord } from '@/v3/learn/types'
+import { bankListeningUrl, useBankTracks } from '@/v3/materials/bank'
 import { EDITO_BOOK_NAMES, EDITO_KINDS, editoCollection, editoDictationUrl, editoTrackLabel, isEditoKind, useEditoFeed, type EditoEpisode, type EditoKind } from '@/v3/edito/api'
 import { usePlayer } from '../shell/playerContext'
 import { ToolbarActions, ToolbarLead } from '../shell/toolbarSlots'
@@ -79,6 +80,7 @@ export function ListeningCatalogue() {
   const past = history.find((row) => row.sessionId === picked)
   const editoBook = tab === 'edito' ? editoBooks.find((item) => item.kind === group) ?? editoBooks[0] : undefined
   const episode = editoBook?.collection.episodes.find((item) => item.id === picked) ?? editoBook?.collection.episodes[0]
+  const editoBank = useBankTracks('edito', editoBook?.kind === 'student' ? 'edito-b2' : undefined)
   const lastSession = (item: BlindListening) => records?.listening.filter((row) => row.sourceId === item.source.id && row.episodeId === item.episode.id)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]?.sessionId
 
@@ -187,7 +189,8 @@ export function ListeningCatalogue() {
         {programme && past && <PastReady programme={programme} record={past} />}
         {editoBook && episode && <Ready tags={<span className="v8-tag" data-tone="mauve">Édito B2 · 本机听写</span>} title={editoTrackLabel(episode, editoBook.kind)} note={EDITO_BOOK_NAMES[editoBook.kind].replace('Édito B2 · ', '')}
           facts={[['方式', '逐句听写'], ['对照', editoBook.kind === 'student' ? episode.transcriptAvailable ? '教材转录' : '没有教材转录' : '本机转写']]}
-          actions={<Link className="btn3 primary v8-ready-start" to={editoDictationUrl(editoBook.kind, episode.trackNumber)}>开始听写</Link>} />}
+          actions={<><Link className="btn3 primary v8-ready-start" to={editoDictationUrl(editoBook.kind, episode.trackNumber)}>开始听写</Link>
+            {editoBook.kind === 'student' && editoBank?.has(String(episode.trackNumber)) && <span className="v8-ready-more"><Link className="btn3" to={bankListeningUrl('edito', 'edito-b2', episode.trackNumber)}>做题库题</Link></span>}</>} />}
       </aside>
     </div>
   </div>
@@ -220,6 +223,9 @@ function TrackReady({ book, unit, track, session }: { book: ListeningBook; unit:
     return () => controller.abort()
   }, [track, attempt])
   const url = textbookListeningUrl(book.id, track.media!)
+  const piste = /piste_?0*(\d+)/iu.exec(track.media ?? '')?.[1]
+  const banked = useBankTracks('textbook', book.id)
+  const bank = piste && banked?.has(piste) ? <Link className="btn3" to={bankListeningUrl('textbook', book.id, piste)}>做题库题</Link> : null
   const limit = track.level ? listeningPlayLimit(track.level) : undefined
   const chosen = mode ?? (entry?.previousKey ? 'redo' : 'new')
   const minutes = Math.max(1, Math.round((entry?.estimatedSeconds ?? listeningPreparationSeconds(records?.settings.reasoningEffort)) / 60))
@@ -228,9 +234,9 @@ function TrackReady({ book, unit, track, session }: { book: ListeningBook; unit:
     facts={[...(track.episode.duration ? [['音频时长', track.episode.duration] as [string, string]] : []),
       ['播放上限', track.listenOnly || limit === undefined || !Number.isFinite(limit) ? '不限次数' : `交卷前 ${limit} 遍`], ['题型', kindOf(track)],
       ['上次成绩', track.lastResult ? `${track.lastResult.correct} / ${track.lastResult.total}` : track.listenOnly ? '不出题' : '没练过']]}
-    actions={track.listenOnly ? <Link className="btn3 primary v8-ready-start" to={url}>开始听</Link> : <>
+    actions={track.listenOnly ? <><Link className="btn3 primary v8-ready-start" to={url}>开始听</Link>{bank && <span className="v8-ready-more">{bank}</span>}</> : <>
       <Link className="btn3 primary v8-ready-start" to={start} aria-disabled={!entry || undefined} onClick={(event) => { if (!entry) event.preventDefault(); else moveOn() }}>开始盲听</Link>
-      <span className="v8-ready-more"><Link className="btn3" to={with_(url, { listen: '1' })}>先只听</Link>
+      <span className="v8-ready-more"><Link className="btn3" to={with_(url, { listen: '1' })}>先只听</Link>{bank}
         {session && <Link className="btn3 quiet" to={resultUrl(session)} aria-label={`上次结果：${track.episode.title}`}>上次原文</Link>}</span>
     </>}>
     {track.listenOnly ? <p className="v8-ready-note">这段音频太短，不出题，只听。</p> : <fieldset className="v8-ready-modes">

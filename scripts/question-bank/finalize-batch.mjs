@@ -16,6 +16,7 @@ if (!process.argv[2]) { console.error('用法：node scripts/question-bank/final
 const review = join(dirname(fileURLToPath(import.meta.url)), 'review.mjs')
 const run = promisify(execFile)
 const report = { ok: [], needsFix: [], waiting: [], skipped: [] }
+const audio = new Map((JSON.parse(await readFile(join(bank, 'jobs.json'), 'utf8').catch(() => '[]'))).flatMap((job) => job.audioSrc ? [[`${job.kind}/${job.material}/${job.set}`, job.audioSrc]] : []))
 const root = join(bank, 'drafts', 'questions')
 for (const kind of await readdir(root).catch(() => [])) for (const material of await readdir(join(root, kind)).catch(() => [])) {
   for (const name of (await readdir(join(root, kind, material))).sort()) {
@@ -29,7 +30,9 @@ for (const kind of await readdir(root).catch(() => [])) for (const material of a
     // 在副本上定稿，草稿保留原样，方便补题后重来。
     const working = join(bank, 'working', kind, material, name)
     await mkdir(dirname(working), { recursive: true })
-    await copyFile(join(root, kind, material, name), working)
+    const draft = JSON.parse(await readFile(join(root, kind, material, name), 'utf8'))
+    if (audio.has(where)) draft.audio = { src: audio.get(where) }
+    await writeFile(working, `${JSON.stringify(draft, null, 2)}\n`)
     const output = await run(process.execPath, [review, 'finalize', working, answers, guesses]).then((result) => result.stdout, (error) => error.stdout ?? '')
     let result
     try { result = JSON.parse(output.trim().split('\n').at(-1)) } catch { result = { ok: false, warnings: ['定稿脚本没有给出结果'] } }

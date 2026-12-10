@@ -1,4 +1,6 @@
 /** 题库（预先出好的题）的页面侧类型和请求。接口见 server/questionBank.mjs。 */
+import { useEffect, useState } from 'react'
+
 export type BankKind = 'literature' | 'cahiers' | 'textbook' | 'edito'
 export type BankLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1'
 export type BankLocator = { unit: 'paragraph' | 'page' | 'unit'; from: number; to: number } | { unit: 'track'; track: string }
@@ -49,4 +51,21 @@ export function bankSetCovers(set: BankSetSummary, range?: { unit: 'paragraph' |
   const locator = set.material.locator
   if (!range || !locator || locator.unit !== range.unit) return true
   return locator.from <= range.to && locator.to >= range.from
+}
+
+/** 题组对应的音轨号（教材里的 piste 编号）。 */
+export const trackOf = (set: BankSetSummary) => set.material.locator?.unit === 'track' ? set.material.locator.track : undefined
+export const bankListeningUrl = (kind: BankKind, material: string, track: string | number) => `/listening/bank?${new URLSearchParams({ kind, material, track: String(track) })}`
+
+/** 一份教材里哪些音轨有题库题。读不到就当没有，不挡听力目录。 */
+export function useBankTracks(kind: BankKind, material: string | undefined) {
+  const [tracks, setTracks] = useState<{ material: string; tracks: Set<string> }>()
+  useEffect(() => {
+    if (!material) return
+    const controller = new AbortController()
+    listBankSets(kind, material, controller.signal).then((sets) => setTracks({ material, tracks: new Set(sets.filter((set) => set.modality === 'listening').flatMap((set) => trackOf(set) ?? [])) }))
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [kind, material])
+  return tracks && tracks.material === material ? tracks.tracks : undefined
 }

@@ -54,8 +54,12 @@ function BankRound({ set }: { set: BankSet }) {
     </div>
   }
   const question = set.questions[index]
-  return <BankTurn key={`${sessionId}:${question.id}`} set={set} question={question} index={index} sessionId={sessionId}
+  return <>
+    {set.modality === 'listening' && set.audio && <div className="bank5-listen"><p className="note3">先听整段录音再答题，可以重听。答题时看不到文稿。</p>
+      <audio className="bank5-audio" controls preload="none" src={set.audio.src} aria-label="整段录音" /></div>}
+    <BankTurn key={`${sessionId}:${question.id}`} set={set} question={question} index={index} sessionId={sessionId}
     onNext={(result) => { setDone([...done, result]); setIndex(index + 1) }} />
+  </>
 }
 
 function BankTurn({ set, question, index, sessionId, onNext }: { set: BankSet; question: BankQuestion; index: number; sessionId: string; onNext: (result: BankResult) => void }) {

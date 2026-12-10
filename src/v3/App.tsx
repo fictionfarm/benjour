@@ -41,6 +41,7 @@ import { SpeakingPage } from './pages/Speaking'
 import { RetellPage } from './pages/Retell'
 import { ListeningDraftsContext, type ListeningDraft } from './listening/session'
 import { ListeningPage } from './pages/Listening'
+import { BankListeningPage } from './pages/BankListening'
 import { createReadingLookups, ReadingLookupsContext } from './learn/readingLookups'
 import { WordsPage } from './pages/Words'
 import { VerbPage, VerbsPage } from './pages/Verbs'
@@ -172,6 +173,7 @@ function PageRoutes() {
       <Route path="fluency" element={<FluencyPage />} />
       <Route path="listening" element={<ListeningPage />} />
       <Route path="listening/edito/:kind/:track" element={<EditoDictationPage />} />
+      <Route path="listening/bank" element={<BankListeningPage />} />
       <Route path="writing" element={<WritingPage />} />
       <Route path="speaking" element={<SpeakingPage />} />
       <Route path="retell" element={<RetellPage />} />

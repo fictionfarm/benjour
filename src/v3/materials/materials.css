@@ -59,3 +59,6 @@ html:root .main3 .material5-practice .material5-turn h3 { margin: var(--s-2) 0; 
 .bank5-points [data-met="true"] > :first-child { color: var(--ui-good); }
 .bank5-points [data-met="false"] { color: var(--ui-muted); }
 .material5-scroll select { font: inherit; }
+
+.bank5-listen { position: sticky; top: 0; z-index: 1; padding-block: 8px; background: var(--v8-surface, var(--paper, #fff)); }
+.bank5-listen .bank5-audio { width: 100%; }

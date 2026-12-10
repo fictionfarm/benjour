@@ -2,6 +2,7 @@
 // 批量出题的取材：把固定材料切成「一份材料一个题组」，导出原文和任务清单。只读内容库，不调用模型。
 // 用法：node scripts/question-bank/jobs.mjs <内容库> <输出目录> [--only literature,textbook,edito,cahiers] [--issue <期刊 id>] [--wave-size 72]
 // 输出：<输出目录>/sources/<种类>/<材料>/<题组>.txt（原文，私有，别放进仓库）、<输出目录>/jobs.json，以及每批的 waveN.author.json / .solve.json / .blind.json。
+// 听力材料的 audioSrc 是 App 里这条录音的地址，定稿时写进题组的 audio.src。
 // 取材规则写在下面各段的注释里；杂志默认不取，要 --only cahiers。
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -51,6 +52,7 @@ if (only.has('textbook')) {
       if (track.kind !== 'audio' || !Number.isInteger(track.piste) || words(track.text ?? '') < minimum) continue
       if (['A1', 'A2'].includes(level) && track.accuracy !== 'ocr-verified') continue
       await add({ kind: 'textbook', material: book, set: `piste-${String(track.piste).padStart(3, '0')}`, level, modality: 'listening',
+        ...(track.mediaFile ? { audioSrc: `/api/textbooks/${book}/media/${encodeURIComponent(track.mediaFile)}` } : {}),
         label: `L'atelier ${level} · piste ${track.piste}（p. ${track.page}）`, titleZh: `第 ${track.piste} 号音轨`, locator: { unit: 'track', track: String(track.piste) },
         // 扫描识别的文稿有断行和个别错字，出题时先整理；电子版只需去掉断行。
         clean: true }, track.text)
@@ -63,6 +65,7 @@ if (only.has('edito')) {
   for (const track of (await json(join(library, 'edito', 'student-transcripts.json'))).tracks) {
     if (words(track.transcript ?? '') < 100) continue
     await add({ kind: 'edito', material: 'edito-b2', set: `piste-${String(track.trackNumber).padStart(3, '0')}`, level: 'B2', modality: 'listening',
+      audioSrc: `/api/listening/edito/audio?collection=student&track=${track.trackNumber}`,
       label: `Édito B2 · piste ${track.trackNumber}（p. ${track.page}）`, titleZh: `第 ${track.trackNumber} 号音轨 · ${track.title}`.slice(0, 190), locator: { unit: 'track', track: String(track.trackNumber) }, clean: false },
     track.transcript)
   }

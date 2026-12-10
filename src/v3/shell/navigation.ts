@@ -128,6 +128,7 @@ export function parentFor(pathname: string, search = ''): Parent | undefined {
   // An Édito track goes back to its own book's tracks; a paper's section or mock exam to the list opened on that paper.
   const edito = /^\/listening\/edito\/(student|workbook)\//u.exec(pathname)
   if (pathname.startsWith('/listening/edito/')) return { to: edito ? `/listening?edito=${edito[1]}` : '/listening', label: '盲听' }
+  if (pathname === '/listening/bank') return { to: params.get('kind') === 'edito' ? '/listening?edito=student' : '/listening', label: '盲听' }
   const paper = /^\/exams\/([^/]+)\/[^/]+$/u.exec(pathname)
   if (paper) return { to: `/exams?exam=${paper[1]}`, label: '考试与参考' }
   // 动词表 and 时态表 sit beside 考试样题 (reference/ReferenceTabs.tsx): no way back, except to the word a table was opened from.
