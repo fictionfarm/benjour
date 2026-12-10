@@ -6,6 +6,8 @@ import { requestMaterialQuestions } from './questionsStream'
 import { UPLOADED_BOOK_ID } from '../learn/uploadedBooks'
 import { MaterialPromptsPanel } from './MaterialPrompts'
 import type { MaterialAttempt, MaterialInput, MaterialPosition, MaterialQuestion, MaterialQuestions, MaterialStage } from './types'
+import { BankPractice } from './BankPractice'
+import { bankSetCovers, listBankSets, type BankSetSummary } from './bank'
 import './materials.css'
 
 const stages: Record<MaterialStage, string> = { preparing: '准备原文', drafting: '出题', checking: '核对', filtering: '盲猜过滤', saving: '保存题组' }
@@ -17,20 +19,37 @@ const reveal = (element: HTMLElement | null) => { element?.focus({ preventScroll
 export function MaterialPractice({ input, onClose, onLocate }: {
   input: MaterialInput; onClose: () => void; onLocate: (position: MaterialPosition, evidence: string) => void
 }) {
-  const [mode, setMode] = useState<'questions' | 'prompts'>('questions')
+  const [mode, setMode] = useState<'bank' | 'questions' | 'prompts'>('questions')
   const [promptsOpened, setPromptsOpened] = useState(false)
+  const [bank, setBank] = useState<BankSetSummary[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [])
+  // Questions written ahead of time for this material (题库). Reading them calls no model; when there are any, they come first.
+  const bankKey = input.kind === 'literature' || input.kind === 'cahiers' || input.kind === 'textbook' ? JSON.stringify([input.kind, input.id, input.range, input.kind === 'textbook' ? input.pages : undefined]) : ''
+  useEffect(() => {
+    if (!bankKey) return
+    const [kind, id, range, pages] = JSON.parse(bankKey) as ['literature' | 'cahiers' | 'textbook', string, { from: number; to: number } | undefined, number[] | undefined]
+    const controller = new AbortController()
+    void listBankSets(kind, id, controller.signal).then((sets) => {
+      const here = sets.filter((set) => bankSetCovers(set, range ? { unit: 'paragraph', ...range } : pages ? { unit: 'page', from: pages[0], to: pages.at(-1)! } : undefined))
+      if (controller.signal.aborted || !here.length) return
+      setBank(here); setMode('bank')
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [bankKey])
   // Textbook pages (bundled or imported) only get reading questions: the unit's own writing and
   // speaking prompts cover them, and the service refuses them (server/materialPrompts.mjs).
   const prompts = input.kind !== 'textbook'
+  const tabs = prompts || bank.length > 0
   return <section className="material5-practice" aria-label="出题练习">
     <header className="material5-head"><h2 ref={heading} tabIndex={-1}>出题练习</h2><button type="button" className="btn3 quiet" onClick={onClose}>收起练习</button></header>
-    {prompts && <div className="material5-tabs" role="group" aria-label="材料题目种类">
-      <button type="button" aria-pressed={mode === 'questions'} onClick={() => setMode('questions')}>练习题</button>
-      <button type="button" aria-pressed={mode === 'prompts'} onClick={() => { setPromptsOpened(true); setMode('prompts') }}>写作和口语题</button>
+    {tabs && <div className="material5-tabs" role="group" aria-label="材料题目种类">
+      {bank.length > 0 && <button type="button" aria-pressed={mode === 'bank'} onClick={() => setMode('bank')}>题库</button>}
+      <button type="button" aria-pressed={mode === 'questions'} onClick={() => setMode('questions')}>{bank.length > 0 ? '临时出题' : '练习题'}</button>
+      {prompts && <button type="button" aria-pressed={mode === 'prompts'} onClick={() => { setPromptsOpened(true); setMode('prompts') }}>写作和口语题</button>}
     </div>}
-    <div className="material5-content" hidden={prompts && mode !== 'questions'}><MaterialExercises input={input} onLocate={onLocate} /></div>
+    {bank.length > 0 && <div className="material5-content" hidden={mode !== 'bank'}><BankPractice sets={bank} /></div>}
+    <div className="material5-content" hidden={tabs && mode !== 'questions'}><MaterialExercises input={input} onLocate={onLocate} /></div>
     {prompts && promptsOpened && <div className="material5-content" hidden={mode !== 'prompts'}><MaterialPromptsPanel input={input} onLocate={onLocate} /></div>}
   </section>
 }

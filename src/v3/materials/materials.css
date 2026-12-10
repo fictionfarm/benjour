@@ -46,3 +46,16 @@ html:root .main3 .material5-practice .material5-turn h3 { margin: var(--s-2) 0; 
 .listening5-materials > .page5-scroll { flex: none; max-height: 130px; }
 .listening5-materials > .material5-practice { flex: 1; margin-top: var(--s-4); }
 @media (max-width: 1199px) { .material5-layout { grid-template-columns: minmax(0, 1fr) minmax(260px, 1.15fr); } }
+
+/* 题库（预先出好的题） */
+.bank5-verdict { grid-auto-flow: column; justify-content: start; }
+.material5-turn textarea.bank5-long { min-height: 160px; }
+.bank5-audio { display: block; width: 100%; margin: var(--s-2) 0; }
+.bank5-diff { font: var(--type-read); line-height: 1.9; }
+.bank5-diff [data-op="missing"] { text-decoration: underline wavy; text-underline-offset: 3px; color: var(--ui-muted); }
+.bank5-diff [data-op="accent"] { text-decoration: underline dotted; text-underline-offset: 3px; }
+.bank5-diff [data-op="extra"] { text-decoration: line-through; color: var(--ui-muted); }
+.bank5-points, .bank5-summary { margin: var(--s-2) 0; padding: 0; list-style: none; display: grid; gap: var(--s-1); }
+.bank5-points [data-met="true"] > :first-child { color: var(--ui-good); }
+.bank5-points [data-met="false"] { color: var(--ui-muted); }
+.material5-scroll select { font: inherit; }
