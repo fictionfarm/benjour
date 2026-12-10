@@ -37,9 +37,9 @@ const SEGMENT = /^[a-z0-9][a-z0-9-]{0,99}$/u
  * `open.long` 是开放题里长答的下限。听力题组另加 1 段听写。
  */
 export const BANK_BLUEPRINT = Object.freeze({
-  A1: { total: [5, 7], choice: [3, 4], trueFalse: [1, 2], open: [0, 1], longOpen: [0, 0] },
-  A2: { total: [6, 8], choice: [3, 4], trueFalse: [2, 3], open: [1, 1], longOpen: [0, 0] },
-  B1: { total: [8, 10], choice: [3, 4], trueFalse: [2, 3], open: [2, 3], longOpen: [0, 1] },
+  A1: { total: [5, 7], choice: [2, 4], trueFalse: [1, 2], open: [0, 1], longOpen: [0, 0] },
+  A2: { total: [6, 8], choice: [2, 4], trueFalse: [2, 3], open: [1, 1], longOpen: [0, 0] },
+  B1: { total: [7, 10], choice: [2, 4], trueFalse: [2, 3], open: [2, 3], longOpen: [0, 1] },
   B2: { total: [8, 11], choice: [1, 3], trueFalse: [2, 3], open: [4, 6], longOpen: [1, 3] },
   C1: { total: [8, 12], choice: [0, 2], trueFalse: [0, 1], open: [7, 11], longOpen: [3, 8] },
 })

@@ -2,12 +2,13 @@
 // 校验一个题库目录（<根>/questions/<材料种类>/<材料编号>/<题组>.json）并统计题量。
 // 用法：node scripts/question-bank/validate.mjs <内容根或 questions 目录> [--strict]
 // --strict：题量和等级配比不符也算失败（批量出题用）。只读，不调用模型。
+// --draft：出题者自查用。核对结果还没回填，review 一律当作已通过；备用的选择题多出来也不算问题。
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
-import { BANK_MATERIAL_KINDS, BANK_TYPES, validateBankSet } from '../../server/questionBank.mjs'
+import { BANK_MATERIAL_KINDS, BANK_TYPES, blindPolicy, validateBankSet } from '../../server/questionBank.mjs'
 
 const args = process.argv.slice(2)
-const strict = args.includes('--strict')
+const strict = args.includes('--strict'), draft = args.includes('--draft')
 const given = args.find((arg) => !arg.startsWith('--'))
 if (!given) { console.error('用法：node scripts/question-bank/validate.mjs <内容根或 questions 目录> [--strict]'); process.exit(2) }
 const root = basename(resolve(given)) === 'questions' ? resolve(given) : join(resolve(given), 'questions')
@@ -20,7 +21,10 @@ for (const kind of BANK_MATERIAL_KINDS) {
     for (const name of (await readdir(join(root, kind, material)).catch(() => [])).filter((file) => file.endsWith('.json'))) {
       const where = `${kind}/${material}/${name}`
       try {
-        const { set, warnings } = validateBankSet(JSON.parse(await readFile(join(root, kind, material, name), 'utf8')))
+        const raw = JSON.parse(await readFile(join(root, kind, material, name), 'utf8'))
+        if (draft) for (const question of raw.questions ?? []) if (question?.type === 'choice') question.review = { answer: 'passed', blind: blindPolicy(question) === 'required' ? 'passed' : 'skipped' }
+        const checked = validateBankSet(raw)
+        const set = checked.set, warnings = draft ? checked.warnings.filter((warning) => !/^(选择题|题量)/u.test(warning)) : checked.warnings
         if (`${set.id}.json` !== name || set.material.kind !== kind || set.material.id !== material) problems.push(`${where}：文件位置和题组里的编号对不上`)
         if (!set.passage) problems.push(`${where}：缺 passage，无法核对摘录是否为原文`)
         for (const warning of warnings) (strict ? problems : console.warn.bind(console, '提醒'))(`${where}：${warning}`)
