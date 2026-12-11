@@ -27,7 +27,7 @@ for (const kind of BANK_MATERIAL_KINDS) {
         const set = checked.set, warnings = draft ? checked.warnings.filter((warning) => !/^(选择题|题量)/u.test(warning)) : checked.warnings
         if (`${set.id}.json` !== name || set.material.kind !== kind || set.material.id !== material) problems.push(`${where}：文件位置和题组里的编号对不上`)
         if (!set.passage) problems.push(`${where}：缺 passage，无法核对摘录是否为原文`)
-        for (const warning of warnings) (strict ? problems : console.warn.bind(console, '提醒'))(`${where}：${warning}`)
+        for (const warning of warnings) if (strict) problems.push(`${where}：${warning}`); else console.warn('提醒', `${where}：${warning}`)
         totals.sets++; totals.materials.add(`${kind}/${material}`); totals.questions += set.questions.length
         totals.byLevel[set.level] = (totals.byLevel[set.level] ?? 0) + 1
         for (const question of set.questions) totals.byType[question.type]++
