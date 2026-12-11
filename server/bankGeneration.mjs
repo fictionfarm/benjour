@@ -143,7 +143,13 @@ export async function generateBankSet(payload, options = {}) {
   counts.retained = kept.length
   // 临时出题不像批量出题那样可以补题重做：题量够等级下限的一半（至少 3 道）就给学习者做。
   if (kept.length < Math.max(3, Math.ceil(plan.total[0] / 2))) return { status: 'insufficient', kind: 'rfi', material: materialId, counts, message: '这次没出成：核对和盲猜过滤后合格的题不够。可以重试出题。' }
-  const { set } = validateBankSet({ ...shell(material, level, material.text, provenance, id), questions: kept.map((question, index) => ({ ...question, id: `q${index + 1}` })) })
+  // 模型常把正确项放在同一个位置：按题组编号固定地打乱选项。
+  const shuffled = (question, index) => {
+    if (question.type !== 'choice') return question
+    const order = question.options.map((_, at) => at).sort((a, b) => digest(id, index, a).localeCompare(digest(id, index, b)))
+    return { ...question, options: order.map((at) => question.options[at]), answer: order.indexOf(question.answer) }
+  }
+  const { set } = validateBankSet({ ...shell(material, level, material.text, provenance, id), questions: kept.map((question, index) => ({ ...shuffled(question, index), id: `q${index + 1}` })) })
   stage('saving')
   try { await save(path, set) } catch { throw new BankError('题目已出好，但没有保存到本机，请重试。', 500) }
   return { status: 'ready', kind: 'rfi', material: materialId, set: id, counts }

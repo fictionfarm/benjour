@@ -438,7 +438,8 @@ export async function submitBankAttempt(payload, options = {}) {
 export function createQuestionBankRoutes({ bank: fixed, directory = () => learnDirectory(), readBody, gradingOptions = {} } = {}) {
   const shared = bankRoots()
   return async (request, url) => {
-    if (!url.pathname.startsWith('/api/question-bank/')) return undefined
+    // 临时出题要流式回报进度，在 server/index.mjs 里处理。
+    if (!url.pathname.startsWith('/api/question-bank/') || url.pathname.startsWith('/api/question-bank/generate')) return undefined
     try {
       // 预先出好的题在内容根里；临时出的题在当前学习记录目录里。
       const bank = fixed ?? createQuestionBank({ roots: [...shared, join(directory(), 'private-bank', 'bank-generated', 'questions')] })

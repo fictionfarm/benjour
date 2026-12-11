@@ -45,6 +45,9 @@ it('drafts a set in the bank schema, drops unverified questions and serves it th
   const set = await bank.read('rfi', result.material, result.set)
   expect(set.questions.map((question) => question.type)).toEqual(['choice', 'trueFalse', 'open']) // A2 只留 1 道开放题
   expect(set.questions[0]).toMatchObject({ skill: 'vocabulary', review: { answer: 'passed', blind: 'skipped' } })
+  // 选项会被打乱，正确项跟着走。
+  expect(set.questions[0].options[set.questions[0].answer]).toBe('ont peur')
+  expect([...set.questions[0].options].sort()).toEqual(['espèrent', 'ont peur', 'refusent'])
   expect(set.provenance.author).not.toBe(set.provenance.checkedBy)
   expect(JSON.stringify(publicBankSet(set))).not.toContain('Solène Arzel')
   // 再要一次直接用已出好的，不再调用模型。
