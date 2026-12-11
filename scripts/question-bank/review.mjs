@@ -72,6 +72,15 @@ if (command === 'finalize') {
       dropped.push(`${set.questions[index].id}（备用）`); set.questions.splice(index, 1)
     }
   }
+  // 总题量仍超上限时再去掉选择题（先理解后词义），直到够数或选择题到下限。
+  const plan = BANK_BLUEPRINT[set.level], graded = () => set.questions.filter((question) => question.type !== 'dictation').length
+  for (const skill of ['comprehension', 'vocabulary']) {
+    while (graded() > plan.total[1] && set.questions.filter((question) => question.type === 'choice').length > plan.choice[0]) {
+      const index = set.questions.findLastIndex((question) => question.type === 'choice' && question.skill === skill)
+      if (index < 0) break
+      dropped.push(`${set.questions[index].id}（超量）`); set.questions.splice(index, 1)
+    }
+  }
   await writeFile(setPath, `${JSON.stringify(set, null, 2)}\n`)
   let warnings
   try { warnings = validateBankSet(set).warnings } catch (error) { warnings = error.issues ?? [error.message] }
