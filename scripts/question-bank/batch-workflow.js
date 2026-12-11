@@ -8,8 +8,10 @@ export const meta = {
   ],
 }
 // Claude Code 的 Workflow 脚本（不是 Node 脚本）。args：{ repo: 仓库路径, bank: 批次目录, wave: 批次名, count: 这批的材料数, start: 从清单第几项开始（可选，默认 0） }。
+// 断了重跑：args.items（要出题的序号）和 args.reviewOnly（草稿已有、只重做盲做和盲猜的序号）取自 pending.mjs 的输出，给了就不看 count 和 start。
 // 批次目录里要有 <wave>.author.json / .solve.json / .blind.json 三份清单（见 docs/question-bank.md）。
-const { repo: REPO, bank, wave, count, start = 0 } = args
+const { repo: REPO, bank, wave, count = 0, start = 0, items, reviewOnly = [] } = args
+const todo = items || reviewOnly.length ? [...(items ?? []).map((i) => ({ i })), ...reviewOnly.map((i) => ({ i, written: true }))] : Array.from({ length: count }, (_, k) => ({ i: start + k }))
 const item = (kind, i) => `python3 -c "import json;print(json.dumps(json.load(open('${bank}/${wave}.${kind}.json'))[${i}],ensure_ascii=False,indent=1))"`
 
 const authorPrompt = (i) => `你是法语考试（DELF/DALF）出题老师，为一个法语学习 App 的题库出一个题组（一个 JSON 文件）。
@@ -100,9 +102,9 @@ const SOLVE = { type: 'object', properties: { status: { type: 'string', enum: ['
 const BLIND = { type: 'object', properties: { status: { type: 'string', enum: ['guessed', 'skipped'] } }, required: ['status'] }
 
 const results = await pipeline(
-  Array.from({ length: count }, (_, k) => start + k),
-  (i) => agent(authorPrompt(i), { label: `出题 ${wave}#${i}`, phase: '出题', model: 'opus', schema: AUTHOR }),
-  async (authored, i) => {
+  todo,
+  ({ i, written }) => written ? { status: 'written' } : agent(authorPrompt(i), { label: `出题 ${wave}#${i}`, phase: '出题', model: 'opus', schema: AUTHOR }),
+  async (authored, { i }) => {
     if (!authored || authored.status === 'skipped') return { i, authored, solved: null, guessed: null }
     const [solved, guessed] = await parallel([
       () => agent(solvePrompt(i), { label: `盲做 ${wave}#${i}`, phase: '盲做', model: 'sonnet', schema: SOLVE }),
@@ -112,5 +114,5 @@ const results = await pipeline(
   },
 )
 const done = results.filter(Boolean)
-log(`${wave}（从第 ${start} 项起）：${count} 份材料，写出 ${done.filter((r) => r.authored?.status === 'written').length}，跳过 ${done.filter((r) => r.authored?.status === 'skipped').length}，失败 ${count - done.length}`)
-return results.map((r, k) => r ? { i: start + k, author: r.authored?.status, doubts: r.authored?.doubts, solve: r.solved?.status, issues: r.solved?.issues, blind: r.guessed?.status } : { i: start + k, author: 'failed' })
+log(`${wave}：${todo.length} 份材料，写出 ${done.filter((r) => r.authored?.status === 'written').length}，跳过 ${done.filter((r) => r.authored?.status === 'skipped').length}，失败 ${todo.length - done.length}`)
+return results.map((r, k) => r ? { i: todo[k].i, author: r.authored?.status, doubts: r.authored?.doubts, solve: r.solved?.status, issues: r.solved?.issues, blind: r.guessed?.status } : { i: todo[k].i, author: 'failed' })
