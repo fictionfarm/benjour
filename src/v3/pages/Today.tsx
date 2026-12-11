@@ -6,6 +6,7 @@ import { levelOf } from '@/learn/unitSteps.mjs'
 import { materialWithdrawn } from '@/learn/pruning.mjs'
 import type { CahiersArticleReading } from '@/lib/api'
 import { libraryApi, listeningApi } from '@/v3/api'
+import { catalogApi } from '../learn/catalog'
 import { DailyExample } from '@/v3/examples/DailyExample'
 import { ITEMS_BY_ID, POINTS_BY_KEY } from '@/v3/learn/bank'
 import { compoundOf, evidenceOf, type CompoundItem } from '@/v3/learn/compound'
@@ -19,7 +20,7 @@ import { dayName, settlementLine } from '@/v3/learn/wordReviews'
 import { taskProgressLabel, taskReviewUrl } from '@/v3/pages/todayPresentation'
 import { ToolbarLead } from '@/v3/shell/toolbarSlots'
 import { studyStreak } from '@/v3/shell/progress'
-import { MOOD_LABEL, SKILLS, pigOf, skillDays, type Pig } from '@/v3/learn/pig'
+import { MOOD_LABEL, SKILLS, pigOf, pigStage, skillDays, usePigTime, type Pig } from '@/v3/learn/pig'
 import pigUrl from '@/v3/learn/pig.png'
 import { useContextMenuRegion, type ContextMenuItem } from '@/v3/ui/contextMenuRegistry'
 import { Cover } from '@/v3/ui/Cover'
@@ -89,6 +90,8 @@ export function TodayPage() {
   const allDone = tasks.length > 0 && tasks.every((task) => task.done || ['input-complete', 'focus-complete'].includes(task.kind))
   const settled = forced === 'done' || forced !== 'open' && (allDone || Boolean(model?.extra && model.core?.complete && model.core.day === today))
   const pig = records ? pigOf(records, today) : undefined
+  // 早 / 午 / 晚 sets the pig's tempo and tilt for every pig on the page (v8.css [data-time]).
+  const pigTime = usePigTime()
   const away = query.get('away') === '1' || Boolean(pig && pig.away >= 3)
   // Nothing studied on any day yet: the first day has a card of its own (`?first=1` shows it for preview).
   const firstDay = query.get('first') === '1' || Boolean(records && skillDays(records).size === 0)
@@ -115,7 +118,7 @@ export function TodayPage() {
   const cahiers = useCahiers(records, today)
   const radio = useRadio()
 
-  return <div className="page3 page5-fixed v8-page v8-today" data-settled={settled || undefined}>
+  return <div className="page3 page5-fixed v8-page v8-today" data-settled={settled || undefined} data-time={pigTime}>
     <h1 className="sr-only" ref={heading} tabIndex={-1}>{title}</h1>
     <ToolbarLead>
       <span className="v8-tag v8-today-date" data-tone="slate">{dateLabel(today)}</span>
@@ -160,7 +163,7 @@ function SkillDots({ pig }: { pig: Pig }) {
 /** 本本猪: its pose shows the mood; beside it the streak and which of the four skills were studied today; under it the last two weeks. */
 function Rhythm({ pig, records, today }: { pig: Pig; records: LearnRecords; today: string }) {
   const streak = studyStreak(records, new Date(`${today}T12:00:00`))
-  return <section className="v8-zone v8-rhythm" data-mood={pig.mood} aria-label={`本本猪，${MOOD_LABEL[pig.mood]}`}>
+  return <section className="v8-zone v8-rhythm" data-mood={pig.mood} data-stage={pigStage(pig)} aria-label={`本本猪，${MOOD_LABEL[pig.mood]}`}>
     <div className="v8-rhythm-head">
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-rhythm-streak">
@@ -169,8 +172,9 @@ function Rhythm({ pig, records, today }: { pig: Pig; records: LearnRecords; toda
       </div>
     </div>
     <div>
-      <p className="v8-zone-title"><span>近 14 天节奏</span><Link to="/me">月历 ›</Link></p>
-      <ol className="v8-days14" aria-hidden="true">{recentDays(records, today).map((day) =>
+      {/* Five weeks, seven days across; a short window keeps the last two weeks in one line (today8.css). */}
+      <p className="v8-zone-title"><span><span className="v8-days-wide">近 5 周节奏</span><span className="v8-days-short">近 14 天节奏</span></span><Link to="/me">月历 ›</Link></p>
+      <ol className="v8-days14" aria-hidden="true">{recentDays(records, today, 35).map((day) =>
         <li key={day.day} data-level={day.level} data-today={day.day === today || undefined} />)}</ol>
     </div>
   </section>
@@ -428,7 +432,7 @@ function Settled({ plan, unit, pig, records, cahiers, showLines }: { plan: Plan;
   const streak = studyStreak(records, new Date(`${today}T12:00:00`))
   const evidence = evidenceOf(records, today, settlementLine(records.wordReviews, today))
   return <section className="v8-today-card v8-today-state" aria-label="今天的结算">
-    <div className="v8-settle-banner" data-mood="happy">
+    <div className="v8-settle-banner" data-mood="happy" data-stage="done">
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-settle-words">
         <h2>今天这一局落印了 · <span lang="fr">Unité {unit.unit}</span></h2>
@@ -465,7 +469,7 @@ function FirstDay({ plan, unit, skipped, showLines }: { plan: Plan; unit: Unit; 
   const next = rows.find((row) => row.active)
   const steps = rows.filter((row) => ['input', 'focus', 'output'].includes(row.task.line) && row.state !== 'na')
   return <section className="v8-today-card v8-today-state v8-first" aria-label="第一天">
-    <div className="v8-settle-banner" data-mood="waiting" data-tone="slate">
+    <div className="v8-settle-banner" data-mood="waiting" data-stage="idle" data-tone="slate">
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-settle-words">
         <h2>从 {unit.level} 第一单元开始</h2>
@@ -492,7 +496,7 @@ function Away({ plan, unit, showLines }: { plan: Plan; unit: Unit; showLines: ()
   const rows = rowsOf(plan, unit), start = useStart(plan)
   const next = rows.find((row) => row.active)
   return <section className="v8-today-card v8-today-state" aria-label="回到上次进度">
-    <div className="v8-settle-banner" data-mood="tired" data-tone="oat">
+    <div className="v8-settle-banner" data-mood="tired" data-stage="tired" data-tone="oat">
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-settle-words">
         <h2>几天没来 · 从上次停下的地方接上</h2>
@@ -630,7 +634,7 @@ function MagazineItem({ reading }: { reading: ImportedMagazineDaily }) {
 function CahiersItem({ cahiers }: { cahiers?: CahiersArticleReading }) {
   const article = cahiers?.article
   return <Item to={article ? `/library/cahiers/${encodeURIComponent(article.id)}` : '/library/cahiers'} kind="今天的一篇 · 电影手册"
-    thumb={article && cahiers ? <Cover id={cahiers.issue.id} title={article.title} line={`N° ${cahiers.issue.number}`} kind="magazine" /> : <Tile tone="sage">N°</Tile>}
+    thumb={article && cahiers ? <Cover id={cahiers.issue.id} title={article.title} line={`N° ${cahiers.issue.number}`} kind="magazine" image={catalogApi.coverUrl(cahiers.issue.id)} /> : <Tile tone="sage">N°</Tile>}
     title={article ? <span lang="fr">{article.title}</span> : '电影手册'} by={article?.author}
     meta={article && `${article.readMinutes} 分钟 · ${article.level}`} />
 }

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { generationServicesStatus, readingProviderStatus, appReload, MAX_RESTORE_BYTES, settingsApi, type BackupExport, type RestoreCounts, type RestorePreview, type RestoreResult, type GenerationServicesStatus, type ReadingProviderStatus } from '@/v3/api'
+import { audioAnalysisApi, generationServicesStatus, readingProviderStatus, appReload, isResetPhrase, MAX_RESTORE_BYTES, RESET_PHRASE, settingsApi, type BackupExport, type ResetResult, type RestoreCounts, type RestorePreview, type RestoreResult, type GenerationServicesStatus, type ReadingProviderStatus } from '@/v3/api'
 import { generationServiceName, generationServiceOf, type GenerationService } from '@/v3/learn/generationService'
 import { OutboxNotice } from '@/v3/learn/OutboxNotice'
 import { useRecords } from '@/v3/learn/recordsContext'
@@ -10,6 +10,8 @@ import { savedPlaybackRate, savePlaybackRate, type PlaybackRate } from '@/v3/she
 import { PlayerContext } from '@/v3/shell/playerContext'
 import { TranscriptionSettings } from '@/v3/speaking/TranscriptionSettings'
 import { SpeechSettings } from '@/v3/ui/SpeechSettings'
+import { clearSpeechCache } from '@/v3/ui/speechCache'
+import { GOOGLE_SPEECH_MODEL, GOOGLE_TRANSCRIBE_MODEL, LOCAL_SPEECH_LABEL, LOCAL_TRANSCRIPTION_LABEL, speechServiceOf, transcriptionServiceOf, type VoiceService } from '../../../server/voicePreferences.mjs'
 import { crayonActive, setCrayonSkin } from '@/v3/skins/crayon'
 import { Segmented } from '@/v3/ui/Segmented'
 import { CahiersRow } from './SettingsSources'
@@ -42,6 +44,7 @@ export function SettingsPage() {
   const [readingError, setReadingError] = useState<string>()
   const [generation, setGeneration] = useState<GenerationServicesStatus>()
   const [generationError, setGenerationError] = useState<string>()
+  const [audioModel, setAudioModel] = useState<string>()
   const [saveError, setSaveError] = useState<string>()
   const [readingSize, setSize] = useState(savedReadingSize)
   const [motion, setMotionChoice] = useState(savedMotion)
@@ -55,11 +58,17 @@ export function SettingsPage() {
   const [restore, setRestore] = useState<{ phase: 'idle' | 'checking' | 'replacing' | 'done'; preview?: RestorePreview; result?: RestoreResult; error?: string }>({ phase: 'idle' })
   const restoreInput = useRef<HTMLInputElement>(null)
   const restoring = restore.phase !== 'idle' || Boolean(restore.preview)
+  // 从零开始: the sentence typed three times, then the records are exported, set aside and replaced by an empty folder.
+  const [wipe, setWipe] = useState<{ phase: 'idle' | 'asking' | 'wiping' | 'done'; typed: string[]; result?: ResetResult; error?: string }>({ phase: 'idle', typed: ['', '', ''] })
+  const wipeReady = wipe.typed.every(isResetPhrase)
+  const wiping = wipe.phase === 'wiping' || wipe.phase === 'done'
 
   useEffect(() => {
     let alive = true
     readingProviderStatus().then((value) => { if (alive) setReading(value) }).catch(() => { if (alive) setReadingError('本机服务没有响应。') })
     generationServicesStatus().then((value) => { if (alive) setGeneration(value) }).catch(() => { if (alive) setGenerationError('本机服务没有响应。') })
+    // The recording-analysis model's name, from the same local status the 口语 pages read; no request to Google.
+    audioAnalysisApi.status().then((value) => { if (alive) setAudioModel(value.model) }).catch(() => undefined)
     return () => { alive = false }
   }, [])
 
@@ -106,6 +115,18 @@ export function SettingsPage() {
       setRestore({ phase: 'idle', error: failure(reason, '没有恢复成功，学习记录没有改动。') })
     }
   }
+  const confirmWipe = async () => {
+    if (!wipeReady) return
+    setWipe((now) => ({ ...now, phase: 'wiping', error: undefined }))
+    const held = holdRecordQueue?.() // As in a restore: what is still queued belongs to the records being wiped.
+    try {
+      setWipe({ phase: 'done', typed: ['', '', ''], result: await settingsApi.resetLearning(wipe.typed) })
+      window.setTimeout(appReload.toRoot, RESTORE_RELOAD_MS)
+    } catch (reason) {
+      held?.release()
+      setWipe((now) => ({ ...now, phase: 'asking', error: failure(reason, '没有抹掉，学习记录没有改动。') }))
+    }
+  }
   const save = (settings: Parameters<typeof saveSettings>[0]) => void saveSettings(settings).then(() => setSaveError(undefined))
     .catch((reason: unknown) => setSaveError(reason instanceof Error ? reason.message : '没有保存上。'))
   const effort = (value: string) => save({ reasoningEffort: value })
@@ -115,8 +136,15 @@ export function SettingsPage() {
   const saved: GenerationService = generationServiceOf(records.settings)
   const service = saved === 'codex' ? undefined : saved
   const drafter = service ? generationServiceName(service) : '所选的服务'
+  // DeepSeek checks with its second model; Claude, OpenAI and Gemini check with the model that drafts.
+  const checker = !service || service === 'deepseek' ? 'DeepSeek' : drafter
   const serviceNotes = Object.fromEntries(OFFERED.map((key) => [key, generationError ?? generation?.[key]?.message ?? '正在检查…'])) as Record<Offered, string>
   const notReady = OFFERED.filter((key) => !generation?.[key]?.configured)
+  // 语音转写 and 法语朗读: this Mac unless the learner picks Google; Google with no Gemini key says so on its row.
+  const listener = transcriptionServiceOf(records.settings), reader = speechServiceOf(records.settings)
+  const geminiMissing = generation?.gemini?.configured === false
+  const noGeminiKey = '还没有 Gemini 密钥'
+  const chooseReader = (value: VoiceService) => { if (value !== reader) clearSpeechCache(); save({ speechService: value }) }
 
   return <div className="page3 page5-fixed rd-settings">
     <h1 className="sr-only">设置</h1>
@@ -136,6 +164,12 @@ export function SettingsPage() {
             value={records.settings.startLevel ?? 'A1'} onChange={(value) => save({ startLevel: value })} /></Row>
         </Group>
         <Group name="语音与朗读">
+          <Row stacked name="语音转写" note={listener === 'google' ? '你自己的录音发给 Google 转写' : undefined} error={listener === 'google' && geminiMissing ? noGeminiKey : undefined}>
+            <Segmented<VoiceService> label="语音转写" items={[['local', `本机 ${LOCAL_TRANSCRIPTION_LABEL}`], ['google', `Google ${GOOGLE_TRANSCRIBE_MODEL}`]]} value={listener}
+              muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ transcriptionService: value })} /></Row>
+          <Row stacked name="法语朗读" note={reader === 'google' ? '点朗读时，文字发给 Google 生成语音' : undefined} error={reader === 'google' && geminiMissing ? noGeminiKey : undefined}>
+            <Segmented<VoiceService> label="法语朗读" items={[['local', `本机 ${LOCAL_SPEECH_LABEL}`], ['google', `Google ${GOOGLE_SPEECH_MODEL}`]]} value={reader}
+              muted={geminiMissing ? ['google'] : undefined} onChange={chooseReader} /></Row>
           <TranscriptionSettings /><SpeechSettings />
           <Row name="朗读默认速度" note="录音和朗读都从这个速度开始"><Segmented label="朗读默认速度" items={[[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×']]} value={rate} onChange={chooseRate} /></Row>
         </Group>
@@ -143,7 +177,7 @@ export function SettingsPage() {
       <div>
         <Group name="AI 服务">
           <Row name="划词翻译与段落讲解" note={readingError ?? reading?.message ?? '正在检查…'}><span className="v8-tag">DeepSeek flash</span></Row>
-          <Row name="录音分析" note="录音分析用 Gemini，录音只在点「分析录音」时发送。"><span className="v8-tag">Google Gemini</span></Row>
+          <Row name="录音分析" note="录音分析用 Gemini，录音只在点「分析录音」时发送。"><span className="v8-tag">Google {audioModel ?? 'Gemini'}</span></Row>
           <Row stacked name="出题、批改与重新讲解" note={service ? serviceNotes[service] : undefined} error={service ? undefined : '以前选的 Codex 不再提供，请重选一个服务。'}><Segmented<Offered> label="出题服务" items={OFFERED.map((key) => [key, generationServiceName(key)] as const)} value={service}
             hints={serviceNotes} muted={notReady} onChange={(value) => save({ generationService: value })} /></Row>
           {/* Every service's key is pasted here, whichever one drafts: DeepSeek's is needed for lookups and checks in any case. */}
@@ -152,9 +186,10 @@ export function SettingsPage() {
           {service && service !== 'deepseek' && <ClaudeEffortRow name={generationServiceName(service)} saved={records.settings.reasoningEffort} onChange={effort} />}
           <details className="rd-settings-more"><summary>会发送什么</summary>
             <p>点「翻译」时，选中的文字和所在段落发给 DeepSeek；点「讲解」且本机没有缓存时，发送这一段和文章标题。密钥状态只在本机检查。</p>
-            <p>进入盲听且本机没有题目缓存时，该期节目的官方文稿发给 {drafter} 出题。DeepSeek 只看节目名和候选题做筛选，不接收文稿和答案。</p>
-            <p>在文学或电影手册点「开始出题」或「换一组」后，该节或文章节选发给 {drafter} 出题、DeepSeek 核对答案。OCR 材料仅供自评。</p>
-            <p>录音分析用 Gemini，录音只在点「分析录音」时发送；本机语音转写仍在本机完成。Édito 和私有教材的音频不会发送。</p>
+            <p>进入盲听且本机没有题目缓存时，该期节目的官方文稿发给 {drafter} 出题。{checker} 再只看节目名和候选题做一遍盲猜筛选，这一步不带文稿和答案。</p>
+            <p>在文学或电影手册点「开始出题」或「换一组」后，该节或文章节选发给 {drafter} 出题，再由 {checker} 核对答案。OCR 材料仅供自评。</p>
+            <p>录音分析用 Gemini，录音只在点「分析录音」时发送。语音转写选 Google 时，你自己的录音（口语、流利度、模考口语）发给 {GOOGLE_TRANSCRIBE_MODEL} 转写；选本机则不发送。</p>
+            <p>法语朗读选 Google 时，你点朗读、划词朗读或试听的那段文字发给 {GOOGLE_SPEECH_MODEL}；自动朗读的考官提问和跟读预载仍在本机生成。Édito 和私有教材的音频不会发送。</p>
             {service === 'deepseek' && <p>选 DeepSeek 时，起草用 deepseek-v4-pro（没有时用 deepseek-reasoner），核对用 flash；起草和核对不用同一个模型，账户里没有起草模型时不出题。</p>}
           </details>
         </Group>
@@ -183,6 +218,25 @@ export function SettingsPage() {
               </span>
             </div>
           })()}
+          <Row name="从零开始" note="抹掉学习进度，像第一次打开一样重新开始" error={wipe.phase === 'idle' ? wipe.error : undefined}>
+            <button type="button" className="btn3 quiet" disabled={restoring || backingUp || wipe.phase !== 'idle'} onClick={() => setWipe({ phase: 'asking', typed: ['', '', ''] })}>抹掉学习记录…</button>
+          </Row>
+          {(wipe.phase === 'asking' || wipe.phase === 'wiping') && <form className="rd-settings-restore rd-settings-wipe" aria-label="确认抹掉学习记录" onSubmit={(event) => { event.preventDefault(); void confirmWipe() }}>
+            <p>学习进度、做题记录、生词和设置都会清空。书库里的书、密钥和内置教材不动。</p>
+            <small>抹掉前会先导出一份备份到「下载」；原文件夹改名留在旁边，不会删除。</small>
+            <small>确认请输入三次 <span lang="fr">{RESET_PHRASE}</span></small>
+            <span className="rd-settings-wipe-fields">
+              {wipe.typed.map((value, index) => <input key={index} type="text" lang="fr" aria-label={`第 ${index + 1} 次输入`} placeholder={RESET_PHRASE} autoComplete="off" autoCapitalize="off" spellCheck={false}
+                value={value} data-ok={isResetPhrase(value) || undefined} disabled={wiping}
+                onChange={(event) => setWipe((now) => ({ ...now, typed: now.typed.map((old, at) => at === index ? event.target.value : old) }))} />)}
+            </span>
+            {wipe.error && <small className="error3" role="alert">{wipe.error}</small>}
+            <span className="rd-settings-actions">
+              <button type="submit" className="btn3" aria-busy={wipe.phase === 'wiping'} disabled={!wipeReady || wiping}>抹掉并重新开始</button>
+              <button type="button" className="btn3 quiet" disabled={wiping} onClick={() => setWipe({ phase: 'idle', typed: ['', '', ''] })}>取消</button>
+            </span>
+          </form>}
+          {wipe.phase === 'done' && wipe.result && <p className="rd-settings-restore" role="status">已抹掉{wipe.result.safetyBackup ? `，原记录已导出为 ${wipe.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
           {restore.phase === 'done' && restore.result && <p className="rd-settings-restore" role="status">已恢复{restore.result.safetyBackup ? `，原记录已导出为 ${restore.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
         </Group>
         <Group name="资料来源与关于"><CahiersRow /><Row name="Parcours 版本"><span className="rd-settings-value">{__APP_VERSION__}</span></Row></Group>
