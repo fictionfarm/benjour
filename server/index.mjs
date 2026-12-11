@@ -37,6 +37,7 @@ import { createMaintenanceLock, createPausedExport } from './backupExport.mjs'
 import { createWordLibraryRoutes } from './wordLibrary.mjs'
 import { createExamplesRoutes } from './examples.mjs'
 import { createQuestionBankRoutes } from './questionBank.mjs'
+import { generateBankSet } from './bankGeneration.mjs'
 import { createTextbookRoutes } from './textbooks/index.mjs'
 import { createExamRoutes } from './exams/index.mjs'
 import { createTextbookProgressRoutes } from './textbook-progress.mjs'
@@ -388,6 +389,14 @@ async function api(request, response, url) {
         cacheOnly: url.pathname.endsWith('/cache'), level: position.current?.level ?? position.units.at(-1)?.level ?? 'A1' })
       const { audit: _audit, ...visible } = result
       return visible
+    })
+    return true
+  }
+  if (['/api/question-bank/generate', '/api/question-bank/generate/cache'].includes(url.pathname) && request.method === 'POST') {
+    const payload = await bodyJson(request)
+    await listeningResponse(request, response, async (options) => {
+      const position = await mainlineStore.position()
+      return generateBankSet(payload, { directory: learnStore.directory, ...options, cacheOnly: url.pathname.endsWith('/cache'), level: position.current?.level ?? position.units.at(-1)?.level ?? 'A1' })
     })
     return true
   }

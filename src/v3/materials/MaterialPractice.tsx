@@ -7,6 +7,7 @@ import { UPLOADED_BOOK_ID } from '../learn/uploadedBooks'
 import { MaterialPromptsPanel } from './MaterialPrompts'
 import type { MaterialAttempt, MaterialInput, MaterialPosition, MaterialQuestion, MaterialQuestions, MaterialStage } from './types'
 import { BankPractice } from './BankPractice'
+import { GeneratedBank } from './GeneratedBank'
 import { bankSetCovers, listBankSets, type BankSetSummary } from './bank'
 import './materials.css'
 
@@ -19,7 +20,7 @@ const reveal = (element: HTMLElement | null) => { element?.focus({ preventScroll
 export function MaterialPractice({ input, onClose, onLocate }: {
   input: MaterialInput; onClose: () => void; onLocate: (position: MaterialPosition, evidence: string) => void
 }) {
-  const [mode, setMode] = useState<'bank' | 'questions' | 'prompts'>('questions')
+  const [mode, setMode] = useState<'bank' | 'delf' | 'questions' | 'prompts'>(input.kind === 'rfi' ? 'delf' : 'questions')
   const [promptsOpened, setPromptsOpened] = useState(false)
   const [bank, setBank] = useState<BankSetSummary[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
@@ -45,10 +46,12 @@ export function MaterialPractice({ input, onClose, onLocate }: {
     <header className="material5-head"><h2 ref={heading} tabIndex={-1}>出题练习</h2><button type="button" className="btn3 quiet" onClick={onClose}>收起练习</button></header>
     {tabs && <div className="material5-tabs" role="group" aria-label="材料题目种类">
       {bank.length > 0 && <button type="button" aria-pressed={mode === 'bank'} onClick={() => setMode('bank')}>题库</button>}
-      <button type="button" aria-pressed={mode === 'questions'} onClick={() => setMode('questions')}>{bank.length > 0 ? '临时出题' : '练习题'}</button>
+      {input.kind === 'rfi' && <button type="button" aria-pressed={mode === 'delf'} onClick={() => setMode('delf')}>DELF 题型</button>}
+      <button type="button" aria-pressed={mode === 'questions'} onClick={() => setMode('questions')}>{bank.length > 0 ? '临时出题' : input.kind === 'rfi' ? '选择与改写' : '练习题'}</button>
       {prompts && <button type="button" aria-pressed={mode === 'prompts'} onClick={() => { setPromptsOpened(true); setMode('prompts') }}>写作和口语题</button>}
     </div>}
     {bank.length > 0 && <div className="material5-content" hidden={mode !== 'bank'}><BankPractice sets={bank} /></div>}
+    {input.kind === 'rfi' && <div className="material5-content" hidden={mode !== 'delf'}><GeneratedBank pageUrl={input.pageUrl} /></div>}
     <div className="material5-content" hidden={tabs && mode !== 'questions'}><MaterialExercises input={input} onLocate={onLocate} /></div>
     {prompts && promptsOpened && <div className="material5-content" hidden={mode !== 'prompts'}><MaterialPromptsPanel input={input} onLocate={onLocate} /></div>}
   </section>

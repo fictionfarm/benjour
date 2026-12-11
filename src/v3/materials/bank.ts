@@ -1,7 +1,7 @@
 /** 题库（预先出好的题）的页面侧类型和请求。接口见 server/questionBank.mjs。 */
 import { useEffect, useState } from 'react'
 
-export type BankKind = 'literature' | 'cahiers' | 'textbook' | 'edito'
+export type BankKind = 'literature' | 'cahiers' | 'textbook' | 'edito' | 'rfi'
 export type BankLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1'
 export type BankLocator = { unit: 'paragraph' | 'page' | 'unit'; from: number; to: number } | { unit: 'track'; track: string }
 export interface BankSetSummary {

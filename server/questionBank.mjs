@@ -27,7 +27,8 @@ import { createLearnStore, learnDirectory, LearnError } from './learn.mjs'
  */
 export const BANK_SCHEMA_VERSION = 1
 export const BANK_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1']
-export const BANK_MATERIAL_KINDS = ['literature', 'cahiers', 'textbook', 'edito']
+// rfi 的题组是临时出的（server/bankGeneration.mjs），存在学习记录目录里，不在内容库。
+export const BANK_MATERIAL_KINDS = ['literature', 'cahiers', 'textbook', 'edito', 'rfi']
 export const BANK_TYPES = ['choice', 'trueFalse', 'open', 'dictation']
 const SEGMENT = /^[a-z0-9][a-z0-9-]{0,99}$/u
 
@@ -434,10 +435,13 @@ export async function submitBankAttempt(payload, options = {}) {
 }
 
 /** `/api/question-bank/*`。读题和本机比对不调用模型；只有开放题的提交会把题目、要点和回答发给所选服务。 */
-export function createQuestionBankRoutes({ bank = createQuestionBank(), directory = () => learnDirectory(), readBody, gradingOptions = {} } = {}) {
+export function createQuestionBankRoutes({ bank: fixed, directory = () => learnDirectory(), readBody, gradingOptions = {} } = {}) {
+  const shared = bankRoots()
   return async (request, url) => {
     if (!url.pathname.startsWith('/api/question-bank/')) return undefined
     try {
+      // 预先出好的题在内容根里；临时出的题在当前学习记录目录里。
+      const bank = fixed ?? createQuestionBank({ roots: [...shared, join(directory(), 'private-bank', 'bank-generated', 'questions')] })
       const query = (name) => url.searchParams.get(name) ?? undefined
       if (request.method === 'GET' && url.pathname === '/api/question-bank/sets') return { status: 200, payload: { sets: await bank.list(query('kind'), query('material')) } }
       if (request.method === 'GET' && url.pathname === '/api/question-bank/set') return { status: 200, payload: publicBankSet(await bank.read(query('kind'), query('material'), query('id'))) }
