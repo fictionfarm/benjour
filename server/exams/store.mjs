@@ -41,13 +41,13 @@ export function gradeActivity(manifest, events, activityId) {
     transcriptPages: section.transcriptPages, answerPages: section.answerPages?.length ? section.answerPages : manifest.referencePages,
     ...(manifest.category === 'prep-book' ? { transcripts: section.transcripts ?? [] } : {}) }
 }
-export function createExamStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), aiOptions, transcribe, liveToken, random } = {}) {
+export function createExamStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), aiOptions, transcribe, liveToken, analyzeLong, random } = {}) {
   const path = join(resolve(directory), 'exams.jsonl')
   async function events() {
     await noSymlinks(path, { missing: true })
     let raw
     try { raw = await readFile(path, 'utf8') } catch (error) { if (error.code === 'ENOENT') return []; throw error }
-    return raw.split('\n').filter(Boolean).flatMap((line) => { try { const event = JSON.parse(line); return event && typeof event === 'object' && (typeof event.activityId === 'string' || typeof event.mockId === 'string') && ['section-started', 'section-submitted', 'self-graded', 'mock-started', 'draft-saved', 'paused', 'resumed', 'oral-exam-started', 'recording-saved', 'ai-estimated', 'oral-transcribed', 'oral-feedback', 'oral-drawn', 'oral-chosen'].includes(event.type) ? [event] : [] } catch { return [] } })
+    return raw.split('\n').filter(Boolean).flatMap((line) => { try { const event = JSON.parse(line); return event && typeof event === 'object' && (typeof event.activityId === 'string' || typeof event.mockId === 'string') && ['section-started', 'section-submitted', 'self-graded', 'mock-started', 'draft-saved', 'paused', 'resumed', 'oral-exam-started', 'recording-saved', 'ai-estimated', 'oral-transcribed', 'oral-feedback', 'oral-drawn', 'oral-chosen', 'oral-audio-analysed'].includes(event.type) ? [event] : [] } catch { return [] } })
   }
   async function save(event) {
     await noSymlinks(path, { missing: true }); await mkdir(directory, { recursive: true })
@@ -67,7 +67,7 @@ export function createExamStore({ directory = learnDirectory(), content = conten
   return {
     ...mock,
     ...createOralDrawActions({ content, context, save, serial: (fn) => serial(path, fn), base, ...(random ? { random } : {}) }),
-    ...createProductionActions({ directory, context, events, save, serial: (fn) => serial(path, fn), base, recording: mock.recording, aiOptions, transcribe, liveToken }),
+    ...createProductionActions({ directory, content, context, events, save, serial: (fn) => serial(path, fn), base, recording: mock.recording, aiOptions, transcribe, liveToken, analyzeLong }),
     events,
     result: async (id) => {
       const ctx = await context(id)

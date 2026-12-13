@@ -175,7 +175,7 @@ export function SettingsPage() {
             <Segmented<VoiceService> label="法语朗读" items={[['local', '本机'], ['google', 'Google']]} value={reader}
               muted={geminiMissing ? ['google'] : undefined} onChange={chooseReader} /></Row>
           {/* The oral of an exam and 口语答辩: a recording on this Mac as before, or a live examiner (server/liveExaminer.mjs). */}
-          <Row name="口语考官" note={examiner === 'google' ? `${LIVE_EXAMINER_MODEL} · 考试口语和口语答辩时你的实时语音和考官指令发给 Google` : '考试口语和口语答辩照旧在本机录音，没有实时考官'} error={examiner === 'google' && geminiMissing ? noGeminiKey : undefined}>
+          <Row name="口语考官" note={examiner === 'google' ? `${LIVE_EXAMINER_MODEL} · 考试口语和口语答辩时你的实时语音、考官指令（含抽到的题）和对话后的整场录音分析发给 Google` : '考试口语和口语答辩照旧在本机录音，没有实时考官'} error={examiner === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="口语考官" items={[['local', '只录音'], ['google', 'Google']]} value={examiner}
               muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ oralExaminerService: value })} /></Row>
           <TranscriptionSettings /><SpeechSettings />
@@ -196,7 +196,7 @@ export function SettingsPage() {
             <p>点「翻译」时，选中的文字和所在段落发给 DeepSeek；点「讲解」且本机没有缓存时，发送这一段和文章标题。密钥状态只在本机检查。</p>
             <p>进入盲听且本机没有题目缓存时，该期节目的官方文稿发给 {drafter} 出题。{checker} 再只看节目名和候选题做一遍盲猜筛选，这一步不带文稿和答案。</p>
             <p>在文学或电影手册点「开始出题」或「换一组」后，该节或文章节选发给 {drafter} 出题，再由 {checker} 核对答案。OCR 材料仅供自评。</p>
-            <p>录音分析用 Gemini，录音只在点「分析录音」时发送。语音转写选 Google 时，你自己的录音（口语、流利度、模考口语）发给 {GOOGLE_TRANSCRIBE_MODEL} 转写；选本机则不发送。</p>
+            <p>录音分析用 Gemini，录音只在点「分析录音」时发送；口语考官选 Google 时，和考官对话结束后（考试口语在交卷后）你这一侧的整场录音会自动发送分析，考官指令里带这次抽到、选定的考试题目。语音转写选 Google 时，你自己的录音（口语、流利度、模考口语）发给 {GOOGLE_TRANSCRIBE_MODEL} 转写；选本机则不发送。</p>
             <p>法语朗读选 Google 时，你点朗读、划词朗读或试听的那段文字发给 {GOOGLE_SPEECH_MODEL}；自动朗读的考官提问和跟读预载仍在本机生成。Édito 和私有教材的音频不会发送。</p>
             {service === 'deepseek' && <p>选 DeepSeek 时，起草用 deepseek-v4-pro（没有时用 deepseek-reasoner），核对用 flash；起草和核对不用同一个模型，账户里没有起草模型时不出题。</p>}
           </details>

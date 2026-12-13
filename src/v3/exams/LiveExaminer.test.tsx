@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LiveExaminer } from './LiveExaminer'
@@ -7,22 +7,22 @@ import { startLiveMicrophone } from './liveAudio'
 import type { LiveSessionOptions, LiveTurn } from './liveSession'
 
 // The microphone, the loudspeaker and the connection are stand-ins: no audio device and no network.
-const live = vi.hoisted(() => ({ options: undefined as LiveSessionOptions | undefined, started: 0, turns: [] as LiveTurn[] }))
-vi.mock('./liveAudio', () => ({ startLiveMicrophone: vi.fn(), createLivePlayer: () => ({ play: vi.fn(), flush: vi.fn(), close: vi.fn() }) }))
+const live = vi.hoisted(() => ({ options: undefined as LiveSessionOptions | undefined, started: 0, turns: [] as LiveTurn[], cues: [] as string[] }))
+vi.mock('./liveAudio', () => ({ startLiveMicrophone: vi.fn(), createLivePlayer: () => ({ play: vi.fn(), flush: vi.fn(), close: vi.fn(), playing: () => false }) }))
 vi.mock('./liveSession', () => ({ createLiveSession: (options: LiveSessionOptions) => {
   live.options = options
-  return { start: () => { live.started += 1; options.onState('connecting') }, sendAudio: vi.fn(), stop: () => { options.onState('ended'); return live.turns }, turns: () => live.turns }
+  return { start: () => { live.started += 1; options.onState('connecting') }, sendAudio: vi.fn(), sendCue: (text: string) => { live.cues.push(text) }, speaking: () => false, stop: () => { options.onState('ended'); return live.turns }, turns: () => live.turns }
 } }))
 vi.mock('../shell/playerContext', () => ({ usePlayer: () => ({ player: { pause: vi.fn(), play: vi.fn() } }) }))
 const TURNS: LiveTurn[] = [{ role: 'examiner', text: 'Bonjour. Présentez-vous.' }, { role: 'candidate', text: 'Je m’appelle Lin.' }]
 const wave = new Blob(['invented-wave'], { type: 'audio/wav' })
-beforeEach(() => { live.options = undefined; live.started = 0; live.turns = TURNS; vi.mocked(startLiveMicrophone).mockResolvedValue({ stop: () => Promise.resolve(wave) }) })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.mocked(startLiveMicrophone).mockReset() })
+beforeEach(() => { live.options = undefined; live.started = 0; live.turns = TURNS; live.cues = []; vi.mocked(startLiveMicrophone).mockResolvedValue({ stop: () => Promise.resolve(wave) }) })
+afterEach(() => { vi.useRealTimers(); cleanup(); vi.restoreAllMocks(); vi.mocked(startLiveMicrophone).mockReset() })
 const view = (props: Partial<Parameters<typeof LiveExaminer>[0]> = {}) => render(<LiveExaminer activityId="mock-x-po" mockId="mock-x" maximum={60} disabled={false} recordings={[]} onSaved={vi.fn()} {...props} />)
 
 it('says what goes to Google before anything starts', () => {
   view()
-  expect(screen.getByText(/你的声音和考官指令会发给 Google，题目原文不发送/u)).toBeInTheDocument()
+  expect(screen.getByText(/你的声音和考官指令会发给 Google，指令里带这套题口语各部分的说明和你抽到、选定的题目.*录音会自动发给 Google 做发音和流利度分析/u)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '开始和考官对话' })).toBeEnabled()
   expect(live.options).toBeUndefined()
 })
@@ -79,4 +79,45 @@ it('a failed save keeps the conversation for another try', async () => {
   expect(transcript).toHaveBeenCalledTimes(2)
   expect(transcript.mock.calls[0][1]).toBe(transcript.mock.calls[1][1])
   expect(recording).toHaveBeenCalledExactlyOnceWith('practice-1', wave)
+})
+
+it('shows which part is in progress, sends the plan’s cue when its time is up, and ends and saves by itself when the examiner closes the oral', async () => {
+  vi.spyOn(examsApi, 'oralLiveTranscript').mockResolvedValue({ text: '', model: 'gemini-4-live', edited: false, at: '' })
+  const recording = vi.spyOn(examsApi, 'mockRecording').mockResolvedValue({ recording: 'r.wav' })
+  const saved = vi.fn()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  view({ onSaved: saved })
+  await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: '开始和考官对话' }))
+  await waitFor(() => expect(live.started).toBe(1))
+  const plan = { parts: [{ number: 1, titleFr: 'Entretien inventé', seconds: 2 }, { number: 2, titleFr: 'Scène inventée', seconds: 3 }], cues: { next: ['cue-1'], end: 'cue-end' }, functions: { next: 'suite', end: 'fin' } }
+  act(() => { live.options!.onState('live'); live.options!.onPlan!(plan) })
+  expect(screen.getByLabelText('口语进度')).toHaveTextContent('第 1 部分 / 共 2 部分 · Entretien inventé · 0:00 / 0:02')
+  act(() => { vi.advanceTimersByTime(2000) })
+  expect(live.cues).toEqual(['cue-1'])
+  act(() => { live.options!.onCall!('suite') })
+  expect(screen.getByLabelText('口语进度')).toHaveTextContent('第 2 部分 / 共 2 部分 · Scène inventée')
+  act(() => { live.options!.onCall!('fin'); vi.advanceTimersByTime(2000) })
+  vi.useRealTimers()
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce())
+  expect(recording).toHaveBeenCalledWith('mock-x', wave)
+  expect(screen.getByText('考官宣布口语结束，对话已自动结束。')).toBeInTheDocument()
+  expect(screen.queryByLabelText('口语进度')).not.toBeInTheDocument()
+  expect(live.cues).toEqual(['cue-1'])
+})
+
+it('ends by the clock when the examiner never ends the oral', async () => {
+  vi.spyOn(examsApi, 'oralLiveTranscript').mockResolvedValue({ text: '', model: 'gemini-4-live', edited: false, at: '' })
+  vi.spyOn(examsApi, 'mockRecording').mockResolvedValue({ recording: 'r.wav' })
+  const saved = vi.fn()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  view({ onSaved: saved })
+  await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: '开始和考官对话' }))
+  await waitFor(() => expect(live.started).toBe(1))
+  act(() => { live.options!.onState('live'); live.options!.onPlan!({ parts: [{ number: 1, titleFr: 'Seule partie', seconds: 1 }], cues: { next: [], end: 'cue-end' }, functions: { next: 'suite', end: 'fin' } }) })
+  act(() => { vi.advanceTimersByTime(1000) })
+  expect(live.cues).toEqual(['cue-end'])
+  act(() => { vi.advanceTimersByTime(41_000) })
+  vi.useRealTimers()
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce())
+  expect(screen.getByText('口语时间到，对话已自动结束。')).toBeInTheDocument()
 })

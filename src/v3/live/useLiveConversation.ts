@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePlayer } from '../shell/playerContext'
 import { createLivePlayer, startLiveMicrophone, type LiveMicrophone, type LivePlayer } from '../exams/liveAudio'
 import { createLiveSession, type LiveSession, type LiveState, type LiveTicket, type LiveTurn } from '../exams/liveSession'
+import { createPacer, type LivePlan, type Pacer } from './livePacing'
 
 /** A finished conversation not yet kept. `save` may keep it in steps and mark them (transcriptSaved, recording cleared), so a retry does not repeat them. */
 export interface LiveTake { partId: string; turns: LiveTurn[]; transcriptSaved: boolean; recording?: Blob }
@@ -22,7 +23,16 @@ export interface LiveConversationOptions {
   onSaved?: () => void
 }
 
+/** Where the oral stands: the part in progress, of how many, and the seconds spent in it of those it is given. */
+export interface LivePart { index: number; count: number; number: number; titleFr: string; spent: number; seconds: number }
+
+const TICK_MS = 500
+
 export interface LiveConversation {
+  /** Present once the server's plan has arrived, while the conversation is open. */
+  part: LivePart | null
+  /** The last conversation was ended by the examiner, or by the clock when the examiner did not end it. */
+  endedBy: 'examiner' | 'clock' | null
   state: LiveState; turns: LiveTurn[]; busy: boolean; error: string; pending: boolean; saved: boolean
   /** Open from the first connection attempt until it is ended, a lost examiner included. */
   running: boolean
@@ -39,6 +49,8 @@ export function useLiveConversation(options: LiveConversationOptions): LiveConve
   const unsaved = useRef<LiveTake | undefined>(undefined), saving = useRef<Promise<void> | undefined>(undefined), alive = useRef(true), opening = useRef(false)
   const [state, setState] = useState<LiveState>('idle'), [turns, setTurns] = useState<LiveTurn[]>([])
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [pending, setPending] = useState(false), [saved, setSaved] = useState(false)
+  const [part, setPart] = useState<LivePart | null>(null), [endedBy, setEndedBy] = useState<'examiner' | 'clock' | null>(null)
+  const pacer = useRef<Pacer | undefined>(undefined), plan = useRef<LivePlan | undefined>(undefined), clock = useRef<number | undefined>(undefined), live = useRef(false)
   const { player } = usePlayer()
   const latest = useRef(options)
   useEffect(() => { latest.current = options })
@@ -53,6 +65,8 @@ export function useLiveConversation(options: LiveConversationOptions): LiveConve
     if (saving.current) return saving.current
     const talk = session.current, mic = microphone.current
     session.current = undefined; microphone.current = undefined
+    window.clearInterval(clock.current); clock.current = undefined; pacer.current = undefined; plan.current = undefined; live.current = false
+    if (alive.current) setPart(null)
     if (!talk && !mic && !unsaved.current) return
     if (alive.current) setBusy(true)
     const work = (async () => {
@@ -78,19 +92,35 @@ export function useLiveConversation(options: LiveConversationOptions): LiveConve
   useEffect(() => { alive.current = true; return () => { alive.current = false; void stopRef.current().catch(() => {}) } }, [])
   useEffect(() => { if (options.disabled) void stopRef.current().catch(() => {}) }, [options.disabled])
 
+  const show = () => {
+    const at = pacer.current?.part(), parts = plan.current?.parts
+    if (!alive.current || !at || !parts) return
+    const now = parts[at.index]
+    setPart((before) => before?.index === at.index && before.spent === at.spent ? before : { index: at.index, count: parts.length, number: now.number, titleFr: now.titleFr, spent: at.spent, seconds: now.seconds })
+  }
   const start = async () => {
     if (opening.current || session.current || saving.current || unsaved.current) return
     opening.current = true
-    setBusy(true); setError(''); setSaved(false); setTurns([]); player.pause()
+    setBusy(true); setError(''); setSaved(false); setTurns([]); setEndedBy(null); player.pause()
     try {
       const talk = createLiveSession({
         ticket: (handle) => latest.current.ticket(handle),
         onAudio: (pcm) => speaker.current?.play(pcm),
         onInterrupted: () => speaker.current?.flush(),
         onTurns: (value) => { if (alive.current) setTurns(value) },
+        // The page keeps the oral's time (livePacing.ts): only the plan's own sentences are sent, and the oral always ends.
+        onPlan: (value) => {
+          plan.current = value
+          pacer.current = createPacer(value, {
+            send: (text) => talk.sendCue(text),
+            end: (by) => { if (alive.current) setEndedBy(by); void stopRef.current().catch(() => {}) },
+          })
+          show()
+        },
+        onCall: (name) => { pacer.current?.called(name); show() },
         onState: (next, message) => {
           if (!alive.current) return
-          setState(next)
+          setState(next); live.current = next === 'live'
           if (next === 'failed') { speaker.current?.flush(); setError(message ?? '考官已断开。') }
           else if (next === 'live') setError('')
         },
@@ -100,13 +130,19 @@ export function useLiveConversation(options: LiveConversationOptions): LiveConve
       if (!alive.current) { void mic.stop(); return }
       speaker.current = createLivePlayer()
       microphone.current = mic; session.current = talk
+      // Only time in conversation counts: a lost connection stops the clock until the examiner is back.
+      clock.current = window.setInterval(() => {
+        if (!live.current || !pacer.current) return
+        pacer.current.tick(TICK_MS, { speaking: talk.speaking(), playing: speaker.current?.playing() ?? false })
+        show()
+      }, TICK_MS)
       talk.start()
     } catch (reason) { if (alive.current) setError(reason instanceof Error ? reason.message : '麦克风不可用，考官没有接通。') }
     finally { opening.current = false; if (alive.current) setBusy(false) }
   }
   const running = state === 'connecting' || state === 'live' || state === 'reconnecting' || state === 'failed'
   return {
-    state, turns, busy, error, pending, saved, running, start, stop,
+    state, turns, busy, error, pending, saved, running, part, endedBy, start, stop,
     reconnect: () => session.current?.start(),
     discard: () => { unsaved.current = undefined; setPending(false); setError('') },
   }

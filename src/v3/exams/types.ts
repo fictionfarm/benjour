@@ -1,4 +1,5 @@
 import type { SourceRef } from '../../learn/sourceRef.mjs'
+import type { AudioAnalysis } from '../learn/types'
 
 export type SectionCode = 'co' | 'ce' | 'pe' | 'po'
 export const sectionNames: Record<SectionCode, string> = { co: '听力', ce: '阅读', pe: '写作', po: '口语' }
@@ -28,7 +29,10 @@ export type ExamResult = { started: ExamStart; submitted: false; oralExamAt?: st
   reason?: 'manual' | 'time-up'; recordings?: string[]
   transcripts?: { id: string; exercises: string[]; text: string; label: string }[]
   estimate?: WritingEstimate | null; transcription?: OralTranscript | null; oralFeedback?: OralFeedback | null
+  audioAnalysis?: OralAudioAnalysis | null
 }
+/** The candidate's side of an oral with the live examiner, analysed in `segments` pieces (server/audioAnalysisLong.mjs). */
+export interface OralAudioAnalysis { analysis: AudioAnalysis; audioSeconds: number; segments: number }
 export interface ExamScore { activityId: string; score: number; total: number; complete: boolean; at: string }
 export interface ExamHistory { last: ExamScore | null; best: ExamScore | null; active: string | null; changed: boolean; oldCount?: number }
 export interface MockDurations { co: number; ce: number; pe: number; po: { preparation: number; exam: number } }

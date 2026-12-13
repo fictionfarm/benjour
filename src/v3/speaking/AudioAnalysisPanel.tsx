@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, audioAnalysisApi } from '../api'
 import type { AudioAnalysis, AudioAnalysisMode, ReferenceDiffKind } from '../learn/types'
 import { SettingsLink } from '../shell/settingsLink'
+import { longNote } from './longAnalysisNote'
 import { useAudioAnalysisStatus, type AudioAnalysisStatusState } from './useAudioAnalysisStatus'
 
 const DIFF_LABELS: Record<ReferenceDiffKind, { text: string; tone: 'rose' | 'oat' | 'mauve' }> = {
@@ -79,15 +80,21 @@ export interface AudioAnalysisPanelProps {
   disabled?: boolean
   /** Shared status from parent so multiple panels on one screen query /api/audio/status once. */
   status?: AudioAnalysisStatusState
+  /** A conversation with the live examiner: a long recording, analysed in pieces and as a whole (no reference, no prompt). */
+  long?: boolean
+  /** Analysed once without a click, as soon as the key is known to be there: the learner agreed when they chose the Google examiner. */
+  auto?: boolean
 }
 
-/** Explicit opt-in recording analysis: sends audio to Google Gemini only when the learner clicks 分析录音. */
-export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis, onAnalysis, label, disabled = false, status: sharedStatus }: AudioAnalysisPanelProps) {
+/** Recording analysis: sends audio to Google Gemini only when the learner clicks 分析录音, or by itself after a live examiner conversation (`auto`). */
+export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis, onAnalysis, label, disabled = false, status: sharedStatus, long = false, auto = false }: AudioAnalysisPanelProps) {
   const ownStatus = useAudioAnalysisStatus(sharedStatus === undefined)
   const status = sharedStatus ?? ownStatus
   const [pendingBlob, setPendingBlob] = useState<Blob>()
   const [error, setError] = useState<{ blob: Blob; message: string; code?: string }>()
   const request = useRef<AbortController | undefined>(undefined)
+  const [pieces, setPieces] = useState<{ blob: Blob; audioSeconds: number; segments: number }>()
+  const tried = useRef<Blob | undefined>(undefined)
 
   useEffect(() => () => { request.current?.abort(); request.current = undefined }, [blob])
 
@@ -105,7 +112,12 @@ export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis
     setPendingBlob(blob)
     setError(undefined)
     try {
-      const value = await audioAnalysisApi.analyze({ blob, mode, referenceText, prompt }, controller.signal)
+      let value: AudioAnalysis
+      if (long) {
+        const { audioSeconds, segments, ...whole } = await audioAnalysisApi.analyzeLong(blob, controller.signal)
+        if (!controller.signal.aborted) setPieces({ blob, audioSeconds, segments })
+        value = whole
+      } else value = await audioAnalysisApi.analyze({ blob, mode, referenceText, prompt }, controller.signal)
       if (!controller.signal.aborted) onAnalysis(value)
     } catch (reason) {
       if (controller.signal.aborted) return
@@ -120,6 +132,16 @@ export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis
     }
   }
 
+  // Once per recording; a failure waits for the learner's retry.
+  const ready = status.state === 'ready' && status.data.configured
+  const runRef = useRef(run)
+  useEffect(() => { runRef.current = run })
+  useEffect(() => {
+    if (!auto || !ready || disabled || analysis || tried.current === blob) return
+    tried.current = blob
+    void runRef.current()
+  }, [auto, ready, disabled, analysis, blob])
+
   return <div className="audio-analysis3">
     <div className="row3 audio-analysis3-actions">
       {unconfigured ? <>
@@ -129,7 +151,7 @@ export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis
         <button type="button" className="btn3" disabled={disabled || pending || checking} aria-label={label ? `${buttonText}（${label}）` : undefined} onClick={() => void run()}>
           {buttonText}
         </button>
-        <span className="note3">{checking ? '正在检查 Gemini 密钥状态…' : '点后录音会发给 Google。'}</span>
+        <span className="note3">{checking ? '正在检查 Gemini 密钥状态…' : auto ? '和考官对话结束后，你这一侧的录音会自动发给 Google 分析。' : '点后录音会发给 Google。'}</span>
       </>}
     </div>
     {pending && <p className="note3" role="status">正在发送给 Google Gemini 分析这段录音…</p>}
@@ -137,6 +159,7 @@ export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis
       <p>{activeError.message}</p>
       {(activeError.code === 'missing_key' || activeError.code === 'invalid_key') && <p className="row3"><SettingsLink className="btn3">到设置检查 Gemini 密钥</SettingsLink></p>}
     </div>}
+    {analysis && pieces?.blob === blob && <p className="note3">{longNote(pieces.audioSeconds, pieces.segments)}</p>}
     {analysis && <AudioAnalysisResult analysis={analysis} />}
   </div>
 }

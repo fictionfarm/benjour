@@ -359,7 +359,7 @@ describe('语音与朗读: this Mac or Google', () => {
     await userEvent.setup().click(within(examiner).getByRole('radio', { name: 'Google' }))
     expect(save).toHaveBeenLastCalledWith({ oralExaminerService: 'google' })
     rerender({ oralExaminerService: 'google' })
-    expect(screen.getByText('gemini-4-live · 考试口语和口语答辩时你的实时语音和考官指令发给 Google')).toBeInTheDocument()
+    expect(screen.getByText('gemini-4-live · 考试口语和口语答辩时你的实时语音、考官指令（含抽到的题）和对话后的整场录音分析发给 Google')).toBeInTheDocument()
   })
 
   it('Google stays offered without a Gemini key, and its row says the key is missing once chosen', async () => {

@@ -14,7 +14,7 @@
 import documentsFile from '../content/speaking/documents.json' with { type: 'json' }
 import prompts from '../content/mainline/prompts.json' with { type: 'json' }
 import { createLearnStore, learnDirectory } from './learn.mjs'
-import { createLiveExaminerToken, debateInstruction, LiveExaminerError } from './liveExaminer.mjs'
+import { createLiveExaminerToken, debateInstruction, debatePlan, LiveExaminerError } from './liveExaminer.mjs'
 import { SpeakingError } from './speaking.mjs'
 import { oralExaminerServiceOf } from './voicePreferences.mjs'
 
@@ -44,6 +44,6 @@ export async function speakingLiveToken(input, { directory = learnDirectory(), l
   if (input.handle !== undefined && typeof input.handle !== 'string') throw new SpeakingError('考官会话的续接信息无效，请重新开始对话。')
   const settings = await createLearnStore(directory).settings()
   if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
-  try { return await liveToken({ level: scene.level, instruction: debateInstruction(scene), ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
+  try { return await liveToken({ level: scene.level, instruction: debateInstruction(scene), plan: debatePlan(scene.level), ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
   catch (error) { throw new SpeakingError(error instanceof LiveExaminerError ? error.message : '考官没有接通，请稍后重试。', error instanceof LiveExaminerError ? error.statusCode : 502) }
 }

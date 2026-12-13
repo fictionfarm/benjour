@@ -8,7 +8,10 @@
 // Chinese reason. Continuing the same session on Google (GoAway about every 10 minutes, one dropped connection)
 // is not a fallback and is done here with the resumption handle.
 
-export interface LiveTicket { token: string; url: string; setup: Record<string, unknown> }
+import type { LivePlan } from '../live/livePacing'
+
+/** `plan`: the oral's parts and the clock's fixed sentences, written by the server (server/liveExaminer.mjs). */
+export interface LiveTicket { token: string; url: string; setup: Record<string, unknown>; plan?: LivePlan }
 export interface LiveTurn { role: 'examiner' | 'candidate'; text: string }
 export type LiveState = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'ended' | 'failed'
 
@@ -34,6 +37,10 @@ export interface LiveSessionOptions {
   onInterrupted: () => void
   onState: (state: LiveState, message?: string) => void
   onTurns: (turns: LiveTurn[]) => void
+  /** The plan of the first token: the same oral goes on across reconnections. */
+  onPlan?: (plan: LivePlan) => void
+  /** A function the examiner called (the setup declares them; each is acknowledged here). */
+  onCall?: (name: string) => void
   setupTimeoutMs?: number
 }
 
@@ -41,6 +48,10 @@ export interface LiveSession {
   start(): void
   /** 16 kHz 16-bit PCM from the microphone; dropped while no connection is live. */
   sendAudio(pcm: Int16Array): void
+  /** One of the plan's fixed sentences, as `realtimeInput.text`; dropped while no connection is live. */
+  sendCue(text: string): void
+  /** The examiner is in the middle of a turn. */
+  speaking(): boolean
   /** Ends the conversation and returns both sides as transcribed. */
   stop(): LiveTurn[]
   turns(): LiveTurn[]
@@ -88,6 +99,7 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
   let retries = 0
   /** The examiner's current turn is still being spoken (no turnComplete or interruption yet). */
   let speaking = false
+  let planned = false
 
   const set = (next: LiveState, message?: string) => { state = next; options.onState(next, message) }
   const publish = () => options.onTurns(clean(turns))
@@ -129,6 +141,15 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
       leaving = true
       // With a handle the session moves to a new connection now; without one it waits for the close (a handle may still come).
       if (handle) { retire(ws); void connect(true) }
+    }
+    // Function calls (docs/live-api/tools.md): `toolCall.functionCalls[]` with `id` and `name`, each answered by a
+    // `toolResponse`. The functions here only signal; SILENT asks the examiner not to speak about the answer.
+    const calls = record(message.toolCall)?.functionCalls
+    for (const call of Array.isArray(calls) ? calls : []) {
+      const item = record(call)
+      if (!item || typeof item.name !== 'string') continue
+      if (typeof item.id === 'string') ws.send(JSON.stringify({ toolResponse: { functionResponses: [{ id: item.id, name: item.name, response: { result: 'ok', scheduling: 'SILENT' } }] } }))
+      options.onCall?.(item.name)
     }
     const content = record(message.serverContent)
     if (!content) return
@@ -181,6 +202,7 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
       return
     }
     if (mine !== generation) return
+    if (ticket.plan && !planned) { planned = true; options.onPlan?.(ticket.plan) }
     let ws: LiveSocket
     try { ws = open(`${ticket.url}?access_token=${encodeURIComponent(ticket.token)}`) } catch { fail(LIVE_MESSAGES.dropped); return }
     socket = ws
@@ -219,6 +241,11 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
       const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)
       socket.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(bytes), mimeType: 'audio/pcm;rate=16000' } } }))
     },
+    sendCue(text) {
+      if (state !== 'live' || !socket || socket.readyState !== 1 || !text) return
+      socket.send(JSON.stringify({ realtimeInput: { text } }))
+    },
+    speaking: () => speaking,
     stop() {
       generation += 1
       const ws = socket

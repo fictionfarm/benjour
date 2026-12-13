@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { examsApi } from '../api'
 import { ProductionReview } from './ProductionReview'
 import { RecordsContext, type RecordsState } from '../learn/recordsContext'
-import type { ExamResult, ExamSection, WritingEstimate } from './types'
+import type { ExamResult, ExamSection, OralAudioAnalysis, WritingEstimate } from './types'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 const section = { hasPromptText: true, hasRubricText: true, rubricSource: 'delf-a1-grilles-invented' } as ExamSection
@@ -101,4 +101,41 @@ it('口语改稿先保存再发建议；本机转写没有触发模型或计分'
   expect(save.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[0])
   expect(onGrade).not.toHaveBeenCalled()
   expect(within(screen.getByRole('region', { name: '口语结构建议' })).queryByRole('combobox')).not.toBeInTheDocument()
+})
+
+const liveResult = (audioAnalysis?: OralAudioAnalysis) => ({ ...result(true), transcription: { text: 'Examinateur : Bonjour.\nCandidat : Bonjour inventé.', model: 'gemini-4-live', source: 'live', edited: false, at: '1' }, ...(audioAnalysis ? { audioAnalysis } : {}) } as Extract<ExamResult, { submitted: true }>)
+const whole: OralAudioAnalysis = { audioSeconds: 540, segments: 2, analysis: { transcript: 'Bonjour inventé.', wordsPerMinute: 96, pauses: { count: 4, longestSeconds: 2.1, fillers: ['euh'] }, pronunciation: [{ word: 'inventé', heard: 'invente', expected: 'ɛ̃.vɑ̃.te', noteZh: '词尾 é 发完整。' }], referenceDiffs: null, suggestionsZh: ['句子之间少停。'], model: 'gemini-fixture', analyzedAt: '2' } }
+it('和实时考官对话的口语：交卷后自动请求整场录音分析，和两边转写稿一起显示，不计分', async () => {
+  const request = vi.spyOn(examsApi, 'oralAudioAnalysis').mockResolvedValue(whole)
+  const feedback = vi.spyOn(examsApi, 'oralFeedback'), onGrade = vi.fn(async () => {})
+  render(<ProductionReview result={liveResult()} section={section} onGrade={onGrade} />)
+  const panel = await screen.findByRole('region', { name: '整场录音分析' })
+  await waitFor(() => expect(within(panel).getByText('96 词/分钟')).toBeVisible())
+  expect(request).toHaveBeenCalledExactlyOnceWith('oral-invented', false)
+  expect(within(panel).getByText(/整场录音约 9 分钟，分 2 段分析后合并/u)).toBeVisible()
+  expect(within(panel).getByText('inventé')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: /转写稿/ })).toHaveValue('Examinateur : Bonjour.\nCandidat : Bonjour inventé.')
+  expect(feedback).not.toHaveBeenCalled(); expect(onGrade).not.toHaveBeenCalled()
+  await userEvent.click(within(panel).getByRole('button', { name: '重新分析整场录音' }))
+  expect(request).toHaveBeenLastCalledWith('oral-invented', true)
+})
+it('已有整场分析时不再发送；失败给固定原因并可重试，不改用别的服务', async () => {
+  const request = vi.spyOn(examsApi, 'oralAudioAnalysis').mockRejectedValueOnce(new Error('录音分析失败：没有连上 Google。')).mockResolvedValue(whole)
+  const transcribe = vi.spyOn(examsApi, 'oralTranscribe')
+  const first = render(<ProductionReview result={liveResult(whole)} section={section} onGrade={vi.fn(async () => {})} />)
+  expect(within(screen.getByRole('region', { name: '整场录音分析' })).getByText('96 词/分钟')).toBeVisible()
+  expect(request).not.toHaveBeenCalled()
+  first.unmount()
+  render(<ProductionReview result={liveResult()} section={section} onGrade={vi.fn(async () => {})} />)
+  expect(await screen.findByText('录音分析失败：没有连上 Google。')).toBeVisible()
+  expect(request).toHaveBeenCalledOnce(); expect(transcribe).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: '重试分析整场录音' }))
+  expect(await screen.findByText('96 词/分钟')).toBeVisible()
+  expect(request).toHaveBeenLastCalledWith('oral-invented', false)
+})
+it('只录音的口语不自动发送录音', () => {
+  const request = vi.spyOn(examsApi, 'oralAudioAnalysis')
+  render(<ProductionReview result={result(true)} section={section} onGrade={vi.fn(async () => {})} />)
+  expect(screen.queryByRole('region', { name: '整场录音分析' })).not.toBeInTheDocument()
+  expect(request).not.toHaveBeenCalled()
 })

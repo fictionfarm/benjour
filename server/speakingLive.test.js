@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import documentsFile from '../content/speaking/documents.json' with { type: 'json' }
 import prompts from '../content/mainline/prompts.json' with { type: 'json' }
 import { createLearnStore, validateSpeaking } from './learn.mjs'
-import { createLiveExaminerToken, debateInstruction, examinerInstruction, LIVE_NO_KEY_MESSAGE, LiveExaminerError, liveExaminerSetup } from './liveExaminer.mjs'
+import { createLiveExaminerToken, debateInstruction, debatePlan, examinerInstruction, LIVE_NO_KEY_MESSAGE, LiveExaminerError, liveExaminerSetup } from './liveExaminer.mjs'
 import { debateScene, LIVE_OFF_MESSAGE, speakingLiveToken } from './speakingLive.mjs'
 
 // An invented key-shaped string; no real key is read and nothing here goes on the network.
@@ -72,7 +72,7 @@ describe('the token for a debate', () => {
     expect(liveToken).not.toHaveBeenCalled()
     await choose('google')
     await speakingLiveToken({ documentId: doc.id, handle: 'h-1' }, { directory, liveToken })
-    expect(liveToken).toHaveBeenCalledWith({ level: doc.level, handle: 'h-1', instruction: debateInstruction(debateScene({ documentId: doc.id })) })
+    expect(liveToken).toHaveBeenCalledWith({ level: doc.level, handle: 'h-1', instruction: debateInstruction(debateScene({ documentId: doc.id })), plan: debatePlan(doc.level) })
     await speakingLiveToken({ level: 'B1' }, { directory, liveToken })
     expect(liveToken.mock.calls[1][0].instruction).toBe(debateInstruction({ level: 'B1' }))
   })
@@ -95,7 +95,7 @@ describe('the token for a debate', () => {
     expect(JSON.parse(init.body).bidiGenerateContentSetup.systemInstruction.parts[0].text).toBe(instruction)
     expect(JSON.stringify(ticket)).not.toContain(KEY)
     const readKey = vi.fn(async () => KEY)
-    for (const bad of ['', '   ', 42, 'x'.repeat(12_001)]) await expect(createLiveExaminerToken({ level: 'B1', instruction: bad }, { readKey, fetch })).rejects.toMatchObject({ code: 'invalid_input' })
+    for (const bad of ['', '   ', 42, 'x'.repeat(40_001)]) await expect(createLiveExaminerToken({ level: 'B1', instruction: bad }, { readKey, fetch })).rejects.toMatchObject({ code: 'invalid_input' })
     expect(readKey).not.toHaveBeenCalled()
   })
 })

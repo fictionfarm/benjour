@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { examsApi } from '../api'
 import { generationServiceName, useGenerationService } from '../learn/generationService'
 import { CodexRetired } from '../ai/CodexRetired'
-import type { CriterionConfirmation, EstimateExercise, ExamResult, ExamSection, OralFeedback, OralTranscript, WritingEstimate } from './types'
+import { AudioAnalysisResult } from '../speaking/AudioAnalysisPanel'
+import { longNote } from '../speaking/longAnalysisNote'
+import type { CriterionConfirmation, EstimateExercise, ExamResult, ExamSection, OralAudioAnalysis, OralFeedback, OralTranscript, WritingEstimate } from './types'
 
 const message = (e: unknown) => e instanceof Error ? e.message : '操作失败，可以重试或手动自评。'
 type Submitted = Extract<ExamResult, { submitted: true }>
@@ -23,6 +25,27 @@ export function ProductionReview({ result, section, onGrade, onReviewSaved }: { 
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [status, setStatus] = useState('')
   const lock = useRef(false), field = useRef<HTMLTextAreaElement>(null)
   const activity = result.started.activityId
+  // An oral held with the live examiner: the candidate's side of the whole session is analysed by itself once the exam
+  // is handed in (the learner agreed when they chose the Google examiner and began the conversation). A failure says why
+  // and waits for a retry; nothing else is tried in its place.
+  const liveOral = oral && result.transcription?.source === 'live' && Boolean(result.recordings?.length)
+  const [audio, setAudio] = useState<OralAudioAnalysis | null>(result.audioAnalysis ?? null)
+  const [audioBusy, setAudioBusy] = useState(false), [audioError, setAudioError] = useState('')
+  const audioLock = useRef(false)
+  const analyse = async (redo: boolean) => {
+    if (audioLock.current) return
+    audioLock.current = true; setAudioBusy(true); setAudioError('')
+    try { setAudio(await examsApi.oralAudioAnalysis(activity, redo)) }
+    catch (e) { setAudioError(e instanceof Error ? e.message : '整场录音分析失败，请重试。') }
+    finally { audioLock.current = false; setAudioBusy(false) }
+  }
+  const analyseRef = useRef(analyse), asked = useRef(false)
+  useEffect(() => { analyseRef.current = analyse })
+  useEffect(() => {
+    if (!liveOral || result.audioAnalysis || asked.current) return
+    asked.current = true
+    void analyseRef.current(false)
+  }, [liveOral, result.audioAnalysis])
   const missing = [!section.hasPromptText && '题目文字', !section.hasRubricText && '评分表文字'].filter(Boolean).join('和')
   const action = async (fn: () => Promise<void>, working = '正在处理…') => {
     if (lock.current) return
@@ -45,11 +68,19 @@ export function ProductionReview({ result, section, onGrade, onReviewSaved }: { 
   return <div className="exam6-production-review">
     {oral && <div className="exam6-answer">
       <h3>发言内容</h3>
-      {!!result.recordings?.length && <><p className="note3">Whisper 在本机转写，不发送录音到网上。重新转写会替换下方文字。</p><button className="btn3" data-motion-busy={busy} data-motion-done={Boolean(status && !busy && !error)} disabled={busy} onClick={() => void action(async () => { const saved = await examsApi.oralTranscribe(activity); setTranscript(saved); setText(saved.text); await onReviewSaved?.(); setStatus('转写已保存，可以改正识别错误。') })}>转写录音</button></>}
+      {!!result.recordings?.length && <><p className="note3">{liveOral ? '下面是和考官对话的两边转写稿。点「转写录音」会改用 Whisper 在本机转写你这一侧的录音，并替换下方文字。' : 'Whisper 在本机转写，不发送录音到网上。重新转写会替换下方文字。'}</p><button className="btn3" data-motion-busy={busy} data-motion-done={Boolean(status && !busy && !error)} disabled={busy} onClick={() => void action(async () => { const saved = await examsApi.oralTranscribe(activity); setTranscript(saved); setText(saved.text); await onReviewSaved?.(); setStatus('转写已保存，可以改正识别错误。') })}>转写录音</button></>}
       <label>转写稿（可以修改；没有录音也可直接输入）<textarea ref={field} lang="fr" rows={6} maxLength={60000} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} /></label>
       <button className="btn3" data-motion-busy={busy} data-motion-done={Boolean(status && !busy && !error)} disabled={busy} onClick={() => void action(async () => { await saveTranscript(); await onReviewSaved?.(); setStatus('转写稿已保存。') })}>保存转写稿</button>
       {transcript && <p className="note3">{transcript.model ? `${transcript.source === 'live' ? '考官对话（Google 转写）' : '本机转写'} · ${transcript.model}${transcript.edited ? ' · 已手动修改' : ''}` : '手动输入'}{transcript.text !== text && ' · 有未保存修改'}</p>}
     </div>}
+    {liveOral && <section aria-label="整场录音分析" className="exam6-answer">
+      <h3>发音与流利度 · 整场录音</h3>
+      <p className="note3">和考官对话的口语交卷后，你这一侧的整场录音会自动发给 Google Gemini 分析；考官不打分，这里也没有分数。</p>
+      {audioBusy && <p className="note3" role="status">正在分析整场录音，录音长时要几分钟…</p>}
+      {audioError && <p className="error3" role="alert">{audioError}</p>}
+      {!audioBusy && <button type="button" className="btn3 quiet" onClick={() => void analyse(Boolean(audio))}>{audio ? '重新分析整场录音' : '重试分析整场录音'}</button>}
+      {audio && <><p className="note3">{longNote(audio.audioSeconds, audio.segments)}</p><AudioAnalysisResult analysis={audio.analysis} /></>}
+    </section>}
     {missing ? <p className="note3">缺少{missing}，暂不能{oral ? '获取结构建议' : 'AI 估分'}，请按评分表手动自评。</p> : <>
       <p className="note3">会发送：题目、评分表、{oral ? '转写稿' : '你的作文'}</p>
       <div className="row3"><button className="btn3 primary" data-motion-busy={busy} data-motion-done={Boolean(status && !busy && !error)} disabled={busy} onClick={() => void requestAI(false)}>{oral ? '获取结构建议' : 'AI 估分'}</button>

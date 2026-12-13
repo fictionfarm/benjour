@@ -13,6 +13,8 @@ export interface LivePlayer {
   play(pcm: Uint8Array): void
   /** Drops queued audio (the learner interrupted). */
   flush(): void
+  /** Audio is still queued or playing. */
+  playing(): boolean
   close(): void
 }
 
@@ -107,6 +109,7 @@ export function createLivePlayer(): LivePlayer {
       playing.clear()
       next = 0
     },
+    playing: () => context.state !== 'closed' && next > context.currentTime,
     close() {
       this.flush()
       if (context.state !== 'closed') void context.close().catch(() => undefined)

@@ -157,6 +157,40 @@ describe('live examiner session', () => {
     expect(third.sent[1]).toEqual({ realtimeInput: { text: 'Bonjour.' } })
   })
 
+  it('acknowledges the examiner’s function calls and reports them; sends a fixed cue only while live; hands the first plan on once', async () => {
+    const plan = { parts: [{ number: 1, titleFr: 'Un', seconds: 10 }], cues: { next: [], end: 'cue-end' }, functions: { next: 'suite', end: 'fin' } }
+    const calls: string[] = [], plans: unknown[] = [], sockets: FakeSocket[] = []
+    const session = createLiveSession({
+      ticket: (handle) => Promise.resolve({ token: 't', url: 'wss://example.invalid/live', setup: SETUP, plan: handle ? { ...plan, parts: [] } : plan }),
+      socket: (url) => { const socket = new FakeSocket(url); sockets.push(socket); return socket },
+      onAudio: () => {}, onInterrupted: () => {}, onState: () => {}, onTurns: () => {}, onCall: (name) => calls.push(name), onPlan: (value) => plans.push(value),
+    })
+    session.sendCue('too early')
+    session.start()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const socket = sockets[0]
+    socket.open(); session.sendCue('before the setup')
+    socket.say({ setupComplete: {} })
+    expect(plans).toEqual([plan])
+    session.sendCue('cue-end')
+    expect(socket.sent.at(-1)).toEqual({ realtimeInput: { text: 'cue-end' } })
+    expect(socket.sent.filter((message) => JSON.stringify(message).includes('too early') || JSON.stringify(message).includes('before the setup'))).toEqual([])
+    socket.say({ toolCall: { functionCalls: [{ id: 'call-1', name: 'suite' }, { id: 'call-2', name: 'fin' }] } })
+    expect(calls).toEqual(['suite', 'fin'])
+    expect(socket.sent.slice(-2)).toEqual([
+      { toolResponse: { functionResponses: [{ id: 'call-1', name: 'suite', response: { result: 'ok', scheduling: 'SILENT' } }] } },
+      { toolResponse: { functionResponses: [{ id: 'call-2', name: 'fin', response: { result: 'ok', scheduling: 'SILENT' } }] } },
+    ])
+    expect(session.speaking()).toBe(false)
+    socket.say({ serverContent: { outputTranscription: { text: 'Bonjour.' } } }); expect(session.speaking()).toBe(true)
+    socket.say({ serverContent: { turnComplete: true } }); expect(session.speaking()).toBe(false)
+    // A continuation's plan does not replace the oral's.
+    socket.say({ sessionResumptionUpdate: { newHandle: 'h-1', resumable: true } }); socket.say({ goAway: { timeLeft: '5s' } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(plans).toHaveLength(1)
+    session.stop()
+  })
+
   it('gives up when the setup is never acknowledged', async () => {
     vi.useFakeTimers()
     const h = harness()

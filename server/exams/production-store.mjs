@@ -5,14 +5,19 @@ import { transcribeSpeech } from '../speaking.mjs'
 import { ExamError, gradingItems } from './content.mjs'
 import { runExamAI } from './ai.mjs'
 import { saveExamRecording, recordingForTranscription } from './recording.mjs'
-import { cleanLiveTurns, createLiveExaminerToken, LiveExaminerError, liveTranscriptText } from '../liveExaminer.mjs'
+import { cleanLiveTurns, createLiveExaminerToken, examInstruction, LiveExaminerError, livePlan, liveTranscriptText } from '../liveExaminer.mjs'
+import { oralScene, readOralDraw } from './oral-draw.mjs'
+import { analyzeLongRecording } from '../audioAnalysisLong.mjs'
+import { AudioAnalysisError } from '../audioAnalysis.mjs'
+import { mockDurations } from './mock-rules.mjs'
 import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from '../voicePreferences.mjs'
 
 export function productionResult(history, activityId) {
   const local = history.filter((e) => e.activityId === activityId)
   return { estimate: local.findLast((e) => e.type === 'ai-estimated') ?? null,
     transcription: local.findLast((e) => e.type === 'oral-transcribed') ?? null,
-    oralFeedback: local.findLast((e) => e.type === 'oral-feedback') ?? null }
+    oralFeedback: local.findLast((e) => e.type === 'oral-feedback') ?? null,
+    audioAnalysis: local.findLast((e) => e.type === 'oral-audio-analysed') ?? null }
 }
 export function confirmedCriteria(input, history, result) {
   if (input.estimateId === undefined && input.criterionPoints === undefined) return null
@@ -26,7 +31,9 @@ export function confirmedCriteria(input, history, result) {
   })
   return { criteria, estimateId: estimate.estimateId, points: criteria.reduce((n, c) => n + c.points, 0) }
 }
-export function createProductionActions({ directory, context, save, serial, base, recording, aiOptions = {}, transcribe = transcribeSpeech, liveToken = createLiveExaminerToken }) {
+export function createProductionActions({ directory, content, context, save, serial, base, recording, aiOptions = {}, transcribe = transcribeSpeech, liveToken = createLiveExaminerToken, analyzeLong = analyzeLongRecording }) {
+  // Pieces of a long recording already analysed, kept while the server runs so a retry does not send them again.
+  const analysed = new Map()
   async function submitted(id, code) {
     const ctx = await context(id)
     if (ctx.started.section !== code || !ctx.result.submitted) throw new ExamError('请先完成并交本项。')
@@ -94,7 +101,11 @@ export function createProductionActions({ directory, context, save, serial, base
       if (ctx.result.submitted) throw new ExamError('本项已交卷，不能再连接考官。', 409)
       const settings = await createLearnStore(directory).settings()
       if (oralExaminerServiceOf(settings) !== 'google') throw new ExamError('实时口语考官没有开启。请在「设置 › 语音与朗读」把口语考官改为 Google。', 409)
-      try { return await liveToken({ level: ctx.manifest.level, ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
+      // The examiner knows what is being examined: the oral's parts and what this practice drew and chose, read here from
+      // the content library and the exam's own records (never from the page). A continued session gets the same subject.
+      const scene = oralScene(await readOralDraw(content, ctx.manifest.id), ctx.history, input.activityId)
+      const level = ctx.manifest.level, totalSeconds = (mockDurations(ctx.manifest)?.po.exam ?? ctx.manifest.sections.po.durationMinutes ?? 10) * 60
+      try { return await liveToken({ level, instruction: examInstruction({ level, scene }), plan: livePlan({ level, scene, totalSeconds }), ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
       catch (error) { throw new ExamError(error instanceof LiveExaminerError ? error.message : '考官没有接通，请稍后重试。', error instanceof LiveExaminerError ? error.statusCode : 502) }
     },
     // Both sides of the live conversation, as Google transcribed them, become this oral's transcript.
@@ -110,6 +121,28 @@ export function createProductionActions({ directory, context, save, serial, base
       const event = { ...base(ctx.started), type: 'oral-transcribed', text, originalText: text, model: LIVE_EXAMINER_MODEL, edited: false, source: 'live', recordings: [], parts }
       await save(event); return event
     }),
+    // The whole of the learner's side, analysed once the oral is handed in (用户 2026-12-13 定：考官对话结束后的分析自动做).
+    // Only for an oral that was a conversation with the live examiner: the page asks for it by itself on the result page.
+    // Pronunciation and fluency only; nothing here marks. A failure is a fixed reason, and nothing else is tried.
+    oralAudioAnalysis: async (input) => {
+      const ctx = await submitted(input?.activityId, 'po'), names = ctx.result.recordings
+      const own = ctx.history.filter((e) => e.activityId === input.activityId)
+      if (!own.some((e) => e.type === 'oral-transcribed' && e.source === 'live')) throw new ExamError('只有和实时考官对话的口语才做整场录音分析。', 409)
+      if (!names.length) throw new ExamError('这次口语没有录音，无法分析。', 409)
+      const previous = own.findLast((e) => e.type === 'oral-audio-analysed')
+      if (previous && input.redo !== true && previous.recordings.join() === names.join()) return previous
+      let result
+      try {
+        const waves = []
+        for (const name of names) waves.push(await recording(name))
+        result = await analyzeLong({ waves, cache: analysed, cacheKey: `${input.activityId}:${names.join()}`, limits: { pronunciationLimit: 30, suggestionLimit: 6 } }, { directory })
+      } catch (error) { throw new ExamError(error instanceof AudioAnalysisError ? error.message : '整场录音分析失败，请重试。', error instanceof AudioAnalysisError ? error.statusCode : 502) }
+      return serial(async () => {
+        await submitted(input.activityId, 'po')
+        const event = { ...base(ctx.started), type: 'oral-audio-analysed', analysis: result.analysis, audioSeconds: result.audioSeconds, segments: result.segments, recordings: names }
+        await save(event); return event
+      })
+    },
     oralExam: (input) => serial(async () => {
       const ctx = await context(input?.activityId)
       if (ctx.started.mockId || ctx.started.section !== 'po' || ctx.result.submitted) throw new ExamError('请在口语分项准备时进入考试。')

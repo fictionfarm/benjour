@@ -212,7 +212,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
         : <RecordingTurn typed={statementTyped} onType={typeStatement} inputLabel="直接输入陈述" disabled={pending} label="陈述" maximum={Math.max(180, SPEAKING_SECONDS[speakingLevel])} target={SPEAKING_SECONDS[speakingLevel]} take={statement} onTake={recordedStatement}
           transcript={transcript} onTranscript={setTranscript} onActivity={setActive} />}
       {statement && !active && <>
-        {liveMode && liveRecording && <AudioAnalysisPanel blob={liveRecording} mode="speaking" prompt={doc.questionFr}
+        {liveMode && liveRecording && <AudioAnalysisPanel blob={liveRecording} mode="speaking" long auto
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="你的发言" disabled={pending} status={audioStatus} />}
         {!liveMode && !statementTyped && statement.audio && <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} disabled={pending} status={audioStatus} />}
@@ -248,7 +248,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
       <p>{statementTyped ? '直接输入陈述' : `${liveMode ? '和考官对话' : '陈述'} ${durationLabel(statement.seconds)}`} · {recognized === 'ok' ? '基本对' : recognized === 'poor' ? '有不少不对' : '未评价识别'}</p>
       {liveMode && liveRecording && <>
         <AudioPlayback blob={liveRecording} label="回放你的发言" />
-        <AudioAnalysisPanel blob={liveRecording} mode="speaking" prompt={doc.questionFr}
+        <AudioAnalysisPanel blob={liveRecording} mode="speaking" long auto
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="你的发言" disabled={pending} status={audioStatus} />
       </>}
       {!liveMode && !statementTyped && statement.audio && <>

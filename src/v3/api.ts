@@ -17,7 +17,7 @@ import type { MainlineEvent, SessionCandidates, SessionSelection } from '@/learn
 import type { Textbook } from './textbook/types'
 import type { AcfleItem } from '@/learn/acfle.mjs'
 import type { BookItem } from '@/learn/books.mjs'
-import type { Exam, ExamCatalogue, ExamResult, SectionCode, MockState, WritingEstimate, OralTranscript, OralFeedback, CriterionConfirmation } from './exams/types'
+import type { Exam, ExamCatalogue, ExamResult, OralAudioAnalysis, SectionCode, MockState, WritingEstimate, OralTranscript, OralFeedback, CriterionConfirmation } from './exams/types'
 import type { LiveTicket, LiveTurn } from './exams/liveSession'
 
 /** The local service said no: its message, and the HTTP status that says what kind of no
@@ -74,6 +74,8 @@ export const examsApi = {
   oralExam: (activityId: string) => fetchJson<{ at: string }>('/api/learn/exams/oral-exam', { method: 'POST', body: JSON.stringify({ activityId }) }),
   // The live examiner (设置 › 语音与朗读 › 口语考官): a single-use token for one connection to Google, then both sides as transcribed.
   oralLiveToken: (activityId: string, handle?: string) => fetchJson<LiveTicket>('/api/learn/exams/oral-live-token', { method: 'POST', body: JSON.stringify({ activityId, ...(handle ? { handle } : {}) }) }),
+  /** The whole oral with the live examiner, the candidate's side, analysed by Google Gemini; asked for by the result page itself once the exam is handed in. */
+  oralAudioAnalysis: (activityId: string, redo = false, signal?: AbortSignal) => fetchJson<OralAudioAnalysis>('/api/learn/exams/oral-audio-analysis', { method: 'POST', signal, body: JSON.stringify({ activityId, ...(redo ? { redo: true } : {}) }) }),
   oralLiveTranscript: (activityId: string, partId: string, turns: LiveTurn[]) => fetchJson<OralTranscript>('/api/learn/exams/oral-live-transcript', { method: 'POST', body: JSON.stringify({ activityId, partId, turns }) }),
   practiceRecording: (activityId: string, blob: Blob) => fetchJson<{ recording: string }>(`/api/learn/exams/practice-recording?activity=${encodeURIComponent(activityId)}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'audio/wav' } }),
   mock: (mockId: string, signal?: AbortSignal) => fetchJson<MockState>(`/api/learn/exams/mock?mock=${encodeURIComponent(mockId)}`, { signal }),
@@ -303,6 +305,8 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 export const audioAnalysisApi = {
   status: (signal?: AbortSignal) => fetchJson<AudioAnalysisStatus>('/api/audio/status', { signal }),
+  /** A long recording (a conversation with the live examiner): the server cuts it into pieces, has each analysed and merges them. */
+  analyzeLong: (blob: Blob, signal?: AbortSignal) => fetchJson<AudioAnalysis & { audioSeconds: number; segments: number }>('/api/audio/analyze-long', { method: 'POST', signal, body: blob, headers: { 'Content-Type': 'audio/wav' } }),
   analyze: async (input: AudioAnalysisRequest, signal?: AbortSignal): Promise<AudioAnalysis> => {
     const bytes = await blobBytes(input.blob)
     signal?.throwIfAborted()

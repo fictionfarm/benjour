@@ -8,7 +8,8 @@ import { ExamError, EXAM_ID } from './content.mjs'
  * 口语抽题材料（docs/oral-draw.md）：每套口语可练的样题一份 `exams/<id>/oral-draw.json`，
  * 从考官材料（评分表栏）里预先整理好的题池和抽法。抽题在这里做，抽到的题号记进 exams.jsonl
  * （`oral-drawn`，二选一的选择是 `oral-chosen`），同一次练习重进页面看到的是同一组题。
- * 题池不发给页面，只发抽到的那几张；题目原文也不发给任何模型。
+ * 题池不发给页面，只发抽到的那几张。口语考官选了 Google 时，这次练习抽到并选定的题写进考官指令发给 Google
+ * （oralScene，用户 2026-12-13 定）；题池里没抽到的题不发。
  */
 export const ORAL_DRAW_FILE = 'oral-draw.json'
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/u
@@ -125,6 +126,25 @@ export function oralDrawState(material, history, activityId, { submitted, examSt
     result.push({ partId: part.id, items: items.map(shown), chosen: part.draw.choose < part.draw.count ? chosen : null })
   }
   return { ...base, drawn: { at: drawn.at, parts: result } }
+}
+
+/**
+ * What the live examiner is told of one oral activity (server/liveExaminer.mjs, examInstruction; 用户 2026-12-13 定):
+ * every part of the oral and, for the parts that draw, the items this practice drew and the candidate's choice
+ * (`chosen`: an index into `items`, or null while a choice is still to be made). Null when there is no material,
+ * nothing was drawn yet, or the material changed after the draw: the examiner then asks the candidate.
+ */
+export function oralScene(material, history, activityId) {
+  const state = oralDrawState(material, history, activityId, { submitted: false, examStarted: false })
+  if (!state.available || !state.drawn) return null
+  return material.data.parts.map((part) => {
+    const drawn = state.drawn.parts.find((entry) => entry.partId === part.id)
+    const base = { number: part.number, titleFr: part.titleFr, kind: part.kind, ...(part.instructionFr ? { instructionFr: part.instructionFr } : {}) }
+    if (!drawn) return base
+    const index = drawn.items.findIndex((item) => item.id === drawn.chosen)
+    return { ...base, choose: part.draw.choose, chosen: index >= 0 ? index : null,
+      items: drawn.items.map((item) => ({ ...(item.title ? { title: item.title } : {}), ...(item.text ? { text: item.text } : {}), ...(item.role ? { role: item.role } : {}) })) }
+  })
 }
 
 /** Store actions; `context`, `save`, `serial` and `base` are the exam store's own. */
