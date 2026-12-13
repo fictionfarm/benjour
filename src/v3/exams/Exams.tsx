@@ -4,12 +4,13 @@ import { examsApi } from '@/v3/api'
 import { useTodayPlan } from '@/v3/learn/useTodayPlan'
 import { Segmented } from '@/v3/ui/Segmented'
 import { levelLine } from './LevelProgress'
-import { audienceNames, examEntries, examTitle } from './presentation'
+import { audienceNames, examEntries, examNumber, examTitle } from './presentation'
 import { sectionNames, type ExamCatalogue, type SectionCode } from './types'
 import { QuickLookup } from '../reference/QuickLookup'
 import { ReferenceTabs } from '../reference/ReferenceTabs'
 import '../pages/tools7.css'
 import '../pages/tools8.css'
+import './exams8.css'
 
 /* 考试样题 (UI v7), on the tool frame (src/v3/pages/tools7.css).
    Top row: level, kind, audience, and the one action (模拟考). Left: the papers of that level,
@@ -46,6 +47,8 @@ export function ExamsPage() {
   }, [retry])
 
   const groups = [['paper', '样题'], ...(level === 'B2' ? [['prep-book', '备考书']] : []), ['materials', '评分表与口试']] as [string, string][]
+  // 口语只能翻看的样题，口语那一行指向同一级里口语可练（可抽题、可和考官对话）的样题。
+  const oralPapers = entries.filter((exam) => exam.category === 'paper' && exam.sections.po?.practice)
   const mock = detail && data?.mocks?.[detail.id]
   const progress = data?.levels?.[level]
   const shown = (exam: NonNullable<typeof detail>) => SECTIONS.filter((code) => exam.category === 'prep-book' ? exam.sections[code].practice
@@ -88,7 +91,8 @@ export function ExamsPage() {
           const at = (activity: string) => `/exams/${detail.id}/${code}?activity=${encodeURIComponent(activity)}`
           return <tr key={code}>
             <th scope="row">{sectionNames[code]}</th>
-            <td>{section.missingAudio ? '缺音频' : section.practice && ['pe', 'po'].includes(code) ? '按评分表自评' : section.practice ? `自动判 ${section.autoPoints}/${section.total} 分 · ${section.autoCount} 题` : ''}</td>
+            <td>{code === 'po' && detail.category === 'paper' && !section.practice ? <span className="v8-exam-oral">不可练{oralPapers.length > 0 && <> · 可练：{oralPapers.map((exam, i) => <span key={exam.id}>{i > 0 && '、'}<button type="button" className="v8-exam-oral-link" onClick={() => setSelected(exam.id)}>{Number.isFinite(examNumber(exam)) ? `${examNumber(exam)}${exam.audience === detail.audience ? '' : `（${audienceNames[exam.audience] ?? exam.audience}）`}` : examTitle(exam)}</button></span>)}</>}</span>
+              : section.missingAudio ? '缺音频' : section.practice && ['pe', 'po'].includes(code) ? '按评分表自评' : section.practice ? `自动判 ${section.autoPoints}/${section.total} 分 · ${section.autoCount} 题` : ''}</td>
             <td className="rd-score">{history?.last && <span><Link to={at(history.last.activityId)} aria-label={`${sectionNames[code]}上次结果 ${history.last.score}/${history.last.total}`}>上次 {history.last.score}/{history.last.total}</Link>{history.last.complete ? '' : ' · 待自评'}</span>}
               {history?.best && <span>最好 {history.best.score}/{history.best.total}</span>}
               {(history?.oldCount ?? 0) > 0 && <span title="样题更新前的记录，没有计入成绩">另 {history!.oldCount} 次旧记录</span>}</td>

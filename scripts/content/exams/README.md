@@ -74,3 +74,11 @@ pnpm test:e2e tests/e2e/phase6a-exams.spec.ts --output="$exam6_fixture/results"
 ```
 
 本轮尚未运行 Chromium、原生窗口或安装试用包。脚本源码、夹具导入成功和 `--list` 不证明这些实测通过。
+
+## 口语抽题材料
+
+每套口语可练样题的抽题材料是内容库里的 `exams/<样题编号>/oral-draw.json`，格式和抽题规则见 [docs/oral-draw.md](../../../docs/oral-draw.md)。校验：
+
+```bash
+node scripts/content/exams/validate-oral-draw.mjs "<内容库>"
+```

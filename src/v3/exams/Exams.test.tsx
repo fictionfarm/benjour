@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { examsApi } from '../api'
@@ -57,4 +58,19 @@ it('the way back names only the paper: the list opens on that paper’s own leve
   const rows = await index.findAllByRole('button')
   expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('b2-prep-1'), expect.stringContaining('b2-prep-2')])
   expect(rows[1]).toHaveAttribute('aria-pressed', 'true')
+})
+it('口语只能翻看的样题，口语那一行指向同级口语可练的样题', async () => {
+  const open = { pages: [], rubricPages: [], practice: true, autoCount: 0, autoPoints: 0, total: 25 } as unknown as ExamSection
+  const closed = { ...open, practice: false } as ExamSection
+  const paper = (n: number, audience: string, po: ExamSection) => ({ id: `delf-a1-sujet-${n}-${audience}`, title: `自编样题 ${n}`, category: 'paper', level: 'A1', audience, sections: { co: open, ce: open, pe: open, po } }) as Exam
+  const exams = [paper(1, 'tp', closed), paper(3, 'tp', open), paper(5, 'junior', open)]
+  vi.spyOn(examsApi, 'catalogue').mockResolvedValue({ exams, results: {} })
+  render(<MemoryRouter><ExamsPage /></MemoryRouter>)
+  const detail = within(await screen.findByRole('region', { name: '样题详情' }))
+  const row = (await detail.findByRole('rowheader', { name: '口语' })).closest('tr')!
+  expect(row).toHaveTextContent('不可练 · 可练：3、5（青少年）')
+  expect(within(row).getByRole('link', { name: /口语翻看$/u })).toBeVisible()
+  await userEvent.setup().click(within(row).getByRole('button', { name: '3' }))
+  expect(within(screen.getByRole('navigation', { name: '样题列表' })).getAllByRole('button')[1]).toHaveAttribute('aria-pressed', 'true')
+  expect(within(detail.getByRole('rowheader', { name: '口语' }).closest('tr')!).queryByText(/不可练/u)).toBeNull()
 })

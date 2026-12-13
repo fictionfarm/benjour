@@ -11,6 +11,8 @@ import { MockRecording, type MockRecordingHandle } from './MockRecording'
 import { LiveExaminer } from './LiveExaminer'
 import { useOralExaminerService } from './oralExaminer'
 import { ProductionReview, RubricSource } from './ProductionReview'
+import { OralDraw } from './OralDraw'
+import { locatePage, type OralDrawPage } from './oralDrawApi'
 import { sectionNames, type Exam, type ExamResult } from './types'
 import { usePlayer } from '../shell/playerContext'
 import { useLearningStep } from '../shell/stepContext'
@@ -30,7 +32,7 @@ export function ProductionPractice({ id, code }: { id: string; code: 'pe' | 'po'
   const [params, setParams] = useSearchParams(), activity = params.get('activity')
   const [exam, setExam] = useState<Exam>(), [result, setResult] = useState<ExamResult>()
   const [answers, setAnswers] = useState(() => readDraft(activity)), [timed, setTimed] = useState(false)
-  const [tab, setTab] = useState('candidate'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0)
+  const [tab, setTab] = useState('candidate'), [page, setPage] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const [draftError, setDraftError] = useState(false), [requestId] = useState(() => `exam-${crypto.randomUUID()}`)
   const recording = useRef<MockRecordingHandle>(null), heading = useRef<HTMLHeadingElement>(null), lock = useRef(false)
   const { player } = usePlayer(), examiner = useOralExaminerService()
@@ -81,6 +83,9 @@ export function ProductionPractice({ id, code }: { id: string; code: 'pe' | 'po'
   useLearningStep(exam && active ? { title: sectionNames[code], progress: code === 'pe' ? `已写 ${tasks.length - unwritten} / ${tasks.length} 题` : preparation ? '准备发言' : '口语作答', skill: '考试' } : undefined)
   if (!exam) return <div className="page3 rd-exam">{error ? <p role="alert">{error} <button className="btn3" onClick={() => setRetry((n) => n + 1)}>重试</button></p> : <p role="status">正在读取样题…</p>}</div>
   const section = exam.sections[code]
+  const showTab = (value: string, index = 0) => { setTab(value); setPage(index) }
+  const showPage = (target: OralDrawPage) => { const at = locatePage(section, exam.id, target); if (at) showTab(at.tab, at.index) }
+  const draw = (phase: 'preparation' | 'exam') => <OralDraw activityId={activity!} phase={phase} disabled={busy} rubricPages={section.rubricPages.length} onShowRubric={() => showTab('rubric')} onShowPage={showPage} />
   const submitted = result?.submitted ? result : undefined
   const durations = exam.mock?.durations
   const minutes = code === 'pe' ? durations?.pe ?? section.durationMinutes : preparation ? durations?.po.preparation ?? null : durations?.po.exam ?? section.durationMinutes
@@ -99,10 +104,10 @@ export function ProductionPractice({ id, code }: { id: string; code: 'pe' | 'po'
     {draftError && <p className="error3 exam5-error" role="alert">草稿未能保存在当前窗口，请保持此页打开并交卷。</p>}
     <div className={`exam6-columns${section.practice ? '' : ' is-browse'}`}>
       <Panel tone="paper" className="exam6-reader" aria-label="原卷">
-        <FilterTabs label="查看材料" value={tab} onChange={setTab} items={[{ value: 'candidate', label: '考生册', id: 'production-candidate', panelId: 'production-pages' }, { value: 'rubric', label: '评分表', id: 'production-rubric', panelId: 'production-pages' }]} />
+        <FilterTabs label="查看材料" value={tab} onChange={(value) => showTab(value)} items={[{ value: 'candidate', label: '考生册', id: 'production-candidate', panelId: 'production-pages' }, { value: 'rubric', label: '评分表', id: 'production-rubric', panelId: 'production-pages' }]} />
         <RubricSource section={section} />
         {section.note && <p className="note3">{section.note}</p>}
-        <div className="page5-stack" id="production-pages" role="tabpanel" aria-labelledby={`production-${tab}`}><PageViewer key={tab} exam={id} pages={tab === 'rubric' ? section.rubricPages : section.pages.length ? section.pages : exam.candidatePages} label={tab === 'rubric' ? '评分表' : '考生册'} /></div>
+        <div className="page5-stack" id="production-pages" role="tabpanel" aria-labelledby={`production-${tab}`}><PageViewer key={`${tab}:${page}`} exam={id} initialIndex={page} pages={tab === 'rubric' ? section.rubricPages : section.pages.length ? section.pages : exam.candidatePages} label={tab === 'rubric' ? '评分表' : '考生册'} /></div>
       </Panel>
       {section.practice && <Panel tone="rose" className="exam6-card" aria-label={submitted ? '自评答题卡' : '分项答题卡'} data-primary>
         {!result && <><h2>{sectionNames[code]}分项练习</h2><p>先看原卷题目，再开始练习。计时可选，到时不强制交卷。</p>{code === 'po' && <p>先准备，再进入考试。录音可选，交卷后也可直接输入发言内容。</p>}</>}
@@ -111,7 +116,7 @@ export function ProductionPractice({ id, code }: { id: string; code: 'pe' | 'po'
             <div className="row3"><button ref={keepWriting} className="btn3" type="button" onClick={() => setConfirmSubmit(false)}>继续作答</button>
               <button className="btn3" type="button" disabled={busy} onClick={() => { setConfirmSubmit(false); void submit() }}>仍然交卷</button></div>
           </div>}<p className="note3" role="status">已暂存在本窗口，关闭 App 后不保留；交卷成功后记入记录。</p>{section.items.length === 1 && section.items[0].exercise === '整项' && <p className="note3">本套尚未导入逐练习分值，请按原卷题号分段作答，按整项 25 分自评。</p>}{section.items.map((item) => <WritingField key={item.itemId} item={item} value={answers[item.itemId] ?? ''} onChange={(v) => change(item.itemId, v)} />)}</>
-          : preparation ? <><h2>准备发言</h2><p>看题目并准备，准备好后进入口语考试。计时只作提示。</p></> : <><h2>口语作答</h2>{(() => {
+          : preparation ? <><h2>准备发言</h2><p>先抽题，再准备，准备好后进入口语考试。计时只作提示。</p>{draw('preparation')}</> : <><h2>口语作答</h2>{draw('exam')}{(() => {
             const Recorder = examiner === 'google' ? LiveExaminer : MockRecording
             return <Recorder ref={recording} activityId={activity!} maximum={(durations?.po.exam ?? 30) * 60} disabled={busy} recordings={active.recordings ?? []} onSaved={() => { void examsApi.result(activity!).then((value) => setResult((previous) => previous?.submitted && !value.submitted ? previous : value)).catch((e: unknown) => setError(e instanceof Error ? e.message : '读取录音失败。')) }} />
           })()}</>)}
