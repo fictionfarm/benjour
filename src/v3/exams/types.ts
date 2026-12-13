@@ -22,15 +22,19 @@ export interface Exam {
   mock?: { eligible: boolean; reasons: string[]; durations: MockDurations | null }
 }
 export interface ExamStart { at: string; activityId: string; sessionId: string; sourceRef: SourceRef; section: SectionCode; timed: boolean; mockId?: string }
-export interface ExamResultItem extends ExamItem { placeholder?: boolean; response: string; answer: string | null; reference: string; correct: boolean | null; awarded: number | null; criteria?: (EstimateCriterion & { estimatedPoints: number })[] | null }
+export interface ExamResultItem extends ExamItem { placeholder?: boolean; response: string; answer: string | null; reference: string; correct: boolean | null; awarded: number | null; criteria?: (EstimateCriterion & { estimatedPoints: number })[] | null
+  /** Whose figure `awarded` is, for a production item: the live examiner's mark after the oral, or the learner's own. */
+  gradedBy?: 'examiner' | 'self' }
 export type ExamResult = { started: ExamStart; submitted: false; oralExamAt?: string | null; recordings?: string[] } | {
   started: ExamStart; submitted: true; items: ExamResultItem[]; automatic: number; manual: number; score: number; total: number
   complete: boolean; transcriptPages: ExamPage[]; answerPages: ExamPage[]; elapsedSeconds: number; submittedAt: string
   reason?: 'manual' | 'time-up'; recordings?: string[]
   transcripts?: { id: string; exercises: string[]; text: string; label: string }[]
   estimate?: WritingEstimate | null; transcription?: OralTranscript | null; oralFeedback?: OralFeedback | null
-  audioAnalysis?: OralAudioAnalysis | null
+  audioAnalysis?: OralAudioAnalysis | null; oralScore?: OralScore | null
 }
+/** The examiner's mark after a live oral (server/oralScoring.mjs). `rubric`: the paper's own oral rubric, or the level's general items when the paper's rubric has no text. */
+export interface OralScore { scoreId: string; provider: 'gemini'; model: string; at: string; exercises: EstimateExercise[]; rubric: { kind: 'paper'; examId: string } | { kind: 'level'; level: string } }
 /** The candidate's side of an oral with the live examiner, analysed in `segments` pieces (server/audioAnalysisLong.mjs). */
 export interface OralAudioAnalysis { analysis: AudioAnalysis; audioSeconds: number; segments: number }
 export interface ExamScore { activityId: string; score: number; total: number; complete: boolean; at: string }

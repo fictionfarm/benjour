@@ -7,21 +7,26 @@
 //   and reviewed by Claude (commit 1c7a1cb); invented news items, in the public repository. Not from a textbook, an exam paper or a magazine → its title, text and question go into the instruction.
 // - content/mainline/prompts.json units (主线「今天」的口语): one-line prompts Claude wrote 2026-10-29 from the unit titles
 //   of L'atelier A1/A2, not text from the book → the prompt goes in as the question.
-// - Material prompts (?prompt=…, 从书库/教材/杂志/RFI 材料出的口语题): built on passages of those sources (literature,
-//   cahiers, textbooks, magazines, RFI) → nothing of them is sent; the examiner asks the candidate what the question is.
+// - Material prompts (?prompt=…, 从书库/教材/杂志/RFI 材料出的口语题): the question was drafted from a passage of those
+//   sources and is kept in this profile's own cache with the sentences it rests on (server/materialPrompts.mjs).
+//   Since 2026-12-13 (用户定：为了让对话者知道内容，题目和材料文字可以由服务端取出写进指令) the question, the
+//   material's label and those sentences go into the instruction; the passage as a whole and any audio do not.
 // The page names only which material it is (an id); the text itself is looked up here, so nothing the page writes
 // reaches the instruction.
 import documentsFile from '../content/speaking/documents.json' with { type: 'json' }
 import prompts from '../content/mainline/prompts.json' with { type: 'json' }
 import { createLearnStore, learnDirectory } from './learn.mjs'
-import { createLiveExaminerToken, debateInstruction, debatePlan, LiveExaminerError } from './liveExaminer.mjs'
+import { cleanLiveTurns, createLiveExaminerToken, debateInstruction, debatePlan, LiveExaminerError, liveTranscriptText } from './liveExaminer.mjs'
+import { readMaterialPrompt } from './materialPrompts.mjs'
+import { debateRubric, OralScoringError, scoreOral } from './oralScoring.mjs'
+import { copyAudioAnalysis, validAudioAnalysis } from './audioAnalysisShape.mjs'
 import { SpeakingError } from './speaking.mjs'
 import { oralExaminerServiceOf } from './voicePreferences.mjs'
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2']
 export const LIVE_OFF_MESSAGE = '实时口语考官没有开启。请在「设置 › 语音与朗读」把口语考官改为 Google。'
 
-/** { level, topic? } for a debate the page names: { documentId } | { bookId, unit, level } | { level } (material prompt, no topic). */
+/** { level, topic? } for a debate the page names: { documentId } | { bookId, unit, level } | { level } (no topic: the examiner asks). A material prompt ({ promptId }) is read by liveScene. */
 export function debateScene(input) {
   if (input?.documentId !== undefined) {
     const doc = documentsFile.documents.find((item) => item.id === input.documentId)
@@ -38,12 +43,43 @@ export function debateScene(input) {
   return { level }
 }
 
+/** As debateScene, and a material prompt by its id: read from this profile's cache, never taken from the page. */
+export async function liveScene(input, { directory = learnDirectory(), readPrompt = readMaterialPrompt } = {}) {
+  if (input?.promptId === undefined) return debateScene(input)
+  let prompt
+  try { prompt = await readPrompt(input.promptId, { directory }) } catch { throw new SpeakingError('这道材料口语题在本机找不到了，考官没有接通。请回到材料重新出题。', 404) }
+  if (prompt.kind !== 'speaking') throw new SpeakingError('答辩材料无效，考官没有接通。')
+  return { level: LEVELS.includes(prompt.level) ? prompt.level : 'B2', topic: { titleFr: prompt.material.label, textFr: (prompt.evidence ?? []).join(' '), questionFr: prompt.questionFr } }
+}
+
 /** One single-use token for a 口语答辩 conversation; the page never receives the key. A failure is a fixed reason, nothing else is tried. */
-export async function speakingLiveToken(input, { directory = learnDirectory(), liveToken = createLiveExaminerToken } = {}) {
-  const scene = debateScene(input)
-  if (input.handle !== undefined && typeof input.handle !== 'string') throw new SpeakingError('考官会话的续接信息无效，请重新开始对话。')
+export async function speakingLiveToken(input, { directory = learnDirectory(), liveToken = createLiveExaminerToken, readPrompt } = {}) {
+  if (input?.handle !== undefined && typeof input.handle !== 'string') throw new SpeakingError('考官会话的续接信息无效，请重新开始对话。')
   const settings = await createLearnStore(directory).settings()
   if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
+  const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}) })
   try { return await liveToken({ level: scene.level, instruction: debateInstruction(scene), plan: debatePlan(scene.level), ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
   catch (error) { throw new SpeakingError(error instanceof LiveExaminerError ? error.message : '考官没有接通，请稍后重试。', error instanceof LiveExaminerError ? error.statusCode : 502) }
+}
+
+/**
+ * The examiner's mark after a 口语答辩 held with the live examiner (用户 2026-12-13 定). There is no official rubric for
+ * it: the items of « expression d'un point de vue + discussion » for the level, out of 20 (server/oralScoring.mjs),
+ * by Google Gemini. `input`: the scene as for the token, `turns` (both sides, as the page kept them) and the recording's
+ * `audioAnalysis` when there is one. → { level, points, maxPoints, model, exercise }. A failure is a fixed reason.
+ */
+export async function speakingLiveScore(input, { directory = learnDirectory(), score = scoreOral, scoringDeps = {}, readPrompt } = {}) {
+  const settings = await createLearnStore(directory).settings()
+  if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
+  const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}) }), turns = cleanLiveTurns(input.turns)
+  if (!turns?.some((turn) => turn.role === 'candidate')) throw new SpeakingError('对话里没有你的发言，考官没有评分。')
+  if (input.audioAnalysis !== undefined && input.audioAnalysis !== null && !validAudioAnalysis(input.audioAnalysis)) throw new SpeakingError('录音分析无效，考官没有评分。')
+  const rubric = debateRubric(scene.level)
+  try {
+    const output = await score({ level: rubric.level, items: rubric.items, official: rubric.official,
+      promptText: [scene.topic?.titleFr, scene.topic?.textFr, scene.topic?.questionFr].filter(Boolean).join('\n'),
+      transcript: liveTranscriptText(turns).slice(0, 60000), audioAnalysis: input.audioAnalysis ? copyAudioAnalysis(input.audioAnalysis) : null, effort: settings.reasoningEffort }, {}, scoringDeps)
+    const exercise = output.exercises[0]
+    return { level: rubric.level, points: exercise.criteria.reduce((sum, criterion) => sum + criterion.points, 0), maxPoints: exercise.maxPoints, model: output.model, criteria: exercise.criteria, adviceZh: exercise.adviceZh }
+  } catch (error) { throw new SpeakingError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
 }

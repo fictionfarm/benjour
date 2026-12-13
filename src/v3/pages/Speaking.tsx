@@ -10,7 +10,7 @@ import { useGenerationService } from '../learn/generationService'
 import { CodexRetired } from '../ai/CodexRetired'
 import { recordId } from '../learn/outbox'
 import { clockLabel, durationLabel, nextSpeakingDocument, SPEAKING_DOCUMENTS, SPEAKING_SECONDS, type SpeakingDocument } from '../learn/speaking'
-import type { AudioAnalysis, DebateResult, LearnRecords, SpeakingRecord } from '../learn/types'
+import type { AudioAnalysis, DebateScore, DebateResult, LearnRecords, SpeakingRecord } from '../learn/types'
 import { AudioPlayback } from '../speaking/AudioPlayback'
 import { AudioAnalysisPanel } from '../speaking/AudioAnalysisPanel'
 import { useAudioAnalysisStatus } from '../speaking/useAudioAnalysisStatus'
@@ -29,6 +29,7 @@ import { useOralExaminerService } from '../exams/oralExaminer'
 import type { LiveTurn } from '../exams/liveSession'
 import { liveDialogueText } from '../live/useLiveConversation'
 import { LiveDebate } from '../speaking/LiveDebate'
+import { DebateScorePanel } from '../speaking/DebateScorePanel'
 import './drills7.css'
 import './drill8.css'
 
@@ -83,10 +84,10 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     if (prompt) return { id: activity.task?.itemId ?? `mainline-${activity.bookId}-${activity.unit}-speak`, level: activity.level, titleFr: `Unité ${activity.unit}`, textFr: prompt.speak, questionFr: prompt.speak, questionZh: '用本单元学过的表达说一次。', anglesZh: [] }
     return SPEAKING_DOCUMENTS.find((d) => d.id === activity.task?.itemId) ?? nextSpeakingDocument(records.speaking, today ? SPEAKING_DOCUMENTS.filter((d) => d.level === activity.level) : SPEAKING_DOCUMENTS) ?? (today ? undefined : SPEAKING_DOCUMENTS[0])
   })
-  // The live examiner is told which material this is; the server looks it up and decides what may go to Google
-  // (server/speakingLive.mjs): the app's own documents and mainline prompts, never a passage of a book or magazine.
+  // The live examiner is told which material this is; the server looks the text up itself (server/speakingLive.mjs):
+  // the app's own documents, mainline prompts, and a material prompt's question with the sentences it rests on.
   const [mainline] = useState(() => !materialPrompt && (today || activity.context.sourceRef) && unitPrompt(activity.bookId, activity.unit) ? { bookId: activity.bookId, unit: String(activity.unit) } : undefined)
-  const liveScene: DebateLiveScene | undefined = !doc ? undefined : materialPrompt ? { level: materialPrompt.level }
+  const liveScene: DebateLiveScene | undefined = !doc ? undefined : materialPrompt ? { promptId: materialPrompt.id }
     : mainline ? { ...mainline, level: activity.level } : SPEAKING_DOCUMENTS.some((item) => item.id === doc.id) ? { documentId: doc.id } : undefined
   const [stage, setStage] = useState<'material' | 'statement' | 'structure' | 'followup' | 'summary'>('material')
   const [sessionId] = useState(() => `s-${today ? 'today' : 'practice'}-${crypto.randomUUID()}`)
@@ -105,6 +106,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
   const liveMode = examinerService === 'google' && !statementTyped && Boolean(liveScene)
   const [liveTurns, setLiveTurns] = useState<LiveTurn[]>()
   const [liveRecording, setLiveRecording] = useState<Blob>()
+  const [liveScore, setLiveScore] = useState<DebateScore>()
   const [pending, setPending] = useState(false)
   // The structure check and follow-ups use the service saved in 设置; Codex, chosen before, is no longer offered.
   const retired = useGenerationService() === 'codex'
@@ -133,10 +135,10 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     setActive(false); setError(undefined); setStage('statement')
   }
   const recordedStatement = useCallback((take: TimedTake) => { setStatement(take); setStatementAnalysis(undefined); setTranscript(''); setRecognized(null); setError(undefined) }, [])
-  const liveStarted = useCallback(() => { setStatement(undefined); setLiveTurns(undefined); setLiveRecording(undefined); setStatementAnalysis(undefined); setTranscript(''); setRecognized(null); setResult(undefined); setError(undefined) }, [])
+  const liveStarted = useCallback(() => { setStatement(undefined); setLiveTurns(undefined); setLiveRecording(undefined); setLiveScore(undefined); setStatementAnalysis(undefined); setTranscript(''); setRecognized(null); setResult(undefined); setError(undefined) }, [])
   // The learner's side as recorded: 16 kHz 16-bit mono WAVE after a 44-byte header.
   const liveTake = useCallback((turns: LiveTurn[], recording: Blob | undefined) => {
-    setLiveTurns(turns); setLiveRecording(recording); setStatementAnalysis(undefined); setRecognized(null); setError(undefined)
+    setLiveTurns(turns); setLiveRecording(recording); setLiveScore(undefined); setStatementAnalysis(undefined); setRecognized(null); setError(undefined)
     setTranscript(candidateText(turns)); setStatement({ seconds: recording ? Math.max(0, (recording.size - 44) / 32_000) : 0 })
   }, [])
   const analyze = async () => {
@@ -161,6 +163,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
         recognized: statementTyped ? null : recognized,
         structure: result?.structure ?? null,
         ...(!statementTyped && statementAnalysis ? { audioAnalysis: statementAnalysis } : {}),
+        ...(liveMode && liveScore ? { score: liveScore } : {}),
         followUps: liveMode ? [] : (result?.followUps ?? []).flatMap((item, index) => answers[index].take || answers[index].text.trim()
           ? [{ questionFr: item.questionFr, answerTranscript: answers[index].text, ...(!answers[index].typed && answers[index].audioAnalysis ? { audioAnalysis: answers[index].audioAnalysis } : {}) }] : []), sessionId,
         ...(materialPrompt ? { sourceRef: materialPrompt.sourceRef } : activity.context), clientId })
@@ -170,6 +173,9 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     finally { locked.current = false; setPending(false) }
   }
   const summary = () => { setError(undefined); setActive(false); setStage('summary') }
+  // After a live debate the examiner marks it by itself, once the recording's analysis is in (or at once without a recording).
+  const scorePanel = liveMode && liveScene && liveTurns?.some((turn) => turn.role === 'candidate')
+    ? <DebateScorePanel scene={liveScene} turns={liveTurns} analysis={statementAnalysis} wait={Boolean(liveRecording) && audioStatus.state === 'ready' && audioStatus.data.configured} score={liveScore} onScore={setLiveScore} disabled={pending} /> : null
   if (saved && materialPrompt) return <MaterialPromptSaved prompt={materialPrompt} />
   if (!doc) return <div className="page3 rd-drill"><h1>口语答辩</h1><p>20 份答辩材料都练过了，可以到练习里选一份再练。</p><Link className="btn3" to="/speaking?mode=practice">选材料再练</Link></div>
   // Until the summary the toolbar already says 口语答辩 (useLearningStep above).
@@ -214,6 +220,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
       {statement && !active && <>
         {liveMode && liveRecording && <AudioAnalysisPanel blob={liveRecording} mode="speaking" long auto
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="你的发言" disabled={pending} status={audioStatus} />}
+        {scorePanel}
         {!liveMode && !statementTyped && statement.audio && <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} disabled={pending} status={audioStatus} />}
         {!statementTyped && transcript.trim() && <div role="group" aria-label="识别得怎么样？"><p>识别得怎么样？</p><p className="row3">
@@ -251,6 +258,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
         <AudioAnalysisPanel blob={liveRecording} mode="speaking" long auto
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="你的发言" disabled={pending} status={audioStatus} />
       </>}
+      {scorePanel}
       {!liveMode && !statementTyped && statement.audio && <>
         <AudioPlayback blob={statement.audio.playback} label="回放陈述" />
         <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}

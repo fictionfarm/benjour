@@ -55,7 +55,7 @@ import { WordError } from '../src/learn/words.mjs'
 import { explainReading, explanationStatus, ReadingExplainError } from './readingExplain.mjs'
 import { correctWriting, WritingCorrectionError } from './writingCorrection.mjs'
 import { speakingDebate, DebateError } from './speakingDebate.mjs'
-import { speakingLiveToken } from './speakingLive.mjs'
+import { speakingLiveScore, speakingLiveToken } from './speakingLive.mjs'
 import { readingProviderStatus } from './readingProvider.mjs'
 import { generationServicesStatus, OFFICIAL_APIS } from './generationProvider.mjs'
 import { claudeRoute } from './claude.mjs'
@@ -356,6 +356,9 @@ async function api(request, response, url) {
     return true
   }
   // 口语答辩 with the live examiner: a single-use token only; the page never receives the key (server/speakingLive.mjs).
+  if (url.pathname === '/api/speaking/live-score' && request.method === 'POST') {
+    json(response, 200, await speakingLiveScore(await bodyJson(request), { directory: learnStore.directory })); return true
+  }
   if (url.pathname === '/api/speaking/live-token' && request.method === 'POST') {
     json(response, 200, await speakingLiveToken(await bodyJson(request), { directory: learnStore.directory })); return true
   }

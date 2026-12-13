@@ -22,7 +22,7 @@ const view = (props: Partial<Parameters<typeof LiveExaminer>[0]> = {}) => render
 
 it('says what goes to Google before anything starts', () => {
   view()
-  expect(screen.getByText(/你的声音和考官指令会发给 Google，指令里带这套题口语各部分的说明和你抽到、选定的题目.*录音会自动发给 Google 做发音和流利度分析/u)).toBeInTheDocument()
+  expect(screen.getByText(/你的声音和考官指令会发给 Google，指令里带这套题口语各部分的说明和你抽到、选定的题目.*录音会自动发给 Google 做发音和流利度分析，考官再按这套题的口语评分表逐项给分/u)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '开始和考官对话' })).toBeEnabled()
   expect(live.options).toBeUndefined()
 })
@@ -35,7 +35,7 @@ it('a microphone that will not open connects nothing', async () => {
   expect(live.started).toBe(0)
 })
 
-it('shows both sides while talking, then saves the transcript and the learner’s recording, and marks nothing', async () => {
+it('shows both sides while talking, then saves the transcript and the learner’s recording; nothing is marked during the conversation', async () => {
   const transcript = vi.spyOn(examsApi, 'oralLiveTranscript').mockResolvedValue({ text: '', model: 'gemini-4-live', edited: false, at: '' })
   const recording = vi.spyOn(examsApi, 'mockRecording').mockResolvedValue({ recording: 'r.wav' })
   const feedback = vi.spyOn(examsApi, 'oralFeedback'), grade = vi.spyOn(examsApi, 'selfGrade')

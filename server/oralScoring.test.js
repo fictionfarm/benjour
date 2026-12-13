@@ -1,0 +1,111 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest'
+import { candidateLines, DEBATE_POINTS, debateRubric, LEVEL_ORAL_ITEMS, levelCriteria, quoteErrors, SCORE_FORMAT_ERROR, scoreOral, sharePoints } from './oralScoring.mjs'
+
+// Invented sentences, rubric and key; the connection is a stand-in and nothing goes on the network.
+const KEY = 'test-key-not-real-0123456789'
+const transcript = 'Examinateur : Bonjour. Parlez-moi de votre quartier inventé.\nCandidat : J’habite près d’un marché aux nuages, c’est très calme.\nExaminateur : Et le week-end ?\nCandidat : Le samedi je vends des parapluies imaginaires.'
+const rubricText = 'Grille inventée. Respect de la consigne imaginaire 2 points. Capacité à décrire son quartier 4 points. Lexique inventé 2 points. Morphosyntaxe inventée 2 points.'
+const items = [{ itemId: 'po-1', exercise: '1', points: 10 }]
+const marked = (override = {}) => ({ exercises: [{ itemId: 'po-1', exercise: '1', maxPoints: 10, adviceZh: '多给一个例子。', criteria: [
+  { nameFr: 'Respect de la consigne imaginaire', nameZh: '切题', maxPoints: 2, points: 1.5, reasonZh: '回答了问题：「J’habite près d’un marché aux nuages」。' },
+  { nameFr: 'Capacité à décrire son quartier', nameZh: '描述', maxPoints: 4, points: 2, reasonZh: '描述较短。' },
+  { nameFr: 'Lexique inventé', nameZh: '词汇', maxPoints: 2, points: 1, reasonZh: '词汇够用。' },
+  { nameFr: 'Morphosyntaxe inventée', nameZh: '语法', maxPoints: 2, points: 1, reasonZh: '句子简单。' }], ...override }] })
+const reply = (value) => ({ choices: [{ message: { content: typeof value === 'string' ? value : JSON.stringify(value) }, finish_reason: 'stop' }] })
+const connectionOf = (...replies) => { const complete = vi.fn(); for (const item of replies) complete.mockResolvedValueOnce(reply(item)); return { model: 'gemini-4-carbon', complete } }
+
+describe('the items used when a paper has no rubric text', () => {
+  it('gives out the whole of the points in half points, with the parts of the level’s oral and the language items', () => {
+    for (const level of Object.keys(LEVEL_ORAL_ITEMS)) for (const points of [25, 10, 8.5, 4]) {
+      const list = levelCriteria(level, points)
+      expect(list.reduce((sum, item) => sum + item.max, 0)).toBe(points)
+      for (const item of list) { expect(Number.isInteger(item.max * 2)).toBe(true); expect(item.max).toBeGreaterThan(0) }
+      expect(list.length).toBeGreaterThanOrEqual(3)
+    }
+    expect(levelCriteria('B1', 25).map((item) => item.nameFr)).toEqual(expect.arrayContaining(['Entretien dirigé', "Expression d'un point de vue", 'Morphosyntaxe', 'Maîtrise du système phonologique']))
+    expect(levelCriteria('zz', 25)).toEqual(levelCriteria('B1', 25))
+    expect(sharePoints(1, [{ nameFr: 'a', nameZh: 'a', weight: 1 }, { nameFr: 'b', nameZh: 'b', weight: 1 }, { nameFr: 'c', nameZh: 'c', weight: 1 }]).reduce((sum, item) => sum + item.max, 0)).toBe(1)
+  })
+  it('the debate is marked out of 20 on the level’s point of view and discussion', () => {
+    for (const level of ['A1', 'A2', 'B1', 'B2']) {
+      const rubric = debateRubric(level)
+      expect(rubric.items).toEqual([{ itemId: 'debat', exercise: '1', points: DEBATE_POINTS }])
+      expect(rubric.official.debat.reduce((sum, item) => sum + item.max, 0)).toBe(DEBATE_POINTS)
+    }
+    expect(debateRubric('B2').official.debat[0].nameFr).toBe('Présentation du point de vue')
+    expect(debateRubric('A1').official.debat[0].nameFr).toBe('Réponse à la question posée')
+  })
+})
+
+describe('quotations', () => {
+  it('reads only the candidate’s lines and refuses a quotation the candidate did not say', () => {
+    expect(candidateLines(transcript)).toBe('J’habite près d’un marché aux nuages, c’est très calme.\nLe samedi je vends des parapluies imaginaires.')
+    expect(quoteErrors(marked(), transcript)).toEqual([])
+    const invented = marked(); invented.exercises[0].criteria[1].reasonZh = '他说「Je déteste mon quartier」。'
+    expect(quoteErrors(invented, transcript).join()).toMatch(/逐字取自转写稿/u)
+    // The examiner's words are not the candidate's.
+    const wrongSide = marked(); wrongSide.exercises[0].criteria[0].reasonZh = '「Parlez-moi de votre quartier inventé」'
+    expect(quoteErrors(wrongSide, transcript).join()).toMatch(/逐字取自转写稿/u)
+    const none = marked(); none.exercises[0].criteria[0].reasonZh = '回答了问题。'
+    expect(quoteErrors(none, transcript).join()).toMatch(/至少有一项/u)
+    // Someone who hardly spoke leaves nothing to quote.
+    expect(quoteErrors(none, 'Examinateur : Bonjour.\nCandidat : Oui.')).toEqual([])
+  })
+})
+
+describe('marking an oral', () => {
+  it('sends the rubric, both sides and the recording’s findings to Gemini, and returns the items as marked', async () => {
+    const connection = connectionOf(marked())
+    const analysis = { transcript: 'x', wordsPerMinute: 88, pauses: { count: 3, longestSeconds: 2, fillers: ['euh'] }, pronunciation: [{ word: 'marché', heard: 'marche', expected: 'maʁʃe', noteZh: '词尾。' }], referenceDiffs: null, suggestionsZh: ['放慢。'], model: 'm', analyzedAt: 't' }
+    const output = await scoreOral({ level: 'A2', items, rubricText, transcript, audioAnalysis: analysis, promptText: 'Sujet inventé.' }, {}, { connection })
+    expect(output).toEqual({ exercises: marked().exercises, model: 'gemini-4-carbon', attempts: 1 })
+    const [body, , schema] = connection.complete.mock.calls[0]
+    expect(body.model).toBe('gemini-4-carbon'); expect(schema).toBeTruthy()
+    const sent = JSON.parse(body.messages[1].content)
+    expect(sent).toMatchObject({ level: 'A2', items, rubricText, officialCriteria: null, promptText: 'Sujet inventé.', transcript, audioAnalysis: { wordsPerMinute: 88, pronunciation: analysis.pronunciation } })
+    expect(sent.audioAnalysis).not.toHaveProperty('transcript')
+    expect(body.messages[0].content).toMatch(/只给考生评分/u)
+  })
+  it('asks once more when a quotation is invented or the sums are wrong, then fails with a fixed reason', async () => {
+    const invented = marked(); invented.exercises[0].criteria[0].reasonZh = '「Je parle très bien」'
+    const twice = connectionOf(invented, marked())
+    expect((await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: twice })).attempts).toBe(2)
+    expect(twice.complete.mock.calls[1][0].messages.at(-1).content).toMatch(/逐字取自转写稿/u)
+    const wrongSum = marked(); wrongSum.exercises[0].criteria[0].maxPoints = 5
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: connectionOf(wrongSum, 'not json') })).rejects.toMatchObject({ message: SCORE_FORMAT_ERROR, code: 'format' })
+  })
+  it('without rubric text the fixed items must be followed in order with their maxima', async () => {
+    const official = { 'po-1': levelCriteria('A2', 10) }
+    const good = { exercises: [{ itemId: 'po-1', exercise: '1', maxPoints: 10, adviceZh: '继续。', criteria: official['po-1'].map((item, index) => ({ nameFr: item.nameFr, nameZh: item.nameZh, maxPoints: item.max, points: 0.5, reasonZh: index ? '一般。' : '「Le samedi je vends des parapluies imaginaires」' })) }] }
+    const connection = connectionOf(marked(), good)
+    const output = await scoreOral({ level: 'A2', items, official, transcript }, {}, { connection })
+    expect(output.attempts).toBe(2); expect(output.exercises).toEqual(good.exercises)
+    expect(JSON.parse(connection.complete.mock.calls[0][0].messages[1].content).officialCriteria['po-1'][0]).toEqual({ nameFr: official['po-1'][0].nameFr, nameZh: official['po-1'][0].nameZh, maxPoints: official['po-1'][0].max })
+  })
+  it('refuses to mark without a transcript or a rubric, before anything is sent', async () => {
+    const connection = connectionOf(marked())
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript: '  ' }, {}, { connection })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(scoreOral({ level: 'A2', items, transcript }, {}, { connection })).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(connection.complete).not.toHaveBeenCalled()
+  })
+  it('a failure at Google is a fixed Chinese reason: never Google’s own text, never the key, and no other service', async () => {
+    const raw = vi.fn(async () => new Response(JSON.stringify({ error: { message: `raw google text ${KEY}`, status: 'RESOURCE_EXHAUSTED' } }), { status: 429 }))
+    const error = await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { readKey: async () => KEY, fetch: raw }).catch((reason) => reason)
+    expect(error.message).toBe('Gemini 请求过于频繁，请稍后重试。'); expect(error.message).not.toContain(KEY); expect(error.message).not.toContain('raw google')
+    const broken = { model: 'gemini-4-carbon', complete: vi.fn().mockRejectedValue(new Error(`boom ${KEY}`)) }
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: broken })).rejects.toMatchObject({ message: '考官评分失败，请重试。' })
+    const fetch = vi.fn()
+    // No key: nothing is fetched.
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { readKey: async () => undefined, fetch })).rejects.toMatchObject({ code: 'provider' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('with a key, the request goes to Gemini with the key only in the header', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(marked()) }] }, finishReason: 'STOP' }] }), { status: 200 }))
+    const output = await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { readKey: async () => KEY, fetch })
+    expect(output.exercises).toEqual(marked().exercises)
+    const [url, init] = fetch.mock.calls[0]
+    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-carbon:generateContent')
+    expect(init.headers['x-goog-api-key']).toBe(KEY); expect(String(url) + init.body).not.toContain(KEY)
+  })
+})

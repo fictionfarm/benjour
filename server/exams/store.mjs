@@ -29,10 +29,15 @@ export function gradeActivity(manifest, events, activityId) {
   if (!submitted) return { started, submitted: false, oralExamAt: events.find((e) => e.type === 'oral-exam-started' && e.activityId === activityId)?.at ?? null, recordings: events.filter((e) => e.type === 'recording-saved' && e.activityId === activityId).map((e) => e.recording) }
   const section = manifest.sections[started.section], self = new Map()
   for (const event of events) if (event.type === 'self-graded' && event.activityId === activityId) self.set(event.itemId, event)
+  // An oral held with the live examiner is marked by the examiner afterwards (oral-scored). That mark stands until the
+  // learner grades the item themself; `gradedBy` says whose figure it is. Records without it read as before.
+  const examiner = new Map((events.findLast((event) => event.type === 'oral-scored' && event.activityId === activityId)?.exercises ?? []).map((exercise) => [exercise.itemId, exercise]))
   const items = gradingItems(manifest, started.section).map((item) => {
     const answer = submitted.answers[item.itemId] ?? '', correct = item.auto ? answer === item.answer : null
-    const points = item.referenceOnly ? 0 : item.auto ? correct ? item.points : 0 : self.get(item.itemId)?.points ?? null
-    return { ...item, response: answer, correct, awarded: points, criteria: self.get(item.itemId)?.criteria ?? null }
+    const own = self.get(item.itemId), marked = own || item.auto || item.referenceOnly ? undefined : examiner.get(item.itemId)
+    const points = item.referenceOnly ? 0 : item.auto ? correct ? item.points : 0 : own?.points ?? (marked ? marked.criteria.reduce((sum, criterion) => sum + criterion.points, 0) : null)
+    return { ...item, response: answer, correct, awarded: points, criteria: own?.criteria ?? (marked ? marked.criteria.map((criterion) => ({ ...criterion, estimatedPoints: criterion.points })) : null),
+      ...(own || marked ? { gradedBy: own ? 'self' : 'examiner' } : {}) }
   })
   const automatic = items.filter((i) => i.auto).reduce((s, i) => s + i.awarded, 0), manual = items.filter((i) => !i.auto).reduce((s, i) => s + (i.awarded ?? 0), 0)
   return { ...productionResult(events, activityId), started, submitted: true, submittedAt: submitted.at, elapsedSeconds: submitted.elapsedSeconds, items, automatic, manual,
@@ -41,13 +46,13 @@ export function gradeActivity(manifest, events, activityId) {
     transcriptPages: section.transcriptPages, answerPages: section.answerPages?.length ? section.answerPages : manifest.referencePages,
     ...(manifest.category === 'prep-book' ? { transcripts: section.transcripts ?? [] } : {}) }
 }
-export function createExamStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), aiOptions, transcribe, liveToken, analyzeLong, random } = {}) {
+export function createExamStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), aiOptions, transcribe, liveToken, analyzeLong, score, random } = {}) {
   const path = join(resolve(directory), 'exams.jsonl')
   async function events() {
     await noSymlinks(path, { missing: true })
     let raw
     try { raw = await readFile(path, 'utf8') } catch (error) { if (error.code === 'ENOENT') return []; throw error }
-    return raw.split('\n').filter(Boolean).flatMap((line) => { try { const event = JSON.parse(line); return event && typeof event === 'object' && (typeof event.activityId === 'string' || typeof event.mockId === 'string') && ['section-started', 'section-submitted', 'self-graded', 'mock-started', 'draft-saved', 'paused', 'resumed', 'oral-exam-started', 'recording-saved', 'ai-estimated', 'oral-transcribed', 'oral-feedback', 'oral-drawn', 'oral-chosen', 'oral-audio-analysed'].includes(event.type) ? [event] : [] } catch { return [] } })
+    return raw.split('\n').filter(Boolean).flatMap((line) => { try { const event = JSON.parse(line); return event && typeof event === 'object' && (typeof event.activityId === 'string' || typeof event.mockId === 'string') && ['section-started', 'section-submitted', 'self-graded', 'mock-started', 'draft-saved', 'paused', 'resumed', 'oral-exam-started', 'recording-saved', 'ai-estimated', 'oral-transcribed', 'oral-feedback', 'oral-drawn', 'oral-chosen', 'oral-audio-analysed', 'oral-scored'].includes(event.type) ? [event] : [] } catch { return [] } })
   }
   async function save(event) {
     await noSymlinks(path, { missing: true }); await mkdir(directory, { recursive: true })
@@ -67,7 +72,7 @@ export function createExamStore({ directory = learnDirectory(), content = conten
   return {
     ...mock,
     ...createOralDrawActions({ content, context, save, serial: (fn) => serial(path, fn), base, ...(random ? { random } : {}) }),
-    ...createProductionActions({ directory, content, context, events, save, serial: (fn) => serial(path, fn), base, recording: mock.recording, aiOptions, transcribe, liveToken, analyzeLong }),
+    ...createProductionActions({ directory, content, context, events, save, serial: (fn) => serial(path, fn), base, recording: mock.recording, aiOptions, transcribe, liveToken, analyzeLong, score }),
     events,
     result: async (id) => {
       const ctx = await context(id)

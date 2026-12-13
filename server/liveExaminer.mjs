@@ -37,7 +37,8 @@
 //   `terminer_epreuve` that the oral is over. The page also ends by the clock, so nothing hangs if neither is called.
 //   口语答辩 (debateInstruction, server/speakingLive.mjs) adds the title, text and question of the app's own
 //   practice material only; material taken from books, textbooks, magazines or RFI is not sent, the examiner asks.
-// - The examiner never marks: scoring and advice stay with the existing review after the exam (server/exams/ai.mjs).
+// - During the conversation the examiner neither comments nor marks, as in the exam. The mark comes afterwards, against
+//   the rubric (server/oralScoring.mjs); the structure advice stays with the existing review (server/exams/ai.mjs).
 import { gemini } from './gemini.mjs'
 import { LIVE_EXAMINER_MODEL } from './voicePreferences.mjs'
 

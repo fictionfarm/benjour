@@ -14,6 +14,7 @@ import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from './voicePreferences.m
 // An invented key-shaped string; no real key is read and nothing here goes on the network.
 const KEY = 'test-key-not-real-0123456789'
 const NOW = Date.parse('2026-12-11T09:00:00.000Z')
+let clock = NOW
 // Invented cards and scenes, not a paper's text.
 const inventedDraw = (id) => ({ schemaVersion: 1, examId: id, provenance: { transcribedBy: '测试', createdAt: '2026-12-13', source: '自编夹具' }, parts: [
   { id: 'entretien', number: 1, titleFr: 'Entretien inventé', kind: 'interview', draw: null },
@@ -171,15 +172,15 @@ describe('turns and the saved transcript', () => {
 })
 
 describe('the oral of an exam', () => {
-  let root, content, directory, manifest, liveToken, analyzeLong, store
+  let root, content, directory, manifest, liveToken, analyzeLong, score, store
   const turns = [{ role: 'examiner', text: 'Bonjour. Présentez-vous, s’il vous plaît.' }, { role: 'candidate', text: 'Je m’appelle Lin, je travaille dans une librairie.' }]
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'parcours-live-examiner-')); content = join(root, 'content'); directory = join(root, 'learn')
     manifest = mockFixtureManifest(); await mkdir(join(content, 'exams', manifest.id), { recursive: true }); await mkdir(directory, { recursive: true })
     await writeFile(join(content, 'exams', manifest.id, 'manifest.json'), JSON.stringify(manifest))
     liveToken = vi.fn(async ({ level, handle, instruction, plan }) => ({ token: 't', url: LIVE_SOCKET_URL, setup: liveExaminerSetup({ level, handle, instruction }), model: LIVE_EXAMINER_MODEL, expiresAt: 'x', plan }))
-    analyzeLong = vi.fn()
-    store = createExamStore({ content, directory, now: () => new Date(NOW), liveToken, analyzeLong })
+    analyzeLong = vi.fn(); score = vi.fn(); clock = NOW
+    store = createExamStore({ content, directory, now: () => new Date(clock += 1000), liveToken, analyzeLong, score })
   })
   afterEach(async () => { await rm(root, { recursive: true, force: true }) })
   const act = (action, section) => store.mockAction({ action, mockId: 'mock-live', activityId: `mock-live-${section}`, answers: action === 'submit' ? {} : undefined })
@@ -189,6 +190,83 @@ describe('the oral of an exam', () => {
     if (exam) await act('oral-exam', 'po')
   }
   const choose = (value) => createLearnStore(directory).saveSettings({ oralExaminerService: value })
+  const analysis = { transcript: 'Je m’appelle Lin.', wordsPerMinute: 90, pauses: null, pronunciation: [], referenceDiffs: null, suggestionsZh: ['多说完整句。'], model: 'gemini-fixture', analyzedAt: 'x' }
+  // What the examiner's mark looks like for the items it was asked about: each item's points split in two invented criteria.
+  const markOf = (items, given = 0.5) => ({ model: 'gemini-fixture', attempts: 1, exercises: items.map((item) => ({ itemId: item.itemId, exercise: item.exercise, maxPoints: item.points, adviceZh: '多举例。',
+    criteria: [{ nameFr: 'Critère inventé un', nameZh: '一', maxPoints: item.points - 2, points: given * (item.points - 2), reasonZh: '「Je m’appelle Lin」' }, { nameFr: 'Critère inventé deux', nameZh: '二', maxPoints: 2, points: 1, reasonZh: '一般。' }] })) })
+  async function liveOralHandedIn({ recorded = true } = {}) {
+    await reachOral()
+    if (recorded) await store.mockRecording('mock-live', pcmWave(2))
+    await store.oralLiveTranscript({ activityId: 'mock-live-po', partId: 'p1', turns })
+    await act('submit', 'po')
+  }
+
+  it('the examiner marks a live oral after it is handed in: on the level’s general items when the paper’s rubric has no text, and the record says so', async () => {
+    await liveOralHandedIn()
+    score.mockImplementation(async ({ items }) => markOf(items))
+    // The recording enters the mark through its analysis, so that comes first.
+    await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '请先完成整场录音分析，再由考官评分。', statusCode: 409 })
+    expect(score).not.toHaveBeenCalled()
+    analyzeLong.mockResolvedValue({ analysis, audioSeconds: 2, segments: 1 })
+    await store.oralAudioAnalysis({ activityId: 'mock-live-po' })
+    const saved = await store.oralScore({ activityId: 'mock-live-po' })
+    expect(saved).toMatchObject({ type: 'oral-scored', provider: 'gemini', model: 'gemini-fixture', rubric: { kind: 'level', level: manifest.level }, mockId: 'mock-live' })
+    const [input] = score.mock.calls[0]
+    expect(input.rubricText).toBe(''); expect(input.audioAnalysis).toEqual(analysis); expect(input.transcript).toBe(liveTranscriptText(turns))
+    expect(input.items.map((item) => item.points)).toEqual([10, 15])
+    for (const item of input.items) expect(input.official[item.itemId].reduce((sum, criterion) => sum + criterion.max, 0)).toBe(item.points)
+    // It is the oral's first result, and it is the examiner's.
+    const result = await store.result('mock-live-po')
+    expect(result.oralScore.scoreId).toBe(saved.scoreId)
+    expect(result.items.map((item) => [item.awarded, item.gradedBy])).toEqual([[5, 'examiner'], [7.5, 'examiner']])
+    expect(result.manual).toBe(12.5); expect(result.complete).toBe(true)
+    // Asked again: the kept mark; a redo asks Google again.
+    await store.oralScore({ activityId: 'mock-live-po' }); expect(score).toHaveBeenCalledOnce()
+    await store.oralScore({ activityId: 'mock-live-po', redo: true }); expect(score).toHaveBeenCalledTimes(2)
+  })
+
+  it('the learner can change the examiner’s figures item by item; the two stay apart in the record', async () => {
+    await liveOralHandedIn({ recorded: false })
+    score.mockImplementation(async ({ items }) => markOf(items))
+    const saved = await store.oralScore({ activityId: 'mock-live-po' })
+    expect(score.mock.calls[0][0].audioAnalysis).toBeNull()
+    const [first, second] = saved.exercises
+    await expect(store.selfGrade({ activityId: 'mock-live-po', itemId: first.itemId, estimateId: 'unknown', criterionPoints: [1, 1] })).rejects.toThrow('估分明细与练习不一致')
+    await expect(store.selfGrade({ activityId: 'mock-live-po', itemId: first.itemId, estimateId: saved.scoreId, criterionPoints: [9, 1] })).rejects.toThrow('0.5 分档位')
+    const changed = await store.selfGrade({ activityId: 'mock-live-po', itemId: first.itemId, estimateId: saved.scoreId, criterionPoints: [6.5, 2] })
+    expect(changed.items.map((item) => [item.awarded, item.gradedBy])).toEqual([[8.5, 'self'], [7.5, 'examiner']])
+    expect(changed.items[0].criteria.map((criterion) => [criterion.estimatedPoints, criterion.points])).toEqual([[4, 6.5], [1, 2]])
+    // The examiner's own mark is still there as it was given.
+    expect(changed.oralScore.exercises[0].criteria.map((criterion) => criterion.points)).toEqual([4, 1])
+    // A plain self-assessment without the items still works, as for a recorded oral.
+    expect((await store.selfGrade({ activityId: 'mock-live-po', itemId: second.itemId, points: 12 })).items[1]).toMatchObject({ awarded: 12, gradedBy: 'self', criteria: null })
+    const events = await store.events()
+    expect(events.filter((e) => e.type === 'oral-scored')).toHaveLength(1); expect(events.filter((e) => e.type === 'self-graded')).toHaveLength(2)
+  })
+
+  it('uses the paper’s own oral rubric when its text is in the content library', async () => {
+    manifest.sections.po.rubricText = 'Grille inventée : critère inventé un, critère inventé deux.'; manifest.sections.po.promptText = 'Sujet inventé : parlez de votre marché aux nuages.'
+    await writeFile(join(content, 'exams', manifest.id, 'manifest.json'), JSON.stringify(manifest))
+    await liveOralHandedIn({ recorded: false })
+    score.mockImplementation(async ({ items }) => markOf(items))
+    const saved = await store.oralScore({ activityId: 'mock-live-po' })
+    expect(saved.rubric).toEqual({ kind: 'paper', examId: manifest.id })
+    expect(score.mock.calls[0][0]).toMatchObject({ rubricText: manifest.sections.po.rubricText, official: null, promptText: manifest.sections.po.promptText })
+  })
+
+  it('a failed mark is a fixed reason and writes nothing; a recorded oral and an unfinished mock are not marked', async () => {
+    const { OralScoringError } = await import('./oralScoring.mjs')
+    await reachOral()
+    await store.oralLiveTranscript({ activityId: 'mock-live-po', partId: 'p1', turns })
+    await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toThrow()
+    await act('submit', 'po')
+    score.mockRejectedValueOnce(new OralScoringError('考官评分的格式不对，没有记分，可以重试。', 502, 'format'))
+    await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '考官评分的格式不对，没有记分，可以重试。', statusCode: 502 })
+    score.mockRejectedValueOnce(new Error(`boom ${KEY}`))
+    await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '考官评分失败，请重试。' })
+    expect((await store.events()).filter((e) => e.type === 'oral-scored')).toEqual([])
+    expect((await store.result('mock-live-po')).items.every((item) => item.awarded === null && item.gradedBy === undefined)).toBe(true)
+  })
 
   it('the setting is saved like the other voice choices and starts off', async () => {
     expect(oralExaminerServiceOf({})).toBe('local'); expect(oralExaminerServiceOf({ oralExaminerService: 'cloud' })).toBe('local')
@@ -263,12 +341,13 @@ describe('the oral of an exam', () => {
     expect((await store.events()).filter((e) => e.type === 'self-graded')).toEqual([])
   })
 
-  it('an oral that was only recorded is not sent for the whole-session analysis', async () => {
+  it('an oral that was only recorded is neither analysed as a whole nor marked by the examiner', async () => {
     await reachOral()
     await store.mockRecording('mock-live', pcmWave(1))
     await act('submit', 'po')
     await expect(store.oralAudioAnalysis({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '只有和实时考官对话的口语才做整场录音分析。', statusCode: 409 })
-    expect(analyzeLong).not.toHaveBeenCalled()
+    await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '只有和实时考官对话的口语才由考官评分。', statusCode: 409 })
+    expect(analyzeLong).not.toHaveBeenCalled(); expect(score).not.toHaveBeenCalled()
   })
 
   it('a failed token is a fixed reason, and nothing else is tried', async () => {

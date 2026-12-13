@@ -280,5 +280,8 @@ export interface SpeakingRecord extends LearningContext {
   followUps: { questionFr: string; answerTranscript: string; audioAnalysis?: AudioAnalysis }[]; sessionId: string
   /** Held with the live examiner: `transcript` is both sides of the conversation and `seconds` its length. */
   live?: true
+  /** The examiner's mark after a live debate, on the level's « point de vue + discussion » items (server/oralScoring.mjs). */
+  score?: DebateScore
 }
+export interface DebateScore { level: string; points: number; maxPoints: number; model: string; adviceZh: string; criteria: { nameFr: string; nameZh: string; maxPoints: number; points: number; reasonZh: string }[] }
 export type SpeakingInput = Omit<SpeakingRecord, 'at'>
