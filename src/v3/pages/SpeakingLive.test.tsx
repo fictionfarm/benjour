@@ -164,3 +164,20 @@ it('the debate follows the server’s plan and ends by itself when the examiner 
   expect(await screen.findByText('13 / 20')).toBeInTheDocument()
   expect(api.speakingApi.liveScore).toHaveBeenCalledOnce()
 })
+
+it('the mark waits for the recording’s analysis while the key’s state is still being read; without a key it does not wait', async () => {
+  let ready: (value: api.AudioAnalysisStatus) => void = () => {}
+  vi.mocked(api.audioAnalysisApi.status).mockReset().mockReturnValue(new Promise((resolve) => { ready = resolve }))
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: '准备好了，开始陈述' }))
+  fireEvent.click(screen.getByRole('button', { name: '开始和考官对话' }))
+  await waitFor(() => expect(live.started).toBe(1))
+  live.options!.onState('live'); live.options!.onTurns(TURNS)
+  fireEvent.click(await screen.findByRole('button', { name: '结束对话并保存' }))
+  expect(await screen.findByText('等整场录音分析完成后，考官按评分项给分。')).toBeInTheDocument()
+  expect(api.speakingApi.liveScore).not.toHaveBeenCalled()
+  ready({ configured: false, provider: 'gemini', model: 'gemini-fixture', maxSeconds: 420, maxBytes: 1, message: '还没有 Gemini 密钥' })
+  // No key: no analysis is coming, the mark is asked for (and fails with its own reason at the server).
+  await waitFor(() => expect(api.speakingApi.liveScore).toHaveBeenCalledExactlyOnceWith({ documentId: nextSpeakingDocument([])!.id }, TURNS, undefined, expect.any(AbortSignal)))
+  expect(api.audioAnalysisApi.analyzeLong).not.toHaveBeenCalled()
+})

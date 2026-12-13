@@ -174,8 +174,10 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
   }
   const summary = () => { setError(undefined); setActive(false); setStage('summary') }
   // After a live debate the examiner marks it by itself, once the recording's analysis is in (or at once without a recording).
+  // The mark waits for the analysis while one is coming: not when the key is missing or its state could not be read.
+  const waitForAnalysis = Boolean(liveRecording) && (audioStatus.state === 'idle' || audioStatus.state === 'loading' || (audioStatus.state === 'ready' && audioStatus.data.configured))
   const scorePanel = liveMode && liveScene && liveTurns?.some((turn) => turn.role === 'candidate')
-    ? <DebateScorePanel scene={liveScene} turns={liveTurns} analysis={statementAnalysis} wait={Boolean(liveRecording) && audioStatus.state === 'ready' && audioStatus.data.configured} score={liveScore} onScore={setLiveScore} disabled={pending} /> : null
+    ? <DebateScorePanel scene={liveScene} turns={liveTurns} analysis={statementAnalysis} wait={waitForAnalysis} score={liveScore} onScore={setLiveScore} disabled={pending} /> : null
   if (saved && materialPrompt) return <MaterialPromptSaved prompt={materialPrompt} />
   if (!doc) return <div className="page3 rd-drill"><h1>口语答辩</h1><p>20 份答辩材料都练过了，可以到练习里选一份再练。</p><Link className="btn3" to="/speaking?mode=practice">选材料再练</Link></div>
   // Until the summary the toolbar already says 口语答辩 (useLearningStep above).
