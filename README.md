@@ -129,7 +129,7 @@ pnpm test:e2e
 - 运行时的写入只落在本机档案：AI 新加的书（`library/books`）、《电影手册》重新整理出的文章索引（`private-data/cahiers-articles.json`，读取时和内容库的索引合并）、下载或导入的 whisper 模型、例句覆盖（`content/overrides`）、各种缓存。App 不写内容库。
 - 测试、开发页面和 demo 只用自编的占位内容，不读内容库，也不读真实档案。
 - 书库导入的书（`library/books`）随「导出一份备份」一起进 zip（放在 learn 文件夹内的 `.parcours-library/books`），从备份恢复时一并替换，原书库改名为 `books.before-restore-<时间>` 保留；旧备份不带书库，恢复时书库不动。删除的书进书库内的「最近删除」（`.trash`），不进备份。细节见 [docs/library.md](docs/library.md)。两台 Mac 之间用「导出一份备份」和「从备份恢复」搬学习记录；内容库本身、本机档案里的旧内容、模型和缓存都不随备份走，新 Mac 装自用版就有内容库。
-- Édito B2 的原文和音频只由本地服务只读播放；Édito 页面里不提供划词翻译、讲解等 AI 功能，Édito 文件也不导入书库、不做 AI 整理（Édito 有自己的入口）。其他地方不按内容拦截 Édito（用户 2026-12-06 定）。自用版从内容库的 `edito/` 读取（转录索引是 `edito/student-transcripts.json`）；没有内容库时读 `~/Library/Application Support/Parcours/library/Edito B2` 和 `private-data/`，开发时也可以读 Git 忽略的 `private-data/`（`scripts/build-edito-private-index.py` 生成）。
+- Édito B2 的原文和音频只由本地服务只读播放；Édito 和 L'atelier 一样可以有 AI 功能、题库和模型批改（用户 2026-12-10 定，取代 12-06 的「Édito 页面里不放 AI 功能」）；Édito 阅读页和听写页目前还没有接上划词翻译和讲解（页面仍带 `data-no-model`），接入时不需要再问。Édito 文件不导入书库、不做 AI 整理（Édito 有自己的入口）。不按内容拦截 Édito（用户 2026-12-06 定）。自用版从内容库的 `edito/` 读取（转录索引是 `edito/student-transcripts.json`）；没有内容库时读 `~/Library/Application Support/Parcours/library/Edito B2` 和 `private-data/`，开发时也可以读 Git 忽略的 `private-data/`（`scripts/build-edito-private-index.py` 生成）。
 - L’Atelier RÉEL 等旧资源目录页面已删（2026-11-06 用户定，阶段 11b）；相关记录的出处与服务端受限读取接口保留。
 - RFI 音频直接播放官方地址，官方转录只在当前听写会话中用于比较，不写入仓库或备份。节目列表联网时更新并存到 `~/Library/Caches/Parcours/daily-listening`，断网时用最近一次存下的列表。
 - Google Drive 同步还没测过，设置页的入口先收起来（2026-12-03），启动时也不再自动同步；服务端代码保留。

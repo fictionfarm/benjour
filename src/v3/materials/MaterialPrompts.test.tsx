@@ -4,13 +4,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MaterialPractice } from './MaterialPractice'
 import { MaterialPromptsPanel } from './MaterialPrompts'
-import { requestMaterialPrompts, requestMaterialQuestions } from './questionsStream'
+import { requestMaterialPrompts, requestMaterialQuestions, requestMaterialResult } from './questionsStream'
 import { MaterialPromptLoader } from './MaterialPromptLoader'
 import { materialApi } from '../api'
 import { RfiTranscript } from './RfiTranscript'
 import type { MaterialPrompts } from './types'
 import { RecordsContext, type RecordsState } from '../learn/recordsContext'
-vi.mock('./questionsStream', () => ({ requestMaterialQuestions: vi.fn(), requestMaterialPrompts: vi.fn() }))
+vi.mock('./questionsStream', () => ({ requestMaterialQuestions: vi.fn(), requestMaterialPrompts: vi.fn(), requestMaterialResult: vi.fn() }))
 const input = { kind: 'rfi' as const, pageUrl: 'https://francaisfacile.rfi.fr/fr/podcasts/test/episode' }
 const material = { kind: 'rfi' as const, id: 'rfi-invented', label: 'Atelier inventé', range: { unit: 'character' as const, from: 0, to: 100 } }
 const empty: MaterialPrompts = { status: 'empty', material, level: 'A1', accuracy: 'original', returnTo: '/listening' }
@@ -21,21 +21,26 @@ const result: MaterialPrompts = { ...empty, status: 'ready', prompts: [
 beforeEach(() => {
   vi.mocked(requestMaterialQuestions).mockReset().mockResolvedValue({ status: 'empty', material, level: 'A1' })
   vi.mocked(requestMaterialPrompts).mockReset().mockResolvedValue(empty)
+  vi.mocked(requestMaterialResult).mockReset().mockResolvedValue({ status: 'empty', kind: 'rfi', material: 'e-invented' })
   HTMLElement.prototype.scrollIntoView = vi.fn()
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
-it('with Codex saved from before, neither panel offers to draft: a note leads to 设置 and nothing is sent', async () => {
+it('with Codex saved from before, no panel offers to draft: a note leads to 设置 and nothing is sent', async () => {
   const user = userEvent.setup()
   const codex = { records: { settings: { generationService: 'codex' } } } as RecordsState
   render(<RecordsContext.Provider value={codex}><MemoryRouter><MaterialPractice input={input} onClose={vi.fn()} onLocate={vi.fn()} /></MemoryRouter></RecordsContext.Provider>)
-  expect(await screen.findByText(/以前选的 Codex 不再提供/u)).toHaveTextContent('里重选一个服务后，可以出题。')
+  // RFI opens on the DELF-style set (drafted on demand), then the older choice-and-rewrite questions.
+  await waitFor(() => expect(screen.getAllByText(/以前选的 Codex 不再提供/u)).toHaveLength(2))
+  expect(screen.getByRole('button', { name: '出题' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '选择与改写' }))
   expect(screen.queryByRole('button', { name: /开始出题|换一组/u })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '写作和口语题' }))
-  await waitFor(() => expect(screen.getAllByText(/以前选的 Codex 不再提供/u)).toHaveLength(2))
+  await waitFor(() => expect(screen.getAllByText(/以前选的 Codex 不再提供/u)).toHaveLength(3))
   expect(screen.queryByRole('button', { name: /出写作题和口语题|换一组写作和口语题/u })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: '设置 › AI 服务' })).toHaveAttribute('href', '#/settings')
   expect(screen.queryByText(/发给 Codex/u)).not.toBeInTheDocument()
-  // Only the two local cache reads.
+  // Only the three local cache reads.
+  expect(vi.mocked(requestMaterialResult).mock.calls.map((call) => call[2])).toEqual([true])
   expect(vi.mocked(requestMaterialQuestions).mock.calls.map((call) => call[1])).toEqual([true])
   expect(vi.mocked(requestMaterialPrompts).mock.calls.map((call) => call[1])).toEqual([true])
 })
@@ -43,6 +48,8 @@ it('switches independently from practice and only generates on an explicit click
   const user = userEvent.setup()
   const onLocate = vi.fn()
   render(<MemoryRouter><MaterialPractice input={input} onClose={vi.fn()} onLocate={onLocate} /></MemoryRouter>)
+  await screen.findByRole('button', { name: '出题' })
+  await user.click(screen.getByRole('button', { name: '选择与改写' }))
   await screen.findByRole('button', { name: '开始出题' })
   expect(requestMaterialPrompts).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: '写作和口语题' }))
@@ -60,7 +67,7 @@ it('switches independently from practice and only generates on an explicit click
   locate.focus(); await user.keyboard('{Enter}')
   expect(onLocate).toHaveBeenCalledWith({ start: 0, end: 22 }, 'Léa arrive à l’atelier.')
   expect(locate).toHaveFocus()
-  await user.click(screen.getByRole('button', { name: '练习题' }))
+  await user.click(screen.getByRole('button', { name: '选择与改写' }))
   expect(screen.getByRole('button', { name: '开始出题' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: '写作和口语题' }))
   expect(screen.getByRole('link', { name: '去写这题' })).toBeVisible()
