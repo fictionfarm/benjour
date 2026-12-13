@@ -598,9 +598,6 @@ html:root[data-skin="crayon"] .sidebar .nav-groups > li > a.active {
 html[data-skin="crayon"] .nav-ic {
   color: var(--c-group, var(--c-dim));
 }
-html[data-skin="crayon"] .nav-dot {
-  background: var(--c-green);
-}
 html[data-skin="crayon"] .sidebar-foot {
   border-top-color: transparent;
   background: var(--crayon-rule-soft) left top / 100% 8px no-repeat;

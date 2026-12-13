@@ -94,7 +94,7 @@ export const LiveExaminer = forwardRef<MockRecordingHandle, { mockId?: string; a
   }
   // A conversation is open from the first connection attempt until it is ended, a lost examiner included.
   const running = state === 'connecting' || state === 'live' || state === 'reconnecting' || state === 'failed'
-  return <div>
+  return <div className="live8">
     <p className="note3">考官由 Google {LIVE_EXAMINER_MODEL} 实时扮演：对话期间你的声音和考官指令会发给 Google，题目原文不发送，考官会先问你选了哪个题。建议戴耳机。考官不打分，交卷后照常自评。</p>
     <div className="row3">
       <button className="btn3" type="button" disabled={disabled || busy || pending} onClick={() => void (running ? stop() : start()).catch(() => {})}>{busy ? '请稍候…' : running ? '结束对话并保存' : saved ? '再开始一段对话' : '开始和考官对话'}</button>
@@ -104,7 +104,7 @@ export const LiveExaminer = forwardRef<MockRecordingHandle, { mockId?: string; a
     {saved && !running && <p className="note3" role="status">对话已保存，交卷后可以在转写稿里看到并修改。</p>}
     {error && <p className="error3" role="alert">{error}{running && state === 'failed' && ' 不会改用本机代替；也可以结束对话后直接交卷。'}</p>}
     {pending && <p className="row3"><button type="button" className="btn3" disabled={busy} onClick={() => void stop().catch(() => {})}>重试保存对话</button><button type="button" className="btn3 quiet" disabled={busy} onClick={() => { unsaved.current = undefined; setPending(false); setError('') }}>不保存这段对话</button></p>}
-    {turns.length > 0 && <div ref={log} role="log" aria-label="考官对话" tabIndex={0} lang="fr" style={{ maxHeight: '14em', overflowY: 'auto' }}>
+    {turns.length > 0 && <div ref={log} className="live8-log" role="log" aria-label="考官对话" tabIndex={0} lang="fr">
       {turns.map((turn, index) => <p key={index}><span className="note3" lang="zh-Hans">{turn.role === 'examiner' ? '考官' : '你'}</span> {turn.text}</p>)}
     </div>}
     {recordings.map((recording, i) => <p key={recording}><button type="button" className="btn3 quiet" disabled={disabled || running || busy} onClick={() => void player.play({ key: `mock-recording:${recording}`, src: `/api/learn/exams/recordings/${recording}`, title: `口语录音 ${i + 1}` })}>回放口语录音 {i + 1}</button></p>)}

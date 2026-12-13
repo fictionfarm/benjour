@@ -18,7 +18,6 @@ import { OpenSettingsContext } from './shell/settingsContext'
 import { StepProvider } from './shell/StepProvider'
 import { PlayerProvider } from './shell/PlayerProvider'
 import { TodayPlanProvider } from './shell/TodayPlanProvider'
-import { useTodayPlan } from './learn/useTodayPlan'
 import { TodayPage } from './pages/Today'
 import { SessionPage } from './pages/Session'
 import { PracticeFluencyPage, PracticeOutputPage, PracticePage } from './pages/Practice'
@@ -121,11 +120,10 @@ function Shell() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  const plan = useTodayPlan()
   return (
     <OpenSettingsContext.Provider value={openSettings}><div className={`app3${collapsed ? ' is-collapsed' : ''}`}>
       <a href="#main-content" className="skip-link" onClick={(event) => { event.preventDefault(); main.current?.focus() }}>跳到学习区</a>
-      <Sidebar collapsed={collapsed} toggle={toggle} openSettings={openSettings} todayOpen={plan.ready && Boolean(plan.model?.primary) && !plan.model?.extra} />
+      <Sidebar collapsed={collapsed} toggle={toggle} openSettings={openSettings} />
       <div className="workspace">
       <Topbar slots={slots} />
       <PageStage pageKey={`${location.pathname}${location.search}`} place={placeOf(location.pathname, location.search)} tabs={Boolean(tabs)}

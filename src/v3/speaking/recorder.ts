@@ -121,11 +121,46 @@ function abortable<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   })
 }
 
-export async function startSpeechRecorder(maximumSeconds = 180, signal?: AbortSignal): Promise<SpeechRecorder> {
+// A microphone kept open for a short while after a take (跟读: one sentence after another). Opening the
+// microphone takes several hundred milliseconds, and whatever the learner says meanwhile is lost: the first
+// word or two of a sentence. The next take within `keepWarmMs` starts on the open microphone at once.
+let warm: { stream: MediaStream; context: AudioContext; timer: number } | undefined
+function coolDown() {
+  const parked = warm
+  if (!parked) return
+  warm = undefined
+  window.clearTimeout(parked.timer)
+  parked.stream.getTracks().forEach((track) => track.stop())
+  if (parked.context.state !== 'closed') void parked.context.close().catch(() => undefined)
+}
+function takeWarm() {
+  const parked = warm
+  if (!parked) return undefined
+  if (parked.context.state !== 'running' || parked.stream.getTracks().some((track) => track.readyState !== 'live')) { coolDown(); return undefined }
+  warm = undefined
+  window.clearTimeout(parked.timer)
+  return parked
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', coolDown)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) coolDown() })
+}
+/** How long a recorder waits for the first real audio buffer before it says it is recording. */
+const FIRST_AUDIO_MS = 1000
+
+export interface SpeechRecorderOptions {
+  /** Keep the microphone open this long after the take, so the next one starts without a gap. Off by default. */
+  keepWarmMs?: number
+}
+
+export async function startSpeechRecorder(maximumSeconds = 180, signal?: AbortSignal, options: SpeechRecorderOptions = {}): Promise<SpeechRecorder> {
   signal?.throwIfAborted()
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') throw new MicrophoneError('这个浏览器不支持麦克风录音。')
+  const keepWarmMs = options.keepWarmMs ?? 0
+  const reused = keepWarmMs > 0 ? takeWarm() : undefined
   let stream: MediaStream
-  try {
+  if (reused) stream = reused.stream
+  else try {
     // getUserMedia itself cannot be aborted. A late grant still has to stop every track.
     stream = await abortable(navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((value) => {
       if (signal?.aborted) { value.getTracks().forEach((track) => track.stop()); signal.throwIfAborted() }
@@ -141,7 +176,7 @@ export async function startSpeechRecorder(maximumSeconds = 180, signal?: AbortSi
           : '麦克风未能打开，请检查设备后重试。'
     throw new MicrophoneError(message, { cause: error })
   }
-  let context: AudioContext | undefined
+  let context: AudioContext | undefined = reused?.context
   let source: MediaStreamAudioSourceNode | undefined
   let processor: ScriptProcessorNode | undefined
   let analyser: AnalyserNode | undefined
@@ -155,6 +190,11 @@ export async function startSpeechRecorder(maximumSeconds = 180, signal?: AbortSi
     if (processor) processor.onaudioprocess = null
     // A disconnected node must not prevent the remaining tracks from stopping.
     for (const node of [processor, source, analyser]) { try { node?.disconnect() } catch { /* Already disconnected. */ } }
+    if (keepWarmMs > 0 && context?.state === 'running' && stream.getTracks().every((track) => track.readyState === 'live')) {
+      coolDown()
+      warm = { stream, context, timer: window.setTimeout(coolDown, keepWarmMs) }
+      return closed
+    }
     stream.getTracks().forEach((track) => track.stop())
     if (context && context.state !== 'closed') closed = context.close().catch(() => undefined)
     return closed
@@ -162,7 +202,7 @@ export async function startSpeechRecorder(maximumSeconds = 180, signal?: AbortSi
   signal?.addEventListener('abort', abort, { once: true })
   try {
     signal?.throwIfAborted()
-    context = new AudioContext()
+    context ??= new AudioContext()
     if (context.state !== 'running') await abortable(context.resume(), signal)
     signal?.throwIfAborted()
     source = context.createMediaStreamSource(stream)
@@ -170,10 +210,18 @@ export async function startSpeechRecorder(maximumSeconds = 180, signal?: AbortSi
     analyser = context.createAnalyser()
     analyser.fftSize = 1024
     const chunks: Float32Array[] = []
-    processor.onaudioprocess = (event) => { chunks.push(new Float32Array(event.inputBuffer.getChannelData(0))) }
+    let heard: (() => void) | undefined
+    processor.onaudioprocess = (event) => { chunks.push(new Float32Array(event.inputBuffer.getChannelData(0))); heard?.() }
     source.connect(analyser)
     source.connect(processor)
     processor.connect(context.destination)
+    // A freshly opened microphone delivers nothing for a moment. With keepWarmMs the caller is told "recording"
+    // only once audio really arrives, so the learner does not start speaking into a microphone that is not open yet.
+    if (keepWarmMs > 0 && !reused) {
+      await abortable(new Promise<void>((resolve) => { heard = resolve; window.setTimeout(resolve, FIRST_AUDIO_MS) }), signal)
+      heard = undefined
+      chunks.length = 0
+    }
     const levelBuffer = new Float32Array(analyser.fftSize)
     const recordingContext = context
     const recordingAnalyser = analyser

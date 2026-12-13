@@ -415,7 +415,7 @@ function ShadowRecorder({ index, sentence, take, analysis, status, onTake, onAna
   index: number; sentence: string; take?: TimedTake; analysis?: AudioAnalysis; status: AudioAnalysisStatusState
   onTake: (take: TimedTake) => void; onAnalysis: (analysis: AudioAnalysis) => void
 }) {
-  const timer = useTimedRecording(60, onTake)
+  const timer = useTimedRecording(60, onTake, 30_000)
   return <div className="fluency3-recording">
     <div className="row3">
       {timer.running ? <button type="button" className="btn3" onClick={() => void timer.stop()}>停止录音</button>
@@ -526,7 +526,7 @@ function Reread({ text, sessionId, history, takes, analyses, onTake, onAnalysis,
     onTake(rep, take)
     persist(entry)
   }, [onTake, persist, sessionId, text.id, words])
-  const recorder = useTimedRecording(300, handleRecorded)
+  const recorder = useTimedRecording(300, handleRecorded, 30_000)
   const isRunning = running || recorder.running
   const hasTakes = Object.values(takes).some((take) => Boolean(take?.audio))
   const audioStatus = useAudioAnalysisStatus(hasTakes)

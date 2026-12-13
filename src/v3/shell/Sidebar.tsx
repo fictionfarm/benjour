@@ -4,7 +4,7 @@ import { EntryIcon, GearIcon, SidebarIcon } from './icons'
 
 /** Six entries, one level, each with its icon; collapsed, only the icons stay. An entry with tabs
     opens on the tab it was last left on. 设置 at the foot opens a sheet over the page. */
-export function Sidebar({ collapsed, toggle, openSettings, todayOpen }: { collapsed: boolean; toggle: () => void; openSettings?: () => void; todayOpen?: boolean }) {
+export function Sidebar({ collapsed, toggle, openSettings }: { collapsed: boolean; toggle: () => void; openSettings?: () => void }) {
   const location = useLocation()
   const current = groupOf(navigationFor(location.pathname, location.search))
   return <>
@@ -17,8 +17,6 @@ export function Sidebar({ collapsed, toggle, openSettings, todayOpen }: { collap
           <Link to={lastTab(item.to)} aria-label={item.label} title={collapsed ? item.label : undefined} aria-current={active ? 'page' : undefined} className={active ? 'active' : undefined} draggable={false}>
             <span className="nav-ic"><EntryIcon name={item.icon} /></span>
             <span className="nav-label" aria-hidden="true">{item.label}</span>
-            {/* Today's round is still open: a quiet dot, only while you are somewhere else. */}
-            {item.to === '/' && todayOpen && !active && <span className="nav-dot" aria-hidden="true" />}
           </Link>
         </li>
       })}</ul>

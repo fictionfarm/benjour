@@ -9,8 +9,6 @@
 .material5-tabs { flex: none; display: inline-flex; align-self: flex-start; gap: 0; margin-block: var(--s-2) var(--s-3); padding: 2px; border-radius: var(--r-control); background: var(--skin-control-bg); }
 .material5-tabs button { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--skin-control-ink); font: var(--type-small); line-height: 24px; white-space: nowrap; cursor: default; }
 .material5-tabs [aria-pressed="true"] { background: var(--skin-control-on); box-shadow: 0 0 0 .5px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .08); color: var(--ui-ink); font-weight: 500; }
-/* The selected tab is already a white pill: the sliding underline (ui/buttonMotion.ts) only showed as two dark corners under it. */
-.material5-tabs > .motion-selection { display: none; }
 .material5-tabs button:focus-visible { outline: none; box-shadow: var(--skin-focus-inset); }
 .material5-output { padding-block: var(--s-3); box-shadow: inset 0 -.5px 0 var(--ui-line); }
 html:root .main3 .material5-practice .material5-output h3 { margin: 0 0 var(--s-2); font: var(--type-label); }

@@ -54,3 +54,9 @@ html:root .app3 .main3 .page3.rd-exam .mock6-durations { font-variant-numeric: t
 html:root .app3 .main3 .page3.rd-exam .exam6-reader [role='tab'] { border-bottom: 0; border-image: none; background-image: none; text-decoration: none; }
 html:root .app3 .main3 .page3.rd-exam .exam6-reader [role='tab']::after { content: none; }
 html:root .app3 .main3 .page3.rd-exam .exam6-columns > .panel5 { align-self: stretch; max-height: none; margin: 0; }
+
+/* 实时口语考官（LiveExaminer.tsx）：对话记录占满答题卡剩下的高度，不再挤在一个小框里。 */
+html:root .app3 .main3 .page3.rd-exam .panel5.exam6-card:has(.live8) { display: flex; flex-direction: column; }
+html:root .app3 .main3 .page3.rd-exam .exam6-card .live8 { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+html:root .app3 .main3 .page3.rd-exam .exam6-card .live8-log { flex: 1; min-height: 10em; overflow-y: auto; margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3.rd-exam .exam6-card .live8-log p { margin: 0 0 10px; color: var(--ink); font: 400 var(--t-body)/1.6 var(--font-sans); }
