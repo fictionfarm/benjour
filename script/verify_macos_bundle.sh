@@ -54,7 +54,7 @@ FRIEND_MARKER="$APP_CONTENTS/Resources/FRIEND-TEST-UNNOTARIZED.txt"
 [[ -x "$APP_BINARY" ]] || fail "main executable is missing"
 [[ -x "$RUNTIME_HELPER" ]] || fail "runtime helper is missing from Contents/Helpers"
 [[ -f "$RUNTIME_APP/server/index.mjs" ]] || fail "production server entry is missing"
-for mainline_data in grammar/batch-01.json grammar/batch-02.json grammar/batch-03.json grammar/batch-04.json grammar/batch-05.json grammar/batch-06.json grammar/batch-07.json grammar/batch-08.json grammar/batch-09.json grammar/batch-10.json grammar/batch-11.json grammar/batch-12.json grammar/batch-13.json grammar/batch-14.json grammar/batch-15.json grammar/library-map.json grammar/topics.json grammar/topic-map.json mainline/units-grammar.json mainline/units-grammar-a2.json mainline/prompts.json; do
+for mainline_data in grammar/batch-01.json grammar/batch-02.json grammar/batch-03.json grammar/batch-04.json grammar/batch-05.json grammar/batch-06.json grammar/batch-07.json grammar/batch-08.json grammar/batch-09.json grammar/batch-10.json grammar/batch-11.json grammar/batch-12.json grammar/batch-13.json grammar/batch-14.json grammar/batch-15.json grammar/library-map.json grammar/topics.json grammar/topic-map.json mainline/units-grammar.json mainline/units-grammar-a2.json mainline/prompts.json speaking/documents.json; do
   [[ -f "$RUNTIME_APP/content/$mainline_data" ]] || fail "mainline runtime data is missing: $mainline_data"
 done
 compgen -G "$RUNTIME_APP/content/literature/*.json" >/dev/null || fail "literature texts for material questions are missing"
