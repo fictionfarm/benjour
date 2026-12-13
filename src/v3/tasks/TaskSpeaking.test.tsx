@@ -55,7 +55,7 @@ it('requires confirmation, never autosaves raw ASR or flushes it, checks confirm
   expect(screen.getByText(/录音不保存、不发送/u)).toBeVisible()
   const field = await record(user)
   expect(field).toHaveValue(asr)
-  expect(startSpeechRecorder).toHaveBeenCalledWith(240, expect.any(AbortSignal))
+  expect(startSpeechRecorder).toHaveBeenCalledWith(240, expect.any(AbortSignal), { keepWarmMs: 0 })
   fireEvent.change(field, { target: { value: corrected } })
   await new Promise((resolve) => setTimeout(resolve, 850))
   await callbacks.at(-1)!()
