@@ -4,7 +4,7 @@ import { Workspace } from '../ui/Workspace'
 import { useLearningStep } from '../shell/stepContext'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { speakingApi } from '../api'
+import { speakingApi, type DebateLiveScene } from '../api'
 import { useRecords } from '../learn/recordsContext'
 import { useGenerationService } from '../learn/generationService'
 import { CodexRetired } from '../ai/CodexRetired'
@@ -25,6 +25,10 @@ import { MaterialPromptSaved } from '../ui/MaterialPromptSaved'
 import { materialReturnPath } from '../materials/returnPath'
 import type { MaterialPromptItem } from '../materials/types'
 import { ToolbarLead } from '../shell/toolbarSlots'
+import { useOralExaminerService } from '../exams/oralExaminer'
+import type { LiveTurn } from '../exams/liveSession'
+import { liveDialogueText } from '../live/useLiveConversation'
+import { LiveDebate } from '../speaking/LiveDebate'
 import './drills7.css'
 import './drill8.css'
 
@@ -57,6 +61,17 @@ function PreparationTimer() {
   </div>
 }
 
+/** What the structure check reads from a live conversation: the learner's side, within the check's 6000 characters. */
+function candidateText(turns: LiveTurn[]) {
+  let out = ''
+  for (const turn of turns.filter((item) => item.role === 'candidate')) {
+    const next = out ? `${out}\n${turn.text}` : turn.text
+    if (next.length > 6000) return out || next.slice(0, 6000)
+    out = next
+  }
+  return out
+}
+
 function SpeakingRunner({ records, today, materialPrompt }: { records: LearnRecords; today: boolean; materialPrompt?: MaterialPromptItem }) {
   const { recordSpeaking } = useRecords()
   const activity = useActivity()
@@ -68,6 +83,11 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     if (prompt) return { id: activity.task?.itemId ?? `mainline-${activity.bookId}-${activity.unit}-speak`, level: activity.level, titleFr: `Unité ${activity.unit}`, textFr: prompt.speak, questionFr: prompt.speak, questionZh: '用本单元学过的表达说一次。', anglesZh: [] }
     return SPEAKING_DOCUMENTS.find((d) => d.id === activity.task?.itemId) ?? nextSpeakingDocument(records.speaking, today ? SPEAKING_DOCUMENTS.filter((d) => d.level === activity.level) : SPEAKING_DOCUMENTS) ?? (today ? undefined : SPEAKING_DOCUMENTS[0])
   })
+  // The live examiner is told which material this is; the server looks it up and decides what may go to Google
+  // (server/speakingLive.mjs): the app's own documents and mainline prompts, never a passage of a book or magazine.
+  const [mainline] = useState(() => !materialPrompt && (today || activity.context.sourceRef) && unitPrompt(activity.bookId, activity.unit) ? { bookId: activity.bookId, unit: String(activity.unit) } : undefined)
+  const liveScene: DebateLiveScene | undefined = !doc ? undefined : materialPrompt ? { level: materialPrompt.level }
+    : mainline ? { ...mainline, level: activity.level } : SPEAKING_DOCUMENTS.some((item) => item.id === doc.id) ? { documentId: doc.id } : undefined
   const [stage, setStage] = useState<'material' | 'statement' | 'structure' | 'followup' | 'summary'>('material')
   const [sessionId] = useState(() => `s-${today ? 'today' : 'practice'}-${crypto.randomUUID()}`)
   const [statement, setStatement] = useState<TimedTake>()
@@ -79,17 +99,23 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
   const [question, setQuestion] = useState(0)
   const [answers, setAnswers] = useState<{ take?: TimedTake; text: string; typed?: boolean; audioAnalysis?: AudioAnalysis }[]>([{ text: '' }, { text: '' }])
   const [active, setActive] = useState(false)
+  // 设置 › 语音与朗读 › 口语考官 = Google: the statement and the follow-ups are one conversation with the live examiner.
+  // A typed statement stays as before; with 只录音 nothing here changes.
+  const examinerService = useOralExaminerService()
+  const liveMode = examinerService === 'google' && !statementTyped && Boolean(liveScene)
+  const [liveTurns, setLiveTurns] = useState<LiveTurn[]>()
+  const [liveRecording, setLiveRecording] = useState<Blob>()
   const [pending, setPending] = useState(false)
   // The structure check and follow-ups use the service saved in 设置; Codex, chosen before, is no longer offered.
   const retired = useGenerationService() === 'codex'
-  const hasRecordedAudio = Boolean((!statementTyped && statement?.audio) || answers.some((answer) => !answer.typed && Boolean(answer.take?.audio)))
+  const hasRecordedAudio = Boolean((!statementTyped && statement?.audio) || (liveMode && liveRecording) || answers.some((answer) => !answer.typed && Boolean(answer.take?.audio)))
   const audioStatus = useAudioAnalysisStatus(hasRecordedAudio)
   // The record's clientId: 重试保存 after the queue already saved it is answered with the stored row, not written twice.
   const [clientId] = useState(recordId)
   const [error, setError] = useState<string>()
   const [saveFailed, setSaveFailed] = useState(false)
   const [saved, setSaved] = useState(false)
-  useLearningStep(stage === 'summary' || saved ? undefined : { title: '口语答辩', progress: ({ material: '准备陈述', statement: '陈述与转写', structure: '结构检查', followup: `追问 ${question + 1} / 2` })[stage], skill: '口语' })
+  useLearningStep(stage === 'summary' || saved ? undefined : { title: '口语答辩', progress: ({ material: '准备陈述', statement: liveMode ? '和考官对话' : '陈述与转写', structure: '结构检查', followup: `追问 ${question + 1} / 2` })[stage], skill: '口语' })
   const request = useRef<AbortController | undefined>(undefined)
   const examiner = useRef<{ stop: () => void } | null>(null)
   const locked = useRef(false)
@@ -107,6 +133,12 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     setActive(false); setError(undefined); setStage('statement')
   }
   const recordedStatement = useCallback((take: TimedTake) => { setStatement(take); setStatementAnalysis(undefined); setTranscript(''); setRecognized(null); setError(undefined) }, [])
+  const liveStarted = useCallback(() => { setStatement(undefined); setLiveTurns(undefined); setLiveRecording(undefined); setStatementAnalysis(undefined); setTranscript(''); setRecognized(null); setResult(undefined); setError(undefined) }, [])
+  // The learner's side as recorded: 16 kHz 16-bit mono WAVE after a 44-byte header.
+  const liveTake = useCallback((turns: LiveTurn[], recording: Blob | undefined) => {
+    setLiveTurns(turns); setLiveRecording(recording); setStatementAnalysis(undefined); setRecognized(null); setError(undefined)
+    setTranscript(candidateText(turns)); setStatement({ seconds: recording ? Math.max(0, (recording.size - 44) / 32_000) : 0 })
+  }, [])
   const analyze = async () => {
     if (retired || !doc || !statement || (!statementTyped && !recognized) || !transcript.trim() || locked.current) return
     locked.current = true
@@ -124,10 +156,12 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     if (!statement || !doc || (statementTyped && !transcript.trim()) || locked.current) return
     locked.current = true; setPending(true); setError(undefined)
     try {
-      await recordSpeaking({ kind: 'debate', documentId: doc.id, seconds: statement.seconds, transcript, recognized: statementTyped ? null : recognized,
+      // A live debate keeps both sides of the conversation as its transcript; its follow-ups are in that conversation.
+      await recordSpeaking({ kind: 'debate', documentId: doc.id, ...(liveMode ? { live: true as const, seconds: Math.min(3600, Math.round(statement.seconds)), transcript: liveDialogueText(liveTurns ?? []).slice(0, 40_000) } : { seconds: statement.seconds, transcript }),
+        recognized: statementTyped ? null : recognized,
         structure: result?.structure ?? null,
         ...(!statementTyped && statementAnalysis ? { audioAnalysis: statementAnalysis } : {}),
-        followUps: (result?.followUps ?? []).flatMap((item, index) => answers[index].take || answers[index].text.trim()
+        followUps: liveMode ? [] : (result?.followUps ?? []).flatMap((item, index) => answers[index].take || answers[index].text.trim()
           ? [{ questionFr: item.questionFr, answerTranscript: answers[index].text, ...(!answers[index].typed && answers[index].audioAnalysis ? { audioAnalysis: answers[index].audioAnalysis } : {}) }] : []), sessionId,
         ...(materialPrompt ? { sourceRef: materialPrompt.sourceRef } : activity.context), clientId })
       if (materialPrompt) setSaved(true)
@@ -140,9 +174,9 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
   if (!doc) return <div className="page3 rd-drill"><h1>口语答辩</h1><p>20 份答辩材料都练过了，可以到练习里选一份再练。</p><Link className="btn3" to="/speaking?mode=practice">选材料再练</Link></div>
   // Until the summary the toolbar already says 口语答辩 (useLearningStep above).
   return <div className="page3 session3 speaking3 page5-fixed rd-drill v8-page v8-drill" data-wide="">
-    <PageHead title={({ material: '读材料，准备陈述', statement: '陈述与转写', structure: '结构检查', followup: `考官追问 ${question + 1} / 2`, summary: '答辩小结' })[stage]} headingRef={heading} hideTitle />
+    <PageHead title={({ material: '读材料，准备陈述', statement: liveMode ? '和考官对话' : '陈述与转写', structure: '结构检查', followup: `考官追问 ${question + 1} / 2`, summary: '答辩小结' })[stage]} headingRef={heading} hideTitle />
     {/* Where the debate stands, in the toolbar: four steps, the current one named. */}
-    <ToolbarLead><ol className="v8-steps" aria-label="答辩步骤">{['准备陈述', '录音与转写', '考官追问', '小结'].map((name, at) => {
+    <ToolbarLead><ol className="v8-steps" aria-label="答辩步骤">{(liveMode ? ['准备陈述', '和考官对话', '结构检查', '小结'] : ['准备陈述', '录音与转写', '考官追问', '小结']).map((name, at) => {
       const now = { material: 0, statement: 1, structure: 2, followup: 2, summary: 3 }[stage]
       return <li key={name} aria-current={at === now ? 'step' : undefined} data-done={at < now || undefined}><span aria-hidden="true">{at + 1}</span>{name}</li>
     })}</ol></ToolbarLead>
@@ -153,9 +187,10 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
       </details>
 </>} footer={<>
       {stage === 'material' && <><p className="row3"><button type="button" className="btn3 primary" onClick={() => setStage('statement')}>准备好了，开始陈述</button><button type="button" className="btn3 quiet" onClick={typeStatement}>直接输入陈述</button></p></>}
-      {stage === 'statement' && statement && !active && <>{retired && <CodexRetired then="可以检查结构和追问" />}<p className="row3">{!retired && <button type="button" className="btn3 primary" disabled={pending || (!statementTyped && !recognized) || !transcript.trim()} onClick={() => void analyze()}>{pending ? '正在检查结构…' : error ? '重试结构检查' : '检查结构，开始追问'}</button>}
+      {stage === 'statement' && statement && !active && <>{retired && <CodexRetired then="可以检查结构和追问" />}<p className="row3">{!retired && <button type="button" className="btn3 primary" disabled={pending || (!statementTyped && !recognized) || !transcript.trim()} onClick={() => void analyze()}>{pending ? '正在检查结构…' : error ? '重试结构检查' : liveMode ? '检查结构' : '检查结构，开始追问'}</button>}
           <button type="button" className="btn3 quiet" disabled={pending || (statementTyped && !transcript.trim())} onClick={summary}>跳过分析和追问</button></p></>}
-      {stage === 'structure' && result && <><p className="row3"><button type="button" className="btn3 primary" onClick={() => setStage('followup')}>开始第一个追问</button><button type="button" className="btn3 quiet" onClick={summary}>跳过追问</button></p></>}
+      {stage === 'structure' && result && <><p className="row3">{liveMode ? <button type="button" className="btn3 primary" onClick={summary}>看小结</button>
+        : <><button type="button" className="btn3 primary" onClick={() => setStage('followup')}>开始第一个追问</button><button type="button" className="btn3 quiet" onClick={summary}>跳过追问</button></>}</p></>}
       {stage === 'followup' && result && <>      {(answers[question].take || answers[question].text.trim()) && !active && <p className="row3"><button type="button" className="btn3 primary" onClick={() => { if (question + 1 < result.followUps.length) setQuestion(question + 1); else summary() }}>{question + 1 < result.followUps.length ? '确认回答，下一问' : '确认回答，看小结'}</button></p>}
       {!active && <p><button type="button" className="btn3 quiet" onClick={summary}>结束追问，看小结</button></p>}
 </>}
@@ -173,16 +208,20 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     </>}
     {stage === 'statement' && <>
       <p className="speaking3-text" lang="fr">{doc.questionFr}</p>
-      <RecordingTurn typed={statementTyped} onType={typeStatement} inputLabel="直接输入陈述" disabled={pending} label="陈述" maximum={Math.max(180, SPEAKING_SECONDS[speakingLevel])} target={SPEAKING_SECONDS[speakingLevel]} take={statement} onTake={recordedStatement}
-        transcript={transcript} onTranscript={setTranscript} onActivity={setActive} />
+      {liveMode && liveScene ? <LiveDebate scene={liveScene} disabled={pending} onActivity={setActive} onStart={liveStarted} onTake={liveTake} />
+        : <RecordingTurn typed={statementTyped} onType={typeStatement} inputLabel="直接输入陈述" disabled={pending} label="陈述" maximum={Math.max(180, SPEAKING_SECONDS[speakingLevel])} target={SPEAKING_SECONDS[speakingLevel]} take={statement} onTake={recordedStatement}
+          transcript={transcript} onTranscript={setTranscript} onActivity={setActive} />}
       {statement && !active && <>
-        {!statementTyped && statement.audio && <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
+        {liveMode && liveRecording && <AudioAnalysisPanel blob={liveRecording} mode="speaking" prompt={doc.questionFr}
+          analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="你的发言" disabled={pending} status={audioStatus} />}
+        {!liveMode && !statementTyped && statement.audio && <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} disabled={pending} status={audioStatus} />}
         {!statementTyped && transcript.trim() && <div role="group" aria-label="识别得怎么样？"><p>识别得怎么样？</p><p className="row3">
           <button type="button" className="btn3" aria-pressed={recognized === 'ok'} disabled={pending} onClick={() => setRecognized('ok')}>基本对</button>
           <button type="button" className="btn3" aria-pressed={recognized === 'poor'} disabled={pending} onClick={() => setRecognized('poor')}>有不少不对</button>
         </p></div>}
-        <p className="note3">点「检查结构，开始追问」才会把{materialPrompt ? '上面几句主题依据' : '材料'}、问题和确认过的文字发给 DeepSeek；不点「分析录音」时，录音不离开本机。</p>
+        <p className="note3">{liveMode ? `点「检查结构」才会把${materialPrompt ? '上面几句主题依据' : '材料'}、问题和你这一侧的转写发给 DeepSeek；不点「分析录音」时，录音不离开本机。`
+          : `点「检查结构，开始追问」才会把${materialPrompt ? '上面几句主题依据' : '材料'}、问题和确认过的文字发给 DeepSeek；不点「分析录音」时，录音不离开本机。`}</p>
 
       </>}
     </>}
@@ -206,15 +245,23 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
       <p className="note3">{answers[question].typed ? '这段回答只保存在本机，不再送 AI 分析。' : '追问回答只在本机转写；不点「分析录音」时，录音不离开本机。'}</p>
     </>}
     {stage === 'summary' && statement && <>
-      <p>{statementTyped ? '直接输入陈述' : `陈述 ${durationLabel(statement.seconds)}`} · {recognized === 'ok' ? '基本对' : recognized === 'poor' ? '有不少不对' : '未评价识别'}</p>
-      {!statementTyped && statement.audio && <>
+      <p>{statementTyped ? '直接输入陈述' : `${liveMode ? '和考官对话' : '陈述'} ${durationLabel(statement.seconds)}`} · {recognized === 'ok' ? '基本对' : recognized === 'poor' ? '有不少不对' : '未评价识别'}</p>
+      {liveMode && liveRecording && <>
+        <AudioPlayback blob={liveRecording} label="回放你的发言" />
+        <AudioAnalysisPanel blob={liveRecording} mode="speaking" prompt={doc.questionFr}
+          analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="你的发言" disabled={pending} status={audioStatus} />
+      </>}
+      {!liveMode && !statementTyped && statement.audio && <>
         <AudioPlayback blob={statement.audio.playback} label="回放陈述" />
         <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="陈述" disabled={pending} status={audioStatus} />
       </>}
-      <p className="speaking3-text" lang="fr">{transcript || '—'}</p>
+      {liveMode ? liveTurns?.length ? <div className="live8-log" aria-label="考官对话" lang="fr">
+        {liveTurns.map((turn, index) => <p key={index}><span className="note3" lang="zh-Hans">{turn.role === 'examiner' ? '考官' : '你'}</span> {turn.text}</p>)}
+      </div> : <p className="note3">这次对话没有转写出文字。</p>
+        : <p className="speaking3-text" lang="fr">{transcript || '—'}</p>}
       {result ? <><h2>结构检查</h2><DebateFeedback structure={result.structure} /></> : <p className="note3">这次没有做结构检查。</p>}
-      {result?.followUps.map((item, index) => <section key={item.questionFr}><h2>追问 {index + 1}</h2><p className="speaking3-text" lang="fr">{item.questionFr}</p>
+      {!liveMode && result?.followUps.map((item, index) => <section key={item.questionFr}><h2>追问 {index + 1}</h2><p className="speaking3-text" lang="fr">{item.questionFr}</p>
         {!answers[index].typed && answers[index].take?.audio && <>
           <AudioPlayback blob={answers[index].take.audio.playback} label={`回放追问 ${index + 1} 的回答`} />
           <AudioAnalysisPanel blob={answers[index].take.audio.playback} mode="speaking" prompt={item.questionFr}

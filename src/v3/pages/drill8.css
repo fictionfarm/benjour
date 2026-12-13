@@ -217,6 +217,11 @@ html:root .app3 .main3 .rd-drill.v8-drill ul.audio-analysis3-list { list-style: 
 html:root .app3 .main3 .rd-drill.v8-drill .audio-analysis3-list [lang='fr'] { color: var(--ink); font: 400 14.5px/1.5 var(--font-serif); }
 html:root .app3 .main3 .rd-drill.v8-drill .audio-analysis3-suggestions { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-inline-start: 18px; list-style: disc; color: var(--ink-2); font: 400 var(--t-meta)/1.55 var(--font-sans); }
 html:root .app3 .main3 .rd-drill.v8-drill .fluency3-recording { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 0.5px solid var(--line); }
+/* 流利度小结：逐句（逐遍）原文、回放、分析，用分隔线而不是卡片，分析结果自己的底色就是唯一一层。 */
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li > p { margin: 0; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review .fr { color: var(--ink); font: 400 15.5px/1.7 var(--font-serif); }
 
 /* A process page that cannot start: one line saying why, and the way out. */
 html:root .app3 .main3 .page3.rd-drill-status { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 560px; padding: 22px var(--v8-page-x, 24px); color: var(--ink-2); font: 400 var(--t-body)/1.6 var(--font-sans); }

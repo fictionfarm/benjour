@@ -355,11 +355,11 @@ describe('语音与朗读: this Mac or Google', () => {
     const examiner = screen.getByRole('radiogroup', { name: '口语考官' })
     expect(within(examiner).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['只录音', 'Google'])
     expect(within(examiner).getByRole('radio', { name: '只录音' })).toBeChecked()
-    expect(screen.getByText('考试口语只在本机录音，没有考官')).toBeInTheDocument()
+    expect(screen.getByText('考试口语和口语答辩照旧在本机录音，没有实时考官')).toBeInTheDocument()
     await userEvent.setup().click(within(examiner).getByRole('radio', { name: 'Google' }))
     expect(save).toHaveBeenLastCalledWith({ oralExaminerService: 'google' })
     rerender({ oralExaminerService: 'google' })
-    expect(screen.getByText('gemini-4-live · 考试口语时你的实时语音和考官指令发给 Google')).toBeInTheDocument()
+    expect(screen.getByText('gemini-4-live · 考试口语和口语答辩时你的实时语音和考官指令发给 Google')).toBeInTheDocument()
   })
 
   it('Google stays offered without a Gemini key, and its row says the key is missing once chosen', async () => {

@@ -55,6 +55,7 @@ import { WordError } from '../src/learn/words.mjs'
 import { explainReading, explanationStatus, ReadingExplainError } from './readingExplain.mjs'
 import { correctWriting, WritingCorrectionError } from './writingCorrection.mjs'
 import { speakingDebate, DebateError } from './speakingDebate.mjs'
+import { speakingLiveToken } from './speakingLive.mjs'
 import { readingProviderStatus } from './readingProvider.mjs'
 import { generationServicesStatus, OFFICIAL_APIS } from './generationProvider.mjs'
 import { claudeRoute } from './claude.mjs'
@@ -315,7 +316,9 @@ async function api(request, response, url) {
   }
   if (url.pathname === '/api/learn/fluency/audio-analysis' && request.method === 'POST') {
     const payload = await bodyJson(request)
-    json(response, 200, await learnStore.attachFluencyAudioAnalysis(payload.sessionId, payload.rep, payload.audioAnalysis)); return true
+    json(response, 200, payload.sentenceIndex !== undefined
+      ? await learnStore.attachShadowAudioAnalysis(payload.sessionId, payload.sentenceIndex, payload.audioAnalysis)
+      : await learnStore.attachFluencyAudioAnalysis(payload.sessionId, payload.rep, payload.audioAnalysis)); return true
   }
   if (url.pathname === '/api/learn/reading' && request.method === 'POST') {
     json(response, 201, await learnStore.addReading(await bodyJson(request))); return true
@@ -350,6 +353,10 @@ async function api(request, response, url) {
     try { json(response, 200, await speakingDebate(payload, { directory: learnStore.directory, signal: controller.signal })) }
     finally { response.off('close', cancel) }
     return true
+  }
+  // 口语答辩 with the live examiner: a single-use token only; the page never receives the key (server/speakingLive.mjs).
+  if (url.pathname === '/api/speaking/live-token' && request.method === 'POST') {
+    json(response, 200, await speakingLiveToken(await bodyJson(request), { directory: learnStore.directory })); return true
   }
   if (url.pathname === '/api/writing/correct' && request.method === 'POST') {
     const payload = await bodyJson(request)

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { conjugate, isKnownVerb, PERSONS, TENSES, type Tense } from '@/learn/conjugation.mjs'
 import { normalizeLemma } from '@/learn/words.mjs'
-import { frenchSpeech, learnApi } from '../api'
+import { ApiError, audioAnalysisApi, frenchSpeech, learnApi } from '../api'
 import { grade, type Grade } from '../learn/answers'
 import { BANK } from '../learn/bank'
 import {
@@ -19,9 +19,10 @@ import {
 import { clockLabel } from '../learn/speaking'
 import { useRecords } from '../learn/recordsContext'
 import { recordId } from '../learn/outbox'
-import type { AudioAnalysis, ConjugationRecord, FluencyInput, FluencyRecord, LearnRecords, RereadRecord, ShadowRecord } from '../learn/types'
+import type { AudioAnalysis, AudioAnalysisMode, ConjugationRecord, FluencyInput, FluencyRecord, LearnRecords, RereadRecord } from '../learn/types'
 import { AudioPlayback } from '../speaking/AudioPlayback'
-import { AudioAnalysisPanel, AudioAnalysisResult } from '../speaking/AudioAnalysisPanel'
+import { AudioAnalysisResult } from '../speaking/AudioAnalysisPanel'
+import { SettingsLink } from '../shell/settingsLink'
 import { useAudioAnalysisStatus, type AudioAnalysisStatusState } from '../speaking/useAudioAnalysisStatus'
 import { useTimedRecording, type TimedTake } from '../speaking/useTimedRecording'
 import { createNextSpeech } from '../learn/nextSpeech'
@@ -75,7 +76,7 @@ export function FluencyPage() {
 }
 
 function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: LearnRecords; mode: Mode; focusMissed: boolean; verb?: string; tense?: Tense }) {
-  const { recordFluency, attachFluencyAudioAnalysis } = useRecords()
+  const { recordFluency, attachFluencyAudioAnalysis, attachShadowAudioAnalysis } = useRecords()
   const activity = useActivity()
   const plan = useTodayPlan()
   const [initial] = useState(records)
@@ -90,9 +91,11 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
   const [outcomes, setOutcomes] = useState<FluencyRecord[]>([])
   const [rereadTakes, setRereadTakes] = useState<Partial<Record<number, TimedTake>>>({})
   const [rereadAnalyses, setRereadAnalyses] = useState<Partial<Record<number, AudioAnalysis>>>({})
+  const [shadowTakes, setShadowTakes] = useState<Partial<Record<number, TimedTake>>>({})
+  const [shadowAnalyses, setShadowAnalyses] = useState<Partial<Record<number, AudioAnalysis>>>({})
   const [pending, setPending] = useState(0)
   const [failures, setFailures] = useState<{ record: FluencyInput; error: string }[]>([])
-  const [attachFailures, setAttachFailures] = useState<{ rep: number; analysis: AudioAnalysis; error: string }[]>([])
+  const [attachFailures, setAttachFailures] = useState<{ rep: number; shadow?: boolean; analysis: AudioAnalysis; error: string }[]>([])
   const retrying = useRef(false)
   const action = useRef<HTMLButtonElement>(null)
   const back = useRef<HTMLAnchorElement>(null)
@@ -100,7 +103,8 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
   const totalFailures = failures.length + attachFailures.length
   const blocked = pending > 0 || totalFailures > 0
   const hasRereadTakes = Object.values(rereadTakes).some((take) => Boolean(take?.audio))
-  const summaryAudioStatus = useAudioAnalysisStatus(stage === 'summary' && reading === 'reread' && hasRereadTakes)
+  const hasShadowTakes = Object.values(shadowTakes).some((take) => Boolean(take?.audio))
+  const summaryAudioStatus = useAudioAnalysisStatus(stage === 'summary' && (reading === 'reread' ? hasRereadTakes : hasShadowTakes))
 
   const write = useCallback(async (input: FluencyInput) => {
     // Its own clientId, kept with a failure: 重试保存 after the queue already saved it is answered with the stored row.
@@ -121,17 +125,34 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
   const saveRereadAnalysis = useCallback(async (rep: number, analysis: AudioAnalysis) => {
     setRereadAnalyses((current) => ({ ...current, [rep]: analysis }))
     setOutcomes((current) => current.map((row) => row.kind === 'reread' && row.sessionId === sessionId && row.rep === rep ? { ...row, audioAnalysis: analysis } : row))
-    setAttachFailures((current) => current.filter((item) => item.rep !== rep))
+    setAttachFailures((current) => current.filter((item) => item.shadow || item.rep !== rep))
     setPending((count) => count + 1)
     try {
       if (attachFluencyAudioAnalysis) await attachFluencyAudioAnalysis(sessionId, rep, analysis)
       else await learnApi.attachFluencyAudioAnalysis(sessionId, rep, analysis)
     } catch (error) {
-      setAttachFailures((current) => [...current.filter((item) => item.rep !== rep), { rep, analysis, error: message(error) }])
+      setAttachFailures((current) => [...current.filter((item) => item.shadow || item.rep !== rep), { rep, analysis, error: message(error) }])
     } finally {
       setPending((count) => count - 1)
     }
   }, [attachFluencyAudioAnalysis, sessionId])
+  // A sentence analysed on the summary page is attached to this round's saved shadow record.
+  const saveShadowAnalysis = useCallback(async (index: number, analysis: AudioAnalysis) => {
+    setShadowAnalyses((current) => ({ ...current, [index]: analysis }))
+    setOutcomes((current) => current.map((row) => row.kind === 'shadow' && row.sessionId === sessionId
+      ? { ...row, audioAnalyses: [...(row.audioAnalyses ?? []).filter((entry) => entry.sentenceIndex !== index), { sentenceIndex: index, analysis }].sort((a, b) => a.sentenceIndex - b.sentenceIndex) }
+      : row))
+    setAttachFailures((current) => current.filter((item) => !item.shadow || item.rep !== index))
+    setPending((count) => count + 1)
+    try {
+      if (attachShadowAudioAnalysis) await attachShadowAudioAnalysis(sessionId, index, analysis)
+      else await learnApi.attachShadowAudioAnalysis(sessionId, index, analysis)
+    } catch (error) {
+      setAttachFailures((current) => [...current.filter((item) => !item.shadow || item.rep !== index), { rep: index, shadow: true, analysis, error: message(error) }])
+    } finally {
+      setPending((count) => count - 1)
+    }
+  }, [attachShadowAudioAnalysis, sessionId])
 
   useEffect(() => {
     if (summary && !blocked) (action.current ?? back.current)?.focus()
@@ -150,7 +171,7 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
     setFailures([])
     setAttachFailures([])
     for (const { record } of failed.sort((a, b) => Number(a.record.kind === 'round-complete') - Number(b.record.kind === 'round-complete'))) await write(record)
-    for (const { rep, analysis } of failedAttachments) await saveRereadAnalysis(rep, analysis)
+    for (const { rep, shadow, analysis } of failedAttachments) await (shadow ? saveShadowAnalysis(rep, analysis) : saveRereadAnalysis(rep, analysis))
     retrying.current = false
   }
   const doneConjugation = useCallback((completed: boolean) => {
@@ -180,10 +201,10 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
         unitTenses={activity.task?.tenses ?? (activity.context.sourceRef ? unitSyllabus(activity.bookId, activity.unit).tenses : undefined)} unitVerbs={activity.task?.verbs ?? (activity.context.sourceRef ? unitFluencyVerbs(activity.bookId, activity.unit) : undefined)}
         persist={persist} onDone={doneConjugation} focusMissed={focusMissed} verb={verb} tense={tense}
       />}
-      {stage === 'shadow' && <Shadow text={text} sessionId={sessionId} persist={persist} onDone={doneReading} />}
-      {stage === 'reread' && <Reread text={text} sessionId={sessionId} history={initial.fluency} takes={rereadTakes} analyses={rereadAnalyses}
+      {stage === 'shadow' && <Shadow text={text} sessionId={sessionId} takes={shadowTakes}
+        onTake={(index, take) => setShadowTakes((current) => ({ ...current, [index]: take }))} persist={persist} onDone={doneReading} />}
+      {stage === 'reread' && <Reread text={text} sessionId={sessionId} history={initial.fluency} takes={rereadTakes}
         onTake={(rep, take) => setRereadTakes((current) => ({ ...current, [rep]: take }))}
-        onAnalysis={(rep, analysis) => { void saveRereadAnalysis(rep, analysis) }}
         persist={persist} onDone={doneReading} />}
       {summary && <>
         <PageHead title={stage === 'conjugation-summary' ? '变位速答小结' : '流利度小结'} info={mode === 'today' ? '今天的流利度' : '流利度'} />
@@ -203,24 +224,18 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
           <h2>{readingLabel(reading)} · {text.titleZh}</h2>
           {reading === 'shadow' ? <>
             <p>跟读 1 篇 · {text.sentences.length} 句</p>
-            {outcomes.filter((r): r is ShadowRecord => r.kind === 'shadow').flatMap((r) => r.audioAnalyses ?? []).map((entry) =>
-              <AudioAnalysisResult key={entry.sentenceIndex} heading={`第 ${entry.sentenceIndex + 1} 句`} analysis={entry.analysis} />)}
+            <RecordingReview mode="shadow" status={summaryAudioStatus} analyses={shadowAnalyses} onAnalysis={(index, value) => { void saveShadowAnalysis(index, value) }}
+              items={text.sentences.map((sentence, index) => ({ key: index, title: sentence, label: `第 ${index + 1} 句`, playback: `回放第 ${index + 1} 句跟读`, referenceText: sentence, blob: shadowTakes[index]?.audio?.playback }))} />
           </> : <>
             <ReadingTimes records={outcomes.filter((r): r is RereadRecord => r.kind === 'reread')} previous={previousRereads(initial.fluency, text.id, sessionId)} />
-            {hasRereadTakes && <div className="fluency3-recording">
+            {hasRereadTakes && <>
               <h3>本次朗读录音</h3>
-              {[1, 2, 3].map((rep) => {
-                const take = rereadTakes[rep]
-                if (!take?.audio) return null
-                return <div key={rep}>
-                  <p className="note3">第 {rep} 遍</p>
-                  <AudioPlayback blob={take.audio.playback} label={`回放第 ${rep} 遍朗读`} />
-                  <AudioAnalysisPanel blob={take.audio.playback} mode="reread" referenceText={text.sentences.join(' ')}
-                    analysis={rereadAnalyses[rep]} onAnalysis={(value) => { void saveRereadAnalysis(rep, value) }}
-                    label={`第 ${rep} 遍`} status={summaryAudioStatus} />
-                </div>
-              })}
-            </div>}
+              <RecordingReview mode="reread" status={summaryAudioStatus} analyses={rereadAnalyses} onAnalysis={(rep, value) => { void saveRereadAnalysis(rep, value) }}
+                items={[1, 2, 3].flatMap((rep) => {
+                  const blob = rereadTakes[rep]?.audio?.playback
+                  return blob ? [{ key: rep, label: `第 ${rep} 遍`, playback: `回放第 ${rep} 遍朗读`, referenceText: text.sentences.join(' '), blob }] : []
+                })} />
+            </>}
           </>}
         </>}
         {pending > 0 && <p className="note3" role="status">正在保存记录…</p>}
@@ -411,10 +426,8 @@ function SpeechButton({ text, speed = 1, label, afterPlay, autoPlay = false, spe
   </>
 }
 
-function ShadowRecorder({ index, sentence, take, analysis, status, onTake, onAnalysis }: {
-  index: number; sentence: string; take?: TimedTake; analysis?: AudioAnalysis; status: AudioAnalysisStatusState
-  onTake: (take: TimedTake) => void; onAnalysis: (analysis: AudioAnalysis) => void
-}) {
+/** Recording while shadowing: record, stop, record again and play back. The analysis comes on the summary page. */
+function ShadowRecorder({ index, take, onTake }: { index: number; take?: TimedTake; onTake: (take: TimedTake) => void }) {
   const timer = useTimedRecording(60, onTake, 30_000)
   return <div className="fluency3-recording">
     <div className="row3">
@@ -424,24 +437,20 @@ function ShadowRecorder({ index, sentence, take, analysis, status, onTake, onAna
       {!timer.running && !take && <span className="note3">录音可选，只在本次练习中保留。</span>}
     </div>
     {timer.error && <p className="error3" role="alert">{timer.error}</p>}
-    {take?.audio && !timer.running && <>
-      <AudioPlayback blob={take.audio.playback} label={`回放第 ${index + 1} 句跟读`} />
-      <AudioAnalysisPanel blob={take.audio.playback} mode="shadow" referenceText={sentence} analysis={analysis} onAnalysis={onAnalysis} status={status} />
-    </>}
+    {take?.audio && !timer.running && <AudioPlayback blob={take.audio.playback} label={`回放第 ${index + 1} 句跟读`} />}
   </div>
 }
 
-function Shadow({ text, sessionId, persist, onDone }: { text: FluencyText; sessionId: string; persist: (record: FluencyInput) => void; onDone: () => void }) {
+function Shadow({ text, sessionId, takes, onTake, persist, onDone }: {
+  text: FluencyText; sessionId: string; takes: Partial<Record<number, TimedTake>>; onTake: (index: number, take: TimedTake) => void
+  persist: (record: FluencyInput) => void; onDone: () => void
+}) {
   const [index, setIndex] = useState(0)
   const [hidden, setHidden] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [speech] = useState(createNextSpeech)
-  const [takes, setTakes] = useState<Partial<Record<number, TimedTake>>>({})
-  const [analyses, setAnalyses] = useState<Partial<Record<number, AudioAnalysis>>>({})
   useEffect(() => speech.clear, [speech])
   const prepareNext = useCallback(() => speech.prefetch(text.sentences[index + 1], speed), [speech, text, index, speed])
-  const hasRecorded = Object.values(takes).some((take) => Boolean(take?.audio))
-  const audioStatus = useAudioAnalysisStatus(hasRecorded)
   const started = useRef(0)
   const finished = useRef(false)
   const nextButton = useRef<HTMLButtonElement>(null)
@@ -452,11 +461,7 @@ function Shadow({ text, sessionId, persist, onDone }: { text: FluencyText; sessi
     if (finished.current) return
     if (index + 1 < text.sentences.length) { setIndex(index + 1); return }
     finished.current = true
-    const audioAnalyses = Object.entries(analyses)
-      .filter((entry): entry is [string, AudioAnalysis] => Boolean(entry[1]))
-      .map(([sentenceIndex, analysis]) => ({ sentenceIndex: Number(sentenceIndex), analysis }))
-      .sort((a, b) => a.sentenceIndex - b.sentenceIndex)
-    persist({ kind: 'shadow', textId: text.id, sentences: text.sentences.length, seconds: elapsed(started.current), sessionId, ...(audioAnalyses.length ? { audioAnalyses } : {}) })
+    persist({ kind: 'shadow', textId: text.id, sentences: text.sentences.length, seconds: elapsed(started.current), sessionId })
     onDone()
   }
   return <>
@@ -480,9 +485,7 @@ function Shadow({ text, sessionId, persist, onDone }: { text: FluencyText; sessi
       <p className="prompt3" lang="fr" style={{ visibility: hidden ? 'hidden' : undefined }} aria-hidden={hidden}>{text.sentences[index]}</p>
       {hidden && <p className="note3 fluency3-covered">文字已盖住</p>}
     </div>
-    <ShadowRecorder key={index} index={index} sentence={text.sentences[index]} take={takes[index]} analysis={analyses[index]} status={audioStatus}
-      onTake={(take) => { setTakes((current) => ({ ...current, [index]: take })); setAnalyses((current) => { const copy = { ...current }; delete copy[index]; return copy }) }}
-      onAnalysis={(value) => setAnalyses((current) => ({ ...current, [index]: value }))} />
+    <ShadowRecorder key={index} index={index} take={takes[index]} onTake={(take) => onTake(index, take)} />
 </Workspace>
   </>
 }
@@ -501,10 +504,9 @@ function ReadingTimes({ records, previous }: { records: RereadRecord[]; previous
   </ul>
 }
 
-function Reread({ text, sessionId, history, takes, analyses, onTake, onAnalysis, persist, onDone }: {
+function Reread({ text, sessionId, history, takes, onTake, persist, onDone }: {
   text: FluencyText; sessionId: string; history: FluencyRecord[]
-  takes: Partial<Record<number, TimedTake>>; analyses: Partial<Record<number, AudioAnalysis>>
-  onTake: (rep: number, take: TimedTake) => void; onAnalysis: (rep: number, analysis: AudioAnalysis) => void
+  takes: Partial<Record<number, TimedTake>>; onTake: (rep: number, take: TimedTake) => void
   persist: (record: FluencyInput) => void; onDone: () => void
 }) {
   const [running, setRunning] = useState(false)
@@ -529,7 +531,6 @@ function Reread({ text, sessionId, history, takes, analyses, onTake, onAnalysis,
   const recorder = useTimedRecording(300, handleRecorded, 30_000)
   const isRunning = running || recorder.running
   const hasTakes = Object.values(takes).some((take) => Boolean(take?.audio))
-  const audioStatus = useAudioAnalysisStatus(hasTakes)
   useEffect(() => { action.current?.focus() }, [])
   useEffect(() => {
     if (!running) return
@@ -584,11 +585,87 @@ function Reread({ text, sessionId, history, takes, analyses, onTake, onAnalysis,
         return <div key={rep}>
           <p className="note3">第 {rep} 遍</p>
           <AudioPlayback blob={take.audio.playback} label={`回放第 ${rep} 遍朗读`} />
-          <AudioAnalysisPanel blob={take.audio.playback} mode="reread" referenceText={fullText}
-            analysis={analyses[rep]} onAnalysis={(value) => onAnalysis(rep, value)} label={`第 ${rep} 遍`} status={audioStatus} />
         </div>
       })}
     </div>}
 </Workspace>
+  </>
+}
+
+interface ReviewItem { key: number; label: string; playback: string; referenceText: string; blob?: Blob; title?: string }
+type ReviewState = { pending: true } | { error: string; code?: string }
+
+/** The summary's recordings, one after another: 分析全部录音 sends them to Google Gemini in turn, only when clicked.
+    A failed one keeps its reason and can be tried again alone; the others go on. */
+function RecordingReview({ mode, items, analyses, onAnalysis, status }: {
+  mode: AudioAnalysisMode; items: ReviewItem[]; analyses: Partial<Record<number, AudioAnalysis>>
+  onAnalysis: (key: number, analysis: AudioAnalysis) => void; status: AudioAnalysisStatusState
+}) {
+  const [states, setStates] = useState<Partial<Record<number, ReviewState>>>({})
+  const [progress, setProgress] = useState<{ at: number; of: number }>()
+  const requests = useRef(new Set<AbortController>())
+  useEffect(() => { const open = requests.current; return () => { for (const controller of open) controller.abort(); open.clear() } }, [])
+  const recorded = items.filter((item): item is ReviewItem & { blob: Blob } => Boolean(item.blob))
+  const unconfigured = status.state === 'ready' && !status.data.configured
+  const checking = status.state === 'loading'
+  const left = recorded.filter((item) => !analyses[item.key])
+
+  const analyze = async (item: ReviewItem & { blob: Blob }) => {
+    const controller = new AbortController()
+    requests.current.add(controller)
+    setStates((current) => ({ ...current, [item.key]: { pending: true } }))
+    try {
+      const value = await audioAnalysisApi.analyze({ blob: item.blob, mode, referenceText: item.referenceText }, controller.signal)
+      if (controller.signal.aborted) return
+      onAnalysis(item.key, value)
+      setStates((current) => { const next = { ...current }; delete next[item.key]; return next })
+    } catch (reason) {
+      if (controller.signal.aborted) return
+      setStates((current) => ({ ...current, [item.key]: { error: reason instanceof Error ? reason.message : '录音分析失败，请重试。', code: reason instanceof ApiError ? reason.code : undefined } }))
+    } finally { requests.current.delete(controller) }
+  }
+  const analyzeAll = async () => {
+    if (progress || unconfigured) return
+    const queue = left.filter((item) => !(states[item.key] && 'pending' in states[item.key]!))
+    for (const [at, item] of queue.entries()) {
+      setProgress({ at: at + 1, of: queue.length })
+      await analyze(item)
+    }
+    setProgress(undefined)
+  }
+
+  if (!items.length) return null
+  return <>
+    {recorded.length > 0 && <div className="row3 audio-analysis3-actions">
+      {unconfigured ? <>
+        <SettingsLink className="btn3">到设置填写 Gemini 密钥</SettingsLink>
+        <span className="note3">填了 Gemini 密钥才能分析；点「分析全部录音」后，录音会发给 Google。</span>
+      </> : (left.length > 0 || progress) && <>
+        <button type="button" className="btn3" disabled={Boolean(progress) || checking} onClick={() => void analyzeAll()}>
+          {progress ? `正在分析 ${progress.at} / ${progress.of}…` : '分析全部录音'}
+        </button>
+        <span className="note3">{checking ? '正在检查 Gemini 密钥状态…' : '点后录音会发给 Google。'}</span>
+      </>}
+    </div>}
+    <ol className="fluency3-review">
+      {items.map((item) => {
+        const state = states[item.key], analysis = analyses[item.key]
+        return <li key={item.key}>
+          {item.title ? <p className="fr" lang="fr">{item.title}</p> : <p className="note3">{item.label}</p>}
+          {item.blob && <>
+            <AudioPlayback blob={item.blob} label={item.playback} />
+            {state && 'pending' in state && <p className="note3" role="status">正在发给 Google Gemini 分析…</p>}
+            {state && 'error' in state && <div className="error3" role="alert">
+              <p>{state.error}</p>
+              <p className="row3">
+                <button type="button" className="btn3" disabled={unconfigured} aria-label={`重试分析（${item.label}）`} onClick={() => void analyze(item as ReviewItem & { blob: Blob })}>重试分析</button>
+                {(state.code === 'missing_key' || state.code === 'invalid_key') && <SettingsLink className="btn3">到设置检查 Gemini 密钥</SettingsLink>}
+              </p>
+            </div>}
+            {analysis && !state && <AudioAnalysisResult analysis={analysis} />}
+          </>}
+        </li>
+      })}
+    </ol>
   </>
 }

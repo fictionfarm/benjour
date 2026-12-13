@@ -174,8 +174,8 @@ export function SettingsPage() {
           <Row name="法语朗读" note={reader === 'google' ? `${GOOGLE_SPEECH_MODEL} · 点朗读时文字发给 Google` : LOCAL_SPEECH_LABEL} error={reader === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="法语朗读" items={[['local', '本机'], ['google', 'Google']]} value={reader}
               muted={geminiMissing ? ['google'] : undefined} onChange={chooseReader} /></Row>
-          {/* The oral of an exam: a recording on this Mac as before, or a live examiner (server/liveExaminer.mjs). */}
-          <Row name="口语考官" note={examiner === 'google' ? `${LIVE_EXAMINER_MODEL} · 考试口语时你的实时语音和考官指令发给 Google` : '考试口语只在本机录音，没有考官'} error={examiner === 'google' && geminiMissing ? noGeminiKey : undefined}>
+          {/* The oral of an exam and 口语答辩: a recording on this Mac as before, or a live examiner (server/liveExaminer.mjs). */}
+          <Row name="口语考官" note={examiner === 'google' ? `${LIVE_EXAMINER_MODEL} · 考试口语和口语答辩时你的实时语音和考官指令发给 Google` : '考试口语和口语答辩照旧在本机录音，没有实时考官'} error={examiner === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="口语考官" items={[['local', '只录音'], ['google', 'Google']]} value={examiner}
               muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ oralExaminerService: value })} /></Row>
           <TranscriptionSettings /><SpeechSettings />

@@ -321,7 +321,11 @@ export function validateSpeaking(payload) {
   if (!payload || payload.kind !== 'debate' || !['ok', 'poor', null].includes(payload.recognized)) throw new LearnError('答辩记录无效。')
   const documentId = text(payload.documentId, '材料编号', 80)
   const sessionId = text(payload.sessionId, '练习编号', 80)
-  const transcript = text(payload.transcript, '陈述', 6000)
+  // A debate held with the live examiner (口语考官 = Google) keeps both sides of the conversation as its transcript,
+  // so it may be longer, and its time is the whole conversation (src/v3/pages/Speaking.tsx).
+  if (payload.live !== undefined && payload.live !== true) throw new LearnError('答辩记录无效。')
+  const live = payload.live === true
+  const transcript = text(payload.transcript, '陈述', live ? 40_000 : 6000)
   if (!documentId.trim() || !sessionId.trim()) throw new LearnError('答辩编号无效。')
   if (payload.structure !== null && !validDebateStructure(payload.structure)) throw new LearnError('答辩结构无效。')
   let audioAnalysis
@@ -340,7 +344,7 @@ export function validateSpeaking(payload) {
     }
     return { questionFr, answerTranscript: text(item.answerTranscript, '回答', 6000), ...(followUpAnalysis !== undefined ? { audioAnalysis: followUpAnalysis } : {}) }
   })
-  return { ...learningContext(payload), kind: 'debate', documentId, seconds: number(payload.seconds, '陈述用时', 0, 240), transcript,
+  return { ...learningContext(payload), kind: 'debate', documentId, seconds: number(payload.seconds, '陈述用时', 0, live ? 3600 : 240), transcript, ...(live ? { live } : {}),
     recognized: payload.recognized, structure: payload.structure === null ? null : copyDebateStructure(payload.structure),
     ...(audioAnalysis !== undefined ? { audioAnalysis } : {}), followUps, sessionId }
 }
@@ -459,7 +463,17 @@ export function createLearnStore(directory = learnDirectory(), { now = () => new
       // Audio analysis run after a reread rep was saved is an append-only attachment.
       // It never rewrites old fluency rows or changes their practice timestamp.
       for (const patch of await readLines(paths.fluencyAudioAnalyses)) {
-        if (typeof patch?.sessionId !== 'string' || !Number.isInteger(patch?.rep) || !validAudioAnalysis(patch?.audioAnalysis)) continue
+        if (typeof patch?.sessionId !== 'string' || !validAudioAnalysis(patch?.audioAnalysis)) continue
+        // 跟读 is analysed on the summary page, after its record was saved: one attachment per sentence, the last one wins.
+        if (Number.isInteger(patch.sentenceIndex)) {
+          const shadow = fluency.find((record) => record.kind === 'shadow' && record.sessionId === patch.sessionId)
+          if (shadow && patch.sentenceIndex >= 0 && patch.sentenceIndex < shadow.sentences) {
+            shadow.audioAnalyses = [...(shadow.audioAnalyses ?? []).filter((entry) => entry.sentenceIndex !== patch.sentenceIndex),
+              { sentenceIndex: patch.sentenceIndex, analysis: copyAudioAnalysis(patch.audioAnalysis) }].sort((a, b) => a.sentenceIndex - b.sentenceIndex)
+          }
+          continue
+        }
+        if (!Number.isInteger(patch.rep)) continue
         const row = fluency.find((record) => record.kind === 'reread' && record.sessionId === patch.sessionId && record.rep === patch.rep)
         if (row) row.audioAnalysis = copyAudioAnalysis(patch.audioAnalysis)
       }
@@ -551,6 +565,19 @@ export function createLearnStore(directory = learnDirectory(), { now = () => new
       await ready()
       await appendFile(paths.fluencyAudioAnalyses, `${JSON.stringify({ sessionId: id, rep: repNumber, audioAnalysis })}\n`)
       return { ...validateFluency(record), at: record.at, ...sentAs(record), audioAnalysis }
+    },
+    async attachShadowAudioAnalysis(sessionId, sentenceIndex, analysis) {
+      const id = text(sessionId, '练习编号', 80)
+      if (!id.trim()) throw new LearnError('练习编号无效。')
+      if (!validAudioAnalysis(analysis)) throw new LearnError('录音分析结果无效。')
+      const record = (await readLines(paths.fluency)).find((row) => row?.kind === 'shadow' && row.sessionId === id)
+      if (!record) throw new LearnError('跟读记录不存在，无法保存录音分析。', 404)
+      const clean = validateFluency(record)
+      const index = number(sentenceIndex, '句子序号', 0, clean.sentences - 1, true)
+      const audioAnalysis = copyAudioAnalysis(analysis)
+      await ready()
+      await appendFile(paths.fluencyAudioAnalyses, `${JSON.stringify({ sessionId: id, sentenceIndex: index, audioAnalysis })}\n`)
+      return (await this.records()).fluency.find((row) => row.kind === 'shadow' && row.sessionId === id)
     },
     async addFluency(payload) {
       const clientId = clientIdOf(payload)

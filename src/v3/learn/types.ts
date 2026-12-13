@@ -278,5 +278,7 @@ export interface SpeakingRecord extends LearningContext {
   /** Optional Gemini audio analysis for the statement recording; absent in older or unanalyzed records. */
   audioAnalysis?: AudioAnalysis;
   followUps: { questionFr: string; answerTranscript: string; audioAnalysis?: AudioAnalysis }[]; sessionId: string
+  /** Held with the live examiner: `transcript` is both sides of the conversation and `seconds` its length. */
+  live?: true
 }
 export type SpeakingInput = Omit<SpeakingRecord, 'at'>

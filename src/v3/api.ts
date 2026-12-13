@@ -56,6 +56,7 @@ export const learnApi = {
   addAttempt: (attempt: Omit<Attempt, 'at'>) => fetchJson<Attempt>('/api/learn/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
   addFlag: (flag: Omit<Flag, 'at'>) => fetchJson<Flag>('/api/learn/flags', { method: 'POST', body: JSON.stringify(flag) }),
   addFluency: (record: FluencyInput) => fetchJson<FluencyRecord>('/api/learn/fluency', { method: 'POST', body: JSON.stringify(record) }),
+  attachShadowAudioAnalysis: (sessionId: string, sentenceIndex: number, audioAnalysis: AudioAnalysis) => fetchJson<FluencyRecord>('/api/learn/fluency/audio-analysis', { method: 'POST', body: JSON.stringify({ sessionId, sentenceIndex, audioAnalysis }) }),
   attachFluencyAudioAnalysis: (sessionId: string, rep: number, audioAnalysis: AudioAnalysis) => fetchJson<FluencyRecord>('/api/learn/fluency/audio-analysis', { method: 'POST', body: JSON.stringify({ sessionId, rep, audioAnalysis }) }),
   addReading: (record: ReadingInput) => fetchJson<ReadingRecord>('/api/learn/reading', { method: 'POST', body: JSON.stringify(record), keepalive: record.kind === 'free' }),
   addListening: (record: ListeningInput) => fetchJson<ListeningRecord>('/api/learn/listening', { method: 'POST', body: JSON.stringify(record) }),
@@ -329,7 +330,11 @@ export const speakingApi = {
   debate: (document: string, question: string, transcript: string, signal?: AbortSignal) => fetchJson<DebateResult>('/api/speaking/debate', {
     method: 'POST', body: JSON.stringify({ document, question, transcript }), signal,
   }),
+  /** A single-use token for 口语答辩 with the live examiner; the server looks the material up by id (server/speakingLive.mjs). */
+  liveToken: (scene: DebateLiveScene, handle?: string) => fetchJson<LiveTicket>('/api/speaking/live-token', { method: 'POST', body: JSON.stringify({ ...scene, ...(handle ? { handle } : {}) }) }),
 }
+/** Which debate material the live examiner is for: one of the app's own documents, a mainline unit prompt, or (material prompts) only the level. */
+export type DebateLiveScene = { documentId: string } | { bookId: string; unit: string; level: string } | { level: string }
 
 async function changeWords<T>(url: string, method: string, payload?: unknown): Promise<T> {
   const result = await fetchJson<T>(url, { method, body: payload === undefined ? undefined : JSON.stringify(payload) })
