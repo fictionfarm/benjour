@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { conjugate } from '@/learn/conjugation.mjs'
 import type { MainlineLevel } from '@/learn/mainline.mjs'
 import { ACCENTS } from '@/v3/learn/accents'
 import { grade, type Grade } from '@/v3/learn/answers'
@@ -67,7 +68,11 @@ export function QuickConjugation({ records, today, level, from = 'today' }: { re
     const key = cellKey(cell), line = lines[key]
     if (!line?.response.trim() || line.result) return
     let graded: Grade
-    try { graded = grade(cellItem(cell), line.response) } catch { return }
+    try {
+      // The row already names the subject, so the verb form alone is as right as subject + form (2026-12-15).
+      const item = cellItem(cell)
+      graded = grade({ ...item, accept: [...item.accept ?? [], ...conjugate(cell.verb, cell.tense, cell.person, { gender: cell.gender })] }, line.response)
+    } catch { return }
     const input: FluencyInput = {
       verb: cell.verb, tense: cell.tense, person: cell.person, ...(cell.gender ? { gender: cell.gender } : {}),
       kind: 'conjugation', answer: line.response.trim(), correct: graded.correct,
@@ -108,7 +113,6 @@ export function QuickConjugation({ records, today, level, from = 'today' }: { re
             <label htmlFor={`today-quick-${key}`}><span lang="fr">{subjectOf(cell)} · {cell.verb}</span><small>{TENSE_LABELS[cell.tense]}</small></label>
             <input id={`today-quick-${key}`} ref={(node) => { if (node) inputs.current.set(key, node); else inputs.current.delete(key) }} lang="fr"
               value={line?.response ?? ''} readOnly={Boolean(result)} maxLength={300} autoComplete="off" spellCheck={false} enterKeyHint="done"
-              placeholder={cell.tense === 'impératif présent' ? '命令式' : '主语＋变位'}
               onFocus={() => { focused.current = key; if (!startedAt.current.has(key)) startedAt.current.set(key, now()) }}
               onChange={(event) => { const response = event.target.value; setLines((current) => ({ ...current, [key]: { response } })) }}
               onKeyDown={(event) => { if (event.key === 'Enter' && (event.repeat || event.nativeEvent.isComposing)) event.preventDefault() }} />
