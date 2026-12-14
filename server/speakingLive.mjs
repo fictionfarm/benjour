@@ -66,9 +66,11 @@ export async function speakingLiveToken(input, { directory = learnDirectory(), l
  * The examiner's mark after a 口语答辩 held with the live examiner (用户 2026-12-13 定). There is no official rubric for
  * it: the items of « expression d'un point de vue + discussion » for the level, out of 20 (server/oralScoring.mjs),
  * by Google Gemini. `input`: the scene as for the token, `turns` (both sides, as the page kept them) and the recording's
- * `audioAnalysis` when there is one. → { level, points, maxPoints, model, exercise }. A failure is a fixed reason.
+ * `audioAnalysis` when there is one; `wave` is the learner's recording of the conversation, heard by the model itself
+ * (uploaded through Google's Files API and deleted there once the mark is over). → { level, points, maxPoints, model,
+ * criteria, adviceZh, heard }. A failure is a fixed reason.
  */
-export async function speakingLiveScore(input, { directory = learnDirectory(), score = scoreOral, scoringDeps = {}, readPrompt } = {}) {
+export async function speakingLiveScore(input, { directory = learnDirectory(), score = scoreOral, scoringDeps = {}, readPrompt, wave, signal } = {}) {
   const settings = await createLearnStore(directory).settings()
   if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
   const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}) }), turns = cleanLiveTurns(input.turns)
@@ -78,8 +80,25 @@ export async function speakingLiveScore(input, { directory = learnDirectory(), s
   try {
     const output = await score({ level: rubric.level, items: rubric.items, official: rubric.official,
       promptText: [scene.topic?.titleFr, scene.topic?.textFr, scene.topic?.questionFr].filter(Boolean).join('\n'),
-      transcript: liveTranscriptText(turns).slice(0, 60000), audioAnalysis: input.audioAnalysis ? copyAudioAnalysis(input.audioAnalysis) : null, effort: settings.reasoningEffort }, {}, scoringDeps)
+      transcript: liveTranscriptText(turns).slice(0, 60000), audioAnalysis: input.audioAnalysis ? copyAudioAnalysis(input.audioAnalysis) : null, waves: wave ? [wave] : [], effort: settings.reasoningEffort }, { signal }, scoringDeps)
     const exercise = output.exercises[0]
-    return { level: rubric.level, points: exercise.criteria.reduce((sum, criterion) => sum + criterion.points, 0), maxPoints: exercise.maxPoints, model: output.model, criteria: exercise.criteria, adviceZh: exercise.adviceZh }
+    return { level: rubric.level, points: exercise.criteria.reduce((sum, criterion) => sum + criterion.points, 0), maxPoints: exercise.maxPoints, model: output.model, criteria: exercise.criteria, adviceZh: exercise.adviceZh, heard: (output.heard ?? 0) > 0 }
   } catch (error) { throw new SpeakingError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
+}
+
+export const SCORE_WAVE_MAX_BYTES = 121 * 1024 * 1024
+/**
+ * The body of POST /api/speaking/live-score: JSON, or (Content-Type application/octet-stream) the same JSON and the
+ * recording in one body: 4 bytes (the JSON's length, big-endian), the JSON in UTF-8, then the WAVE.
+ * → { input, wave } (`wave` undefined when there is none).
+ */
+export function readScoreBody(bytes, contentType) {
+  const bad = () => new SpeakingError('评分请求格式无效，考官没有评分。')
+  try {
+    if (!/^application\/octet-stream/iu.test(String(contentType ?? ''))) return { input: JSON.parse(bytes.toString('utf8')) }
+    const length = bytes.readUInt32BE(0)
+    if (length > 2_000_000 || 4 + length > bytes.length) throw bad()
+    const wave = bytes.subarray(4 + length)
+    return { input: JSON.parse(bytes.toString('utf8', 4, 4 + length)), ...(wave.length ? { wave: Buffer.from(wave) } : {}) }
+  } catch { throw bad() }
 }

@@ -341,8 +341,10 @@ export function validateSpeaking(payload) {
     if (!live || !value || typeof value !== 'object' || !['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(value.level) || !line(value.model, 120) || !line(value.adviceZh, 12000)
       || !Array.isArray(value.criteria) || !value.criteria.length || value.criteria.length > 40
       || !value.criteria.every((c) => c && line(c.nameFr, 300) && line(c.nameZh, 300) && line(c.reasonZh, 12000) && half(c.maxPoints) && c.maxPoints > 0 && half(c.points) && c.points <= c.maxPoints)
+      || (value.heard !== undefined && typeof value.heard !== 'boolean')
       || value.maxPoints !== value.criteria.reduce((sum, c) => sum + c.maxPoints, 0) || value.points !== value.criteria.reduce((sum, c) => sum + c.points, 0)) throw new LearnError('答辩评分无效。')
     score = { level: value.level, points: value.points, maxPoints: value.maxPoints, model: value.model, adviceZh: value.adviceZh,
+      ...(value.heard === undefined ? {} : { heard: value.heard }),
       criteria: value.criteria.map((c) => ({ nameFr: c.nameFr, nameZh: c.nameZh, maxPoints: c.maxPoints, points: c.points, reasonZh: c.reasonZh })) }
   }
   if (!Array.isArray(payload.followUps) || payload.followUps.length > 2) throw new LearnError('答辩追问无效。')

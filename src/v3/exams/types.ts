@@ -34,7 +34,7 @@ export type ExamResult = { started: ExamStart; submitted: false; oralExamAt?: st
   audioAnalysis?: OralAudioAnalysis | null; oralScore?: OralScore | null
 }
 /** The examiner's mark after a live oral (server/oralScoring.mjs). `rubric`: the paper's own oral rubric, or the level's general items when the paper's rubric has no text. */
-export interface OralScore { scoreId: string; provider: 'gemini'; model: string; at: string; exercises: EstimateExercise[]; rubric: { kind: 'paper'; examId: string } | { kind: 'level'; level: string } }
+export interface OralScore { scoreId: string; provider: 'gemini'; model: string; at: string; /** How many of the recordings the model heard itself. */ heard?: number; exercises: EstimateExercise[]; rubric: { kind: 'paper'; examId: string } | { kind: 'level'; level: string } }
 /** The candidate's side of an oral with the live examiner, analysed in `segments` pieces (server/audioAnalysisLong.mjs). */
 export interface OralAudioAnalysis { analysis: AudioAnalysis; audioSeconds: number; segments: number }
 export interface ExamScore { activityId: string; score: number; total: number; complete: boolean; at: string }

@@ -28,7 +28,7 @@ const result: DebateResult = { structure: { position: true, positionFr: 'Je suis
 // 2 seconds of 16 kHz 16-bit mono after the 44-byte header.
 const wave = new Blob([new Uint8Array(44 + 64_000)], { type: 'audio/wav' })
 const analysis: AudioAnalysis = { transcript: 'Je suis plutôt pour cette règle.', wordsPerMinute: 101, pauses: null, pronunciation: [], referenceDiffs: null, suggestionsZh: ['多举例。'], model: 'gemini-fixture', analyzedAt: '2026-12-13T09:00:00.000Z' }
-const score: DebateScore = { level: 'B1', points: 13, maxPoints: 20, model: 'gemini-fixture', adviceZh: '论点清楚，例子偏少。', criteria: [{ nameFr: 'Présentation du point de vue', nameZh: '陈述观点', maxPoints: 20, points: 13, reasonZh: '「Je suis plutôt pour cette règle」' }] }
+const score: DebateScore = { level: 'B1', points: 13, maxPoints: 20, model: 'gemini-fixture', heard: true, adviceZh: '论点清楚，例子偏少。', criteria: [{ nameFr: 'Présentation du point de vue', nameZh: '陈述观点', maxPoints: 20, points: 13, reasonZh: '「Je suis plutôt pour cette règle」' }] }
 let records: LearnRecords
 beforeEach(() => {
   live.options = undefined; live.started = 0; live.turns = TURNS
@@ -68,8 +68,8 @@ it('with 口语考官 = Google, the statement and the discussion are one convers
   // Without a click: the learner's side is analysed as a whole, then the examiner marks the debate with that analysis.
   expect(await screen.findByText('13 / 20')).toBeInTheDocument()
   expect(api.audioAnalysisApi.analyzeLong).toHaveBeenCalledExactlyOnceWith(wave, expect.any(AbortSignal))
-  expect(api.speakingApi.liveScore).toHaveBeenCalledExactlyOnceWith({ documentId: doc.id }, TURNS, analysis, expect.any(AbortSignal))
-  expect(screen.getByText(/按 DELF B1 口语「表达观点 \+ 讨论」的评分项给分/u)).toBeInTheDocument()
+  expect(api.speakingApi.liveScore).toHaveBeenCalledExactlyOnceWith({ documentId: doc.id }, TURNS, analysis, wave, expect.any(AbortSignal))
+  expect(screen.getByText(/按 DELF B1 口语「表达观点 \+ 讨论」的评分项给分.*考官听了你这一侧的整场录音/u)).toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: '基本对' }))
   fireEvent.click(screen.getByRole('button', { name: '检查结构' }))
   await screen.findByText('再举个例子。')
@@ -178,6 +178,6 @@ it('the mark waits for the recording’s analysis while the key’s state is sti
   expect(api.speakingApi.liveScore).not.toHaveBeenCalled()
   ready({ configured: false, provider: 'gemini', model: 'gemini-fixture', maxSeconds: 420, maxBytes: 1, message: '还没有 Gemini 密钥' })
   // No key: no analysis is coming, the mark is asked for (and fails with its own reason at the server).
-  await waitFor(() => expect(api.speakingApi.liveScore).toHaveBeenCalledExactlyOnceWith({ documentId: nextSpeakingDocument([])!.id }, TURNS, undefined, expect.any(AbortSignal)))
+  await waitFor(() => expect(api.speakingApi.liveScore).toHaveBeenCalledExactlyOnceWith({ documentId: nextSpeakingDocument([])!.id }, TURNS, undefined, wave, expect.any(AbortSignal)))
   expect(api.audioAnalysisApi.analyzeLong).not.toHaveBeenCalled()
 })

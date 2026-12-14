@@ -138,7 +138,7 @@ export function createProductionActions({ directory, content, context, save, ser
       const transcript = own.findLast((e) => e.type === 'oral-transcribed')
       if (transcript?.source !== 'live') throw new ExamError('只有和实时考官对话的口语才由考官评分。', 409)
       const analysis = own.findLast((e) => e.type === 'oral-audio-analysed')
-      // The recording enters the mark through its analysis: that comes first whenever there is a recording.
+      // The mark hears the recording itself and reads its analysis: the analysis comes first whenever there is a recording.
       if (ctx.result.recordings.length && !analysis) throw new ExamError('请先完成整场录音分析，再由考官评分。', 409)
       const previous = own.findLast((e) => e.type === 'oral-scored')
       if (previous && input.redo !== true && previous.transcriptAt === transcript.at && previous.analysisAt === (analysis?.at ?? null)) return previous
@@ -149,13 +149,15 @@ export function createProductionActions({ directory, content, context, save, ser
       const settings = await createLearnStore(directory).settings()
       let output
       try {
+        const waves = []
+        for (const name of ctx.result.recordings) waves.push(await recording(name))
         output = await score({ level: ctx.manifest.level, items, rubricText, official: rubricText ? null : Object.fromEntries(items.map((item) => [item.itemId, levelCriteria(ctx.manifest.level, item.points)])),
-          promptText: typeof section.promptText === 'string' ? section.promptText : '', transcript: transcript.text, audioAnalysis: analysis?.analysis ?? null, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
+          promptText: typeof section.promptText === 'string' ? section.promptText : '', transcript: transcript.text, audioAnalysis: analysis?.analysis ?? null, waves, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
       } catch (error) { throw new ExamError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
       return serial(async () => {
         await submitted(input.activityId, 'po')
         const event = { ...base(ctx.started), type: 'oral-scored', scoreId: randomUUID(), provider: 'gemini', model: output.model, attempts: output.attempts, rubric,
-          exercises: output.exercises, transcriptAt: transcript.at, analysisAt: analysis?.at ?? null }
+          exercises: output.exercises, transcriptAt: transcript.at, analysisAt: analysis?.at ?? null, recordings: ctx.result.recordings, heard: output.heard ?? 0 }
         await save(event); return event
       })
     },

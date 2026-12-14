@@ -7,7 +7,7 @@ import documentsFile from '../content/speaking/documents.json' with { type: 'jso
 import prompts from '../content/mainline/prompts.json' with { type: 'json' }
 import { createLearnStore, validateSpeaking } from './learn.mjs'
 import { createLiveExaminerToken, debateInstruction, debatePlan, examinerInstruction, LIVE_NO_KEY_MESSAGE, LiveExaminerError, liveExaminerSetup } from './liveExaminer.mjs'
-import { debateScene, LIVE_OFF_MESSAGE, liveScene, speakingLiveScore, speakingLiveToken } from './speakingLive.mjs'
+import { debateScene, LIVE_OFF_MESSAGE, liveScene, speakingLiveScore, speakingLiveToken, readScoreBody } from './speakingLive.mjs'
 import { debateRubric } from './oralScoring.mjs'
 
 // An invented key-shaped string; no real key is read and nothing here goes on the network.
@@ -101,6 +101,18 @@ describe('the examiner’s mark after a debate', () => {
     expect(input).toMatchObject({ level: doc.level, items: [{ itemId: 'debat', exercise: '1', points: 20 }], official: debateRubric(doc.level).official, audioAnalysis: analysis })
     expect(input.transcript).toBe('Examinateur : Quel est votre avis ?\nCandidat : Je pense que les nuages coûtent trop cher.')
     expect(input.promptText).toContain(doc.questionFr); expect(input.promptText).not.toContain('Ignore')
+    expect(input.waves).toEqual([]); expect(result.heard).toBe(false)
+    // The page's recording comes in the same body as the JSON and is what the model hears.
+    const text = Buffer.from(JSON.stringify({ documentId: doc.id, turns })), length = Buffer.alloc(4), sound = Buffer.from('RIFF invented')
+    length.writeUInt32BE(text.length)
+    const body = readScoreBody(Buffer.concat([length, text, sound]), 'application/octet-stream')
+    expect(body.input).toEqual({ documentId: doc.id, turns }); expect(body.wave.equals(sound)).toBe(true)
+    expect(readScoreBody(text, 'application/json')).toEqual({ input: { documentId: doc.id, turns } })
+    expect(() => readScoreBody(Buffer.from([0, 0, 0, 9, 1]), 'application/octet-stream')).toThrow('评分请求格式无效')
+    expect(() => readScoreBody(Buffer.from('nope'), 'application/json')).toThrow('评分请求格式无效')
+    score.mockImplementationOnce(async ({ level }) => ({ ...marked(level), heard: 1 }))
+    expect((await speakingLiveScore(body.input, { directory, score, wave: body.wave })).heard).toBe(true)
+    expect(score.mock.calls.at(-1)[0].waves).toEqual([body.wave])
     // The record keeps it as it was given.
     const kept = validateSpeaking({ kind: 'debate', documentId: doc.id, sessionId: 's-1', recognized: null, structure: null, followUps: [], live: true, seconds: 300, transcript: input.transcript, score: result })
     expect(kept.score).toEqual(result)

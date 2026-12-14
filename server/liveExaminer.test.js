@@ -204,7 +204,7 @@ describe('the oral of an exam', () => {
   it('the examiner marks a live oral after it is handed in: on the level’s general items when the paper’s rubric has no text, and the record says so', async () => {
     await liveOralHandedIn()
     score.mockImplementation(async ({ items }) => markOf(items))
-    // The recording enters the mark through its analysis, so that comes first.
+    // The mark reads the recording's analysis as well as hearing it, so that comes first.
     await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '请先完成整场录音分析，再由考官评分。', statusCode: 409 })
     expect(score).not.toHaveBeenCalled()
     analyzeLong.mockResolvedValue({ analysis, audioSeconds: 2, segments: 1 })
@@ -214,6 +214,8 @@ describe('the oral of an exam', () => {
     const [input] = score.mock.calls[0]
     expect(input.rubricText).toBe(''); expect(input.audioAnalysis).toEqual(analysis); expect(input.transcript).toBe(liveTranscriptText(turns))
     expect(input.items.map((item) => item.points)).toEqual([10, 15])
+    // The learner's recordings themselves go to the mark, as they were kept.
+    expect(input.waves).toHaveLength((await store.result('mock-live-po')).recordings.length); expect(input.waves.every((wave) => Buffer.isBuffer(wave) && wave.toString('ascii', 0, 4) === 'RIFF')).toBe(true); expect(input.waves.length).toBeGreaterThan(0)
     for (const item of input.items) expect(input.official[item.itemId].reduce((sum, criterion) => sum + criterion.max, 0)).toBe(item.points)
     // It is the oral's first result, and it is the examiner's.
     const result = await store.result('mock-live-po')

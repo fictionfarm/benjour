@@ -92,7 +92,7 @@ export function ProductionReview({ result, section, onGrade, onReviewSaved }: { 
       {reviewing === 'score' && <p className="note3" role="status">考官正在按评分表评分…</p>}
       {scoreError && <p className="error3" role="alert">{scoreError}</p>}
       {score && <>
-        <p className="note3">{score.rubric.kind === 'paper' ? '按这套题的口语评分表评分。' : `这套题的口语评分表没有提取出文字：按 DELF/DALF ${score.rubric.level} 口语的通用评分项评分，各项满分由 App 按练习总分分配，不是官方评分表。`} Google Gemini · {score.model}</p>
+        <p className="note3">{score.rubric.kind === 'paper' ? '按这套题的口语评分表评分。' : `这套题的口语评分表没有提取出文字：按 DELF/DALF ${score.rubric.level} 口语的通用评分项评分，各项满分由 App 按练习总分分配，不是官方评分表。`}{score.heard ? '考官听了你这一侧的整场录音（经 Google 文件接口上传，评分结束即删除）。' : ''} Google Gemini · {score.model}</p>
         {score.exercises.map((exercise) => <div key={exercise.itemId} aria-label={`练习 ${exercise.exercise} 考官评分`} role="group">
           <h4>练习 {exercise.exercise} · {exercise.criteria.reduce((sum, c) => sum + c.points, 0)} / {exercise.maxPoints}</h4>
           <ul>{exercise.criteria.map((c, i) => <li key={i}><span lang="fr">{c.nameFr}</span> · {c.nameZh} · {c.points}/{c.maxPoints}<p className="note3">{c.reasonZh}</p></li>)}</ul>

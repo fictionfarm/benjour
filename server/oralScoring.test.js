@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
+import { GeminiFileError } from './geminiFiles.mjs'
 import { candidateLines, DEBATE_POINTS, debateRubric, LEVEL_ORAL_ITEMS, levelCriteria, quoteErrors, SCORE_FORMAT_ERROR, scoreOral, sharePoints } from './oralScoring.mjs'
 
 // Invented sentences, rubric and key; the connection is a stand-in and nothing goes on the network.
@@ -59,7 +60,7 @@ describe('marking an oral', () => {
     const connection = connectionOf(marked())
     const analysis = { transcript: 'x', wordsPerMinute: 88, pauses: { count: 3, longestSeconds: 2, fillers: ['euh'] }, pronunciation: [{ word: 'marché', heard: 'marche', expected: 'maʁʃe', noteZh: '词尾。' }], referenceDiffs: null, suggestionsZh: ['放慢。'], model: 'm', analyzedAt: 't' }
     const output = await scoreOral({ level: 'A2', items, rubricText, transcript, audioAnalysis: analysis, promptText: 'Sujet inventé.' }, {}, { connection })
-    expect(output).toEqual({ exercises: marked().exercises, model: 'gemini-4-carbon', attempts: 1 })
+    expect(output).toEqual({ exercises: marked().exercises, model: 'gemini-4-carbon', attempts: 1, heard: 0 })
     const [body, , schema] = connection.complete.mock.calls[0]
     expect(body.model).toBe('gemini-4-carbon'); expect(schema).toBeTruthy()
     const sent = JSON.parse(body.messages[1].content)
@@ -107,5 +108,54 @@ describe('marking an oral', () => {
     const [url, init] = fetch.mock.calls[0]
     expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-carbon:generateContent')
     expect(init.headers['x-goog-api-key']).toBe(KEY); expect(String(url) + init.body).not.toContain(KEY)
+  })
+})
+
+describe('the mark hears the recording itself', () => {
+  // A second of invented silence at 16 kHz, as the app records it.
+  const wave = (seconds = 1) => { const data = Buffer.alloc(Math.round(seconds * 16000) * 2), head = Buffer.alloc(44)
+    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
+    head.writeUInt32LE(16000, 24); head.writeUInt32LE(32000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40)
+    return Buffer.concat([head, data]) }
+  const filed = (n) => ({ name: `files/f-${n}`, uri: `https://generativelanguage.googleapis.com/v1beta/files/f-${n}`, mimeType: 'audio/wav' })
+  const depsOf = (connection) => { let n = 0; return { connection, readKey: async () => KEY, upload: vi.fn(async () => filed(n += 1)), remove: vi.fn(async () => true) } }
+
+  it('uploads every recording, refers to them in the request in order, and deletes them once the mark is over', async () => {
+    const deps = depsOf(connectionOf(marked())), first = wave(2), second = wave(1.5)
+    const output = await scoreOral({ level: 'A2', items, rubricText, transcript, waves: [first, wave(0.4), second] }, {}, deps)
+    expect(output.heard).toBe(2)
+    // The recording of under a second is not sent.
+    expect(deps.upload.mock.calls.map((call) => call[1])).toEqual([first, second]); expect(deps.upload.mock.calls[0][0]).toBe(KEY)
+    const [body] = deps.connection.complete.mock.calls[0]
+    expect(body.messages[1].files).toEqual([{ mimeType: 'audio/wav', uri: filed(1).uri }, { mimeType: 'audio/wav', uri: filed(2).uri }])
+    expect(JSON.stringify(body)).not.toContain(KEY)
+    expect(deps.remove.mock.calls.map((call) => call[1])).toEqual(['files/f-1', 'files/f-2'])
+  })
+  it('deletes what was uploaded when the mark fails, and marks nothing without the recording', async () => {
+    const failed = depsOf(connectionOf('not json', 'not json'))
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave()] }, {}, failed)).rejects.toMatchObject({ message: SCORE_FORMAT_ERROR })
+    expect(failed.remove).toHaveBeenCalledExactlyOnceWith(KEY, 'files/f-1', failed)
+    const lost = depsOf(connectionOf(marked()))
+    lost.upload.mockResolvedValueOnce(filed(1)).mockRejectedValueOnce(new GeminiFileError('录音没有传到 Google，请稍后重试。', 502, 'failed'))
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave(), wave()] }, {}, lost)).rejects.toMatchObject({ message: '考官评分没有进行：录音没有传到 Google，请稍后重试。', code: 'provider' })
+    expect(lost.connection.complete).not.toHaveBeenCalled()
+    expect(lost.remove).toHaveBeenCalledExactlyOnceWith(KEY, 'files/f-1', lost)
+  })
+  it('refuses what is not a recording of the app, more than an hour, or a missing key, before anything is sent', async () => {
+    const deps = depsOf(connectionOf(marked()))
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [Buffer.from('not a wave')] }, {}, deps)).rejects.toMatchObject({ message: '录音格式不支持，考官没有评分。' })
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave(1801), wave(1801)] }, {}, deps)).rejects.toMatchObject({ message: '录音超过 60 分钟，考官没有评分。' })
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave()] }, {}, { ...deps, readKey: async () => '' })).rejects.toMatchObject({ statusCode: 503 })
+    expect(deps.upload).not.toHaveBeenCalled(); expect(deps.connection.complete).not.toHaveBeenCalled()
+  })
+  it('the request to Gemini carries the files as fileData parts before the text, through the real connection', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(marked()) }] }, finishReason: 'STOP' }] }), { status: 200 }))
+    const deps = { readKey: async () => KEY, fetch, upload: vi.fn(async () => filed(1)), remove: vi.fn(async () => true) }
+    await scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave()] }, {}, deps)
+    const [url, init] = fetch.mock.calls[0], body = JSON.parse(init.body)
+    expect(url).toMatch(/:generateContent$/u); expect(init.headers['x-goog-api-key']).toBe(KEY)
+    expect(body.contents[0].parts[0]).toEqual({ fileData: { mimeType: 'audio/wav', fileUri: filed(1).uri } })
+    expect(body.contents[0].parts[1].text).toContain('marché aux nuages')
+    expect(deps.remove).toHaveBeenCalledOnce()
   })
 })

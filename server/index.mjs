@@ -55,7 +55,7 @@ import { WordError } from '../src/learn/words.mjs'
 import { explainReading, explanationStatus, ReadingExplainError } from './readingExplain.mjs'
 import { correctWriting, WritingCorrectionError } from './writingCorrection.mjs'
 import { speakingDebate, DebateError } from './speakingDebate.mjs'
-import { speakingLiveScore, speakingLiveToken } from './speakingLive.mjs'
+import { readScoreBody, SCORE_WAVE_MAX_BYTES, speakingLiveScore, speakingLiveToken } from './speakingLive.mjs'
 import { readingProviderStatus } from './readingProvider.mjs'
 import { generationServicesStatus, OFFICIAL_APIS } from './generationProvider.mjs'
 import { claudeRoute } from './claude.mjs'
@@ -357,7 +357,14 @@ async function api(request, response, url) {
   }
   // 口语答辩 with the live examiner: a single-use token only; the page never receives the key (server/speakingLive.mjs).
   if (url.pathname === '/api/speaking/live-score' && request.method === 'POST') {
-    json(response, 200, await speakingLiveScore(await bodyJson(request), { directory: learnStore.directory })); return true
+    // The page's recording of the conversation comes in the same body (readScoreBody) and goes to Google's Files API for the mark.
+    const controller = new AbortController()
+    const cancel = () => { if (!response.writableEnded) controller.abort() }
+    response.once('close', cancel)
+    try {
+      const { input, wave } = readScoreBody(await readAnalyzeBody(request)(SCORE_WAVE_MAX_BYTES, () => new SpeakingError('录音超过 60 分钟，考官没有评分。', 413)), request.headers['content-type'])
+      json(response, 200, await speakingLiveScore(input, { directory: learnStore.directory, wave, signal: controller.signal })); return true
+    } finally { response.off('close', cancel) }
   }
   if (url.pathname === '/api/speaking/live-token' && request.method === 'POST') {
     json(response, 200, await speakingLiveToken(await bodyJson(request), { directory: learnStore.directory })); return true

@@ -283,5 +283,5 @@ export interface SpeakingRecord extends LearningContext {
   /** The examiner's mark after a live debate, on the level's « point de vue + discussion » items (server/oralScoring.mjs). */
   score?: DebateScore
 }
-export interface DebateScore { level: string; points: number; maxPoints: number; model: string; adviceZh: string; criteria: { nameFr: string; nameZh: string; maxPoints: number; points: number; reasonZh: string }[] }
+export interface DebateScore { level: string; points: number; maxPoints: number; model: string; adviceZh: string; /** The model heard the recording itself. */ heard?: boolean; criteria: { nameFr: string; nameZh: string; maxPoints: number; points: number; reasonZh: string }[] }
 export type SpeakingInput = Omit<SpeakingRecord, 'at'>

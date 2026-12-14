@@ -8,7 +8,7 @@ export function DebateScoreResult({ score }: { score: DebateScore }) {
     <p><strong>{score.points} / {score.maxPoints}</strong></p>
     <ul>{score.criteria.map((item, index) => <li key={index}><span lang="fr">{item.nameFr}</span> · {item.nameZh} · {item.points}/{item.maxPoints}<p className="note3">{item.reasonZh}</p></li>)}</ul>
     <p>{score.adviceZh}</p>
-    <p className="note3">口语答辩没有官方评分表：按 DELF {score.level} 口语「表达观点 + 讨论」的评分项给分（App 按该级的评分维度整理，满分 {score.maxPoints}）。Google Gemini · {score.model}，可能有错。</p>
+    <p className="note3">口语答辩没有官方评分表：按 DELF {score.level} 口语「表达观点 + 讨论」的评分项给分（App 按该级的评分维度整理，满分 {score.maxPoints}）。{score.heard ? '考官听了你这一侧的整场录音（经 Google 文件接口上传，评分结束即删除）。' : ''}Google Gemini · {score.model}，可能有错。</p>
   </div>
 }
 
@@ -17,8 +17,10 @@ export function DebateScoreResult({ score }: { score: DebateScore }) {
  * when the recording's analysis has arrived (`analysis`), or at once when there is nothing to wait for (`wait` false).
  * A failure says why and waits for the learner's retry; the retry does not wait for the analysis.
  */
-export function DebateScorePanel({ scene, turns, analysis, wait, score, onScore, disabled = false }: {
+export function DebateScorePanel({ scene, turns, analysis, recording, wait, score, onScore, disabled = false }: {
   scene: DebateLiveScene; turns: LiveTurn[]; analysis?: AudioAnalysis
+  /** The learner's side of the conversation: sent with the request, the model hears it. */
+  recording?: Blob
   /** The recording is still to be analysed: the mark waits for it. */
   wait: boolean
   score?: DebateScore; onScore: (score: DebateScore) => void; disabled?: boolean
@@ -31,7 +33,7 @@ export function DebateScorePanel({ scene, turns, analysis, wait, score, onScore,
     const controller = new AbortController()
     request.current = controller; setPending(true); setError('')
     try {
-      const value = await speakingApi.liveScore(scene, turns, analysis, controller.signal)
+      const value = await speakingApi.liveScore(scene, turns, analysis, recording, controller.signal)
       if (!controller.signal.aborted) onScore(value)
     } catch (reason) { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '考官评分失败，请重试。') }
     finally { if (request.current === controller) { request.current = undefined; if (!controller.signal.aborted) setPending(false) } }

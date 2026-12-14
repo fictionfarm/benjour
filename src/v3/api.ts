@@ -337,8 +337,17 @@ export const speakingApi = {
     method: 'POST', body: JSON.stringify({ document, question, transcript }), signal,
   }),
   /** A single-use token for 口语答辩 with the live examiner; the server looks the material up by id (server/speakingLive.mjs). */
-  /** The examiner's mark after a live debate, by Google Gemini; `audioAnalysis` is the whole recording's, when there is one. */
-  liveScore: (scene: DebateLiveScene, turns: LiveTurn[], audioAnalysis: AudioAnalysis | undefined, signal?: AbortSignal) => fetchJson<DebateScore>('/api/speaking/live-score', { method: 'POST', signal, body: JSON.stringify({ ...scene, turns, ...(audioAnalysis ? { audioAnalysis } : {}) }) }),
+  /**
+   * The examiner's mark after a live debate, by Google Gemini; `audioAnalysis` is the whole recording's, when there is one.
+   * `recording` (the learner's side, WAVE) goes in the same body, after the JSON and its 4-byte length: the model hears it.
+   */
+  liveScore: (scene: DebateLiveScene, turns: LiveTurn[], audioAnalysis: AudioAnalysis | undefined, recording: Blob | undefined, signal?: AbortSignal) => {
+    const text = new TextEncoder().encode(JSON.stringify({ ...scene, turns, ...(audioAnalysis ? { audioAnalysis } : {}) }))
+    if (!recording) return fetchJson<DebateScore>('/api/speaking/live-score', { method: 'POST', signal, body: text, headers: { 'Content-Type': 'application/json' } })
+    const length = new Uint8Array(4)
+    new DataView(length.buffer).setUint32(0, text.length)
+    return fetchJson<DebateScore>('/api/speaking/live-score', { method: 'POST', signal, body: new Blob([length, text, recording]), headers: { 'Content-Type': 'application/octet-stream' } })
+  },
   liveToken: (scene: DebateLiveScene, handle?: string) => fetchJson<LiveTicket>('/api/speaking/live-token', { method: 'POST', body: JSON.stringify({ ...scene, ...(handle ? { handle } : {}) }) }),
 }
 /** Which debate material the live examiner is for: one of the app's own documents, a mainline unit prompt, or (material prompts) only the level. */
