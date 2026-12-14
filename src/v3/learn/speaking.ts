@@ -34,12 +34,18 @@ export function todayOutput(writing: WritingRecord[], speaking: SpeakingRecord[]
   if ((written && localDate(new Date(written)) === today) || (spoken && localDate(new Date(spoken)) === today)) return written >= spoken ? 'writing' : 'speaking'
   return written <= spoken ? 'writing' : 'speaking'
 }
+/** The mean share of the points the live examiner gave (points / maximum), over the records it marked; null with none. */
+export function examinerRate(records: SpeakingRecord[]): { rate: number | null; marked: number } {
+  const shares = records.flatMap((record) => record.score && record.score.maxPoints > 0 ? [record.score.points / record.score.maxPoints] : [])
+  return { rate: shares.length ? shares.reduce((sum, share) => sum + share, 0) / shares.length : null, marked: shares.length }
+}
 export function recentSpeaking(records: SpeakingRecord[], now = new Date()) {
   const first = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13))
   const today = localDate(now)
   const recent = records.filter((record) => localDate(record.at) >= first && localDate(record.at) <= today).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const assessed = recent.filter((record) => record.recognized !== null)
-  return { records: recent, assessed: assessed.length, okRatio: assessed.length ? assessed.filter((record) => record.recognized === 'ok').length / assessed.length : null }
+  // Recognition ratings are no longer made (2026-12-14); those kept from before are still counted for the archive.
+  return { records: recent, ...examinerRate(recent), assessed: assessed.length, okRatio: assessed.length ? assessed.filter((record) => record.recognized === 'ok').length / assessed.length : null }
 }
 export interface RetellSource { source: 'literature' | 'speaking' | 'textbook'; sourceId: string; title: string; text: string }
 export const debateRetellSource = (doc: SpeakingDocument): RetellSource => ({ source: 'speaking', sourceId: doc.id, title: doc.titleFr, text: doc.textFr })

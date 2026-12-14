@@ -79,6 +79,20 @@ it('shows lookups as raw counts so one lookup in many words never reads as 0', (
   expect(screen.queryByText(/每千词查词|每百词查词/)).not.toBeInTheDocument()
 })
 
+it('shows the live examiner’s marks as a mean share of the points, and leaves the row out when no debate was marked', () => {
+  const records = emptyRecords()
+  const mark = (points: number) => ({ level: 'B1' as const, points, maxPoints: 20, model: 'm', criteria: [], adviceZh: '' })
+  records.speaking = [debate(ago(40), 'Avant.', 60, 1), debate(ago(2), 'Après.', 60, 1)]
+  const first = open(records)
+  expect(screen.queryByRole('rowheader', { name: '口语考官评分得分率' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/基本对/)).not.toBeInTheDocument()
+  first.unmount()
+  records.speaking = [{ ...debate(ago(40), 'Avant.', 60, 1), score: mark(10) }, { ...debate(ago(3), 'Après.', 60, 1), score: mark(16) }, { ...debate(ago(2), 'Encore.', 60, 1), score: mark(13) }, debate(ago(1), 'Sans note.', 60, 1)]
+  open(records)
+  const row = screen.getByRole('rowheader', { name: '口语考官评分得分率' }).closest('tr')!
+  expect(row).toHaveTextContent('50%'); expect(row).toHaveTextContent('73%')
+})
+
 it('opens the latest day that has records, lists what was done, and says so for a past day without any', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 10, 12))
   try {

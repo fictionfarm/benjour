@@ -49,6 +49,10 @@ describe('speaking schedule and records', () => {
     expect(recentSpeaking(records, now)).toMatchObject({ assessed: 3, okRatio: 2 / 3 })
     expect(recentSpeaking(records, now).records).toHaveLength(4)
     expect(recentSpeaking([{ ...speak(23), recognized: null }], now).okRatio).toBeNull()
+    // The examiner's marks of those 14 days as a mean share of the points; none marked, no figure.
+    expect(recentSpeaking(records, now)).toMatchObject({ rate: null, marked: 0 })
+    const mark = (points: number) => ({ level: 'B1' as const, points, maxPoints: 20, model: 'm', criteria: [], adviceZh: '' })
+    expect(recentSpeaking([{ ...speak(23), score: mark(15) }, { ...speak(22), score: mark(10) }, speak(21), { ...speak(9), score: mark(2) }], now)).toMatchObject({ rate: 0.625, marked: 2 })
   })
   it('clamps timing to each round maximum and formats carry at a minute boundary', () => {
     expect(elapsedSeconds(1000, 1500, 240)).toBe(0.5)
