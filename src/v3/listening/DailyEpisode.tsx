@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { EpisodeDetails } from '@/v3/api'
 import type { BlindListening } from '@/v3/learn/listening'
 
@@ -10,6 +11,8 @@ const lengthOf = (value: string) => { const parts = value.split(':').map(Number)
   const seconds = parts.reduce((total, part) => total * 60 + part, 0); return seconds >= 60 ? `${Math.round(seconds / 60)} 分钟` : `${seconds} 秒` }
 
 export function DailyEpisode({ material, details, error, retry }: { material?: BlindListening; details?: EpisodeDetails; error?: string; retry: () => void }) {
+  // The transcript is there to be read after listening: it stays blurred until it is asked for (2026-12-15), episode by episode.
+  const [revealed, setRevealed] = useState<string>()
   if (error) return <p className="v8-listen-empty" role="alert">{error} <button type="button" className="btn3 small" onClick={retry}>重新读取</button></p>
   if (!material) return <p className="v8-listen-empty v8-late" role="status">正在读取今天的节目…</p>
   const { episode, source } = material
@@ -25,7 +28,10 @@ export function DailyEpisode({ material, details, error, retry }: { material?: B
       {details.tags.length > 0 && <div><dt>主题</dt><dd lang="fr">{details.tags.join(' · ')}</dd></div>}
     </dl>}
     {details?.description && <section aria-label="简介"><h3>简介</h3><p lang="fr">{details.description}</p></section>}
-    {paragraphs.length > 0 && <section aria-label="原文" className="v8-episode-text"><h3>原文</h3>{paragraphs.map((text, index) => <p key={index} lang="fr">{text}</p>)}</section>}
+    {paragraphs.length > 0 && <section aria-label="原文" className="v8-episode-text" data-hidden={revealed !== episode.id || undefined}>
+      <h3><span>原文</span><button type="button" className="v8-episode-reveal" aria-pressed={revealed === episode.id} onClick={() => setRevealed(revealed === episode.id ? undefined : episode.id)}>{revealed === episode.id ? '遮住' : '显示原文'}</button></h3>
+      <div className="v8-episode-body" aria-hidden={revealed !== episode.id || undefined} onClick={() => setRevealed(episode.id)}>{paragraphs.map((text, index) => <p key={index} lang="fr">{text}</p>)}</div>
+    </section>}
     {!details && <p className="v8-listen-empty v8-late" role="status">正在读取简介和原文…</p>}
   </article>
 }

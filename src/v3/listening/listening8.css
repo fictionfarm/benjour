@@ -154,5 +154,10 @@ html:root .main3 .v8-episode h2 { margin: 0; color: var(--ink); font: 500 var(--
 .v8-episode-facts dt { flex: 0 0 3em; color: var(--muted); font-size: var(--t-meta); }
 .v8-episode-facts dd { margin: 0; color: var(--ink); font-size: var(--t-body); }
 html:root .main3 .v8-episode h3 { margin: 20px 0 6px; color: var(--muted); font: 500 var(--t-caption)/1.4 var(--font-sans); letter-spacing: 0.06em; }
-.v8-episode section > p { margin: 0 0 0.7em; color: var(--ink); font: var(--t-body)/1.65 var(--font-serif); }
+.v8-episode section > p, .v8-episode-body > p { margin: 0 0 0.7em; color: var(--ink); font: var(--t-body)/1.65 var(--font-serif); }
 .v8-episode-text > p { color: var(--ink-2, var(--ink)); }
+html:root .main3 .v8-episode .v8-episode-text > h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+html:root .main3 .v8-episode-reveal { padding: 2px 9px; border: 0; border-radius: 999px; background: rgba(58, 54, 48, 0.07); color: var(--ink); font: 500 var(--t-meta)/1.5 var(--font-sans); letter-spacing: 0; cursor: default; }
+.v8-episode-body { transition: filter 180ms ease; }
+.v8-episode-text[data-hidden] .v8-episode-body { filter: blur(6px); user-select: none; -webkit-user-select: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .v8-episode-body { transition: none; } }

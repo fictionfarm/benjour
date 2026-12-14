@@ -195,7 +195,7 @@ html:root .app3 .main3 .v8-today-stalled > .v8-loading { margin: 0; }
 .v8-today-done .v8-zone-title { margin: 0; }
 .v8-today-done .v8-zone-title a { color: var(--faint); font-weight: 500; text-decoration: none; }
 .v8-today-done .v8-zone-title a:hover { color: var(--slate); }
-.v8-today-done ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+html:root .main3 .v8-today-done ul { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
 .v8-today-done li { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: baseline; gap: 8px; color: var(--ink-2); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
 .v8-today-done li .v8-tag { justify-self: start; }
 .v8-today-done li a { color: inherit; text-decoration: none; }
