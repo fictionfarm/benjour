@@ -5,7 +5,7 @@ import { ScrollArea } from '../ui/ScrollArea'
 import { usePlayer } from '../shell/playerContext'
 import { createSpeechAudio, type SpeechAudio } from '../shell/speechAudio'
 import { useLearningStep } from '../shell/stepContext'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { conjugate, isKnownVerb, PERSONS, TENSES, type Tense } from '@/learn/conjugation.mjs'
 import { normalizeLemma } from '@/learn/words.mjs'
@@ -21,6 +21,7 @@ import { useRecords } from '../learn/recordsContext'
 import { recordId } from '../learn/outbox'
 import type { AudioAnalysis, AudioAnalysisMode, ConjugationRecord, FluencyInput, FluencyRecord, LearnRecords, RereadRecord } from '../learn/types'
 import { AudioPlayback } from '../speaking/AudioPlayback'
+import { RecordingPlayButton } from '../speaking/RecordingPlayButton'
 import { AudioAnalysisResult } from '../speaking/AudioAnalysisPanel'
 import { SettingsLink } from '../shell/settingsLink'
 import { useAudioAnalysisStatus, type AudioAnalysisStatusState } from '../speaking/useAudioAnalysisStatus'
@@ -191,7 +192,8 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
 
   return (
     // The toolbar names the conjugation drill and counts its questions; the head does not repeat them.
-    <div className={`page3 session3 fluency3 page5-fixed rd-drill v8-page v8-drill${stage === 'conjugation' ? ' session5' : ''}`} data-step-title={stage === 'conjugation' ? '' : undefined}>
+    <div className={`page3 session3 fluency3 page5-fixed rd-drill v8-page v8-drill${stage === 'conjugation' ? ' session5' : ''}`} data-step-title={stage === 'conjugation' ? '' : undefined}
+      data-wide={stage === 'summary' && (reading === 'reread' ? hasRereadTakes : hasShadowTakes) ? '' : undefined}>
       {totalFailures > 0 && <div className="error3" role="alert">
         <p>有 {totalFailures} 条记录没有保存上：{failures[0]?.error ?? attachFailures[0]?.error}</p>
         <button type="button" className="btn3" disabled={pending > 0} onClick={() => void retry()}>重试保存</button>
@@ -206,10 +208,8 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
       {stage === 'reread' && <Reread text={text} sessionId={sessionId} history={initial.fluency} takes={rereadTakes}
         onTake={(rep, take) => setRereadTakes((current) => ({ ...current, [rep]: take }))}
         persist={persist} onDone={doneReading} />}
-      {summary && <>
-        <PageHead title={stage === 'conjugation-summary' ? '变位速答小结' : '流利度小结'} info={mode === 'today' ? '今天的流利度' : '流利度'} />
-        <section className="summary3 page5-stack"><div className="page5-scroll" tabIndex={0} aria-label="流利度小结内容">
-        {(stage === 'conjugation-summary' || mode === 'today') && <>
+      {summary && (() => {
+        const score = (stage === 'conjugation-summary' || mode === 'today') && <>
           <p className="fluency3-score">答对 {stats.right} / {stats.total} · 平均每题 {secondsLabel(stats.seconds)} 秒{previous && `（上次 ${secondsLabel(previous.seconds)} 秒）`}</p>
           {stats.missed.length > 0 && <>
             <h2>答错的</h2>
@@ -219,39 +219,48 @@ function FluencyRunner({ records, mode, focusMissed, verb, tense }: { records: L
             </li>)}</ul>
           </>}
           {cleared && <p className="note3">{`刚才答错的 ${targeted.length} 题都练对了，已从「我的」里移出。`}</p>}
-        </>}
-        {stage === 'summary' && <>
-          <h2>{readingLabel(reading)} · {text.titleZh}</h2>
-          {reading === 'shadow' ? <>
-            <p>跟读 1 篇 · {text.sentences.length} 句</p>
-            <RecordingReview mode="shadow" status={summaryAudioStatus} analyses={shadowAnalyses} onAnalysis={(index, value) => { void saveShadowAnalysis(index, value) }}
-              items={text.sentences.map((sentence, index) => ({ key: index, title: sentence, label: `第 ${index + 1} 句`, playback: `回放第 ${index + 1} 句跟读`, referenceText: sentence, blob: shadowTakes[index]?.audio?.playback }))} />
-          </> : <>
-            <ReadingTimes records={outcomes.filter((r): r is RereadRecord => r.kind === 'reread')} previous={previousRereads(initial.fluency, text.id, sessionId)} />
-            {hasRereadTakes && <>
-              <h3>本次朗读录音</h3>
-              <RecordingReview mode="reread" status={summaryAudioStatus} analyses={rereadAnalyses} onAnalysis={(rep, value) => { void saveRereadAnalysis(rep, value) }}
-                items={[1, 2, 3].flatMap((rep) => {
-                  const blob = rereadTakes[rep]?.audio?.playback
-                  return blob ? [{ key: rep, label: `第 ${rep} 遍`, playback: `回放第 ${rep} 遍朗读`, referenceText: text.sentences.join(' '), blob }] : []
-                })} />
-            </>}
-          </>}
-        </>}
-        {pending > 0 && <p className="note3" role="status">正在保存记录…</p>}
-        </div><p className="row3 next3 page5-footer">
-          {stage === 'conjugation-summary' && hasChunks && roundCompleted
-            ? <button ref={action} type="button" className="btn3 primary" disabled={blocked} onClick={() => setStage('chunks')}>继续语块回想（{chunkCountLabel(chunkRoundCounts(plan.chunks.filter((chunk) => activity.task?.chunkIds?.includes(chunk.id)), records.fluency, localDate(new Date()), activity.task?.activityId))}）</button>
-            : stage === 'conjugation-summary' && mode === 'today' && !activity.task
-            ? <button ref={action} type="button" className="btn3 primary" disabled={blocked} onClick={() => setStage(reading)}>继续{readingLabel(reading)}</button>
-            : blocked
-              ? <button type="button" className="btn3 primary" disabled>保存后{mode === 'today' ? '回到今天' : '回到练习'}</button>
-              : toToday ? <Link ref={back} className="btn3 primary" to="/">回到今天</Link>
-              // Free practice goes on by default; leaving is the second choice. Missed cells that are all cleared are not asked for again.
-              : <><Link className="btn3" to="/practice/fluency">回到练习</Link>
-                <button ref={action} type="button" className="btn3 primary" onClick={() => void navigate(anotherRound(params, cleared ? ['focus'] : []))}>再来一轮</button></>}
-        </p>
-      </section></>}
+        </>
+        const saving = pending > 0 && <p className="note3" role="status">正在保存记录…</p>
+        const actions = stage === 'conjugation-summary' && hasChunks && roundCompleted
+          ? <button ref={action} type="button" className="btn3 primary" disabled={blocked} onClick={() => setStage('chunks')}>继续语块回想（{chunkCountLabel(chunkRoundCounts(plan.chunks.filter((chunk) => activity.task?.chunkIds?.includes(chunk.id)), records.fluency, localDate(new Date()), activity.task?.activityId))}）</button>
+          : stage === 'conjugation-summary' && mode === 'today' && !activity.task
+          ? <button ref={action} type="button" className="btn3 primary" disabled={blocked} onClick={() => setStage(reading)}>继续{readingLabel(reading)}</button>
+          : blocked
+            ? <button type="button" className="btn3 primary" disabled>保存后{mode === 'today' ? '回到今天' : '回到练习'}</button>
+            : toToday ? <Link ref={back} className="btn3 primary" to="/">回到今天</Link>
+            // Free practice goes on by default; leaving is the second choice. Missed cells that are all cleared are not asked for again.
+            : <><Link className="btn3" to="/practice/fluency">回到练习</Link>
+              <button ref={action} type="button" className="btn3 primary" onClick={() => void navigate(anotherRound(params, cleared ? ['focus'] : []))}>再来一轮</button></>
+        // The way back in the toolbar already says 流利度: the summary's title is for screen readers, and the text's own name heads the page.
+        if (stage === 'summary') return <>
+          <PageHead title="流利度小结" hideTitle />
+          {reading === 'shadow'
+            ? <ReadingSummary mode="shadow" status={summaryAudioStatus} analyses={shadowAnalyses} onAnalysis={(index, value) => { void saveShadowAnalysis(index, value) }} footer={actions}
+              items={text.sentences.map((sentence, index) => ({ key: index, title: sentence, label: `第 ${index + 1} 句`, playback: `回放第 ${index + 1} 句跟读`, referenceText: sentence, blob: shadowTakes[index]?.audio?.playback }))}>
+              {score}
+              <h2>{readingLabel(reading)} · {text.titleZh}</h2>
+              <p className="note3">跟读 1 篇 · {text.sentences.length} 句</p>
+              {saving}
+            </ReadingSummary>
+            : <ReadingSummary mode="reread" status={summaryAudioStatus} analyses={rereadAnalyses} onAnalysis={(rep, value) => { void saveRereadAnalysis(rep, value) }} footer={actions} listTitle="本次朗读录音"
+              items={[1, 2, 3].flatMap((rep) => {
+                const blob = rereadTakes[rep]?.audio?.playback
+                return blob ? [{ key: rep, label: `第 ${rep} 遍`, playback: `回放第 ${rep} 遍朗读`, referenceText: text.sentences.join(' '), blob }] : []
+              })}>
+              {score}
+              <h2>{readingLabel(reading)} · {text.titleZh}</h2>
+              <ReadingTimes records={outcomes.filter((r): r is RereadRecord => r.kind === 'reread')} previous={previousRereads(initial.fluency, text.id, sessionId)} />
+              {saving}
+            </ReadingSummary>}
+        </>
+        return <>
+          <PageHead title="变位速答小结" />
+          <section className="summary3 page5-stack"><div className="page5-scroll" tabIndex={0} aria-label="流利度小结内容">
+            {score}
+            {saving}
+          </div><p className="row3 next3 page5-footer">{actions}</p></section>
+        </>
+      })()}
     </div>
   )
 }
@@ -595,14 +604,27 @@ function Reread({ text, sessionId, history, takes, onTake, persist, onDone }: {
 interface ReviewItem { key: number; label: string; playback: string; referenceText: string; blob?: Blob; title?: string }
 type ReviewState = { pending: true } | { error: string; code?: string }
 
-/** The summary's recordings, one after another: 分析全部录音 sends them to Google Gemini in turn, only when clicked.
-    A failed one keeps its reason and can be tried again alone; the others go on. */
-function RecordingReview({ mode, items, analyses, onAnalysis, status }: {
+/** What a finished analysis comes to, in a few words at the end of its row. */
+function analysisBrief(analysis: AudioAnalysis): { text: string; fine?: true } {
+  const diffs = analysis.referenceDiffs?.length ?? 0
+  if (analysis.pronunciation.length) return { text: `${analysis.pronunciation.length} 处发音问题${diffs ? ` · ${diffs} 处与原文不同` : ''}` }
+  if (diffs) return { text: `${diffs} 处与原文不同` }
+  return { text: '没有明显问题', fine: true }
+}
+
+/** The reading summary (跟读, 重复朗读): the recordings in a list on the left, each a small play button, its
+    text and what its analysis came to; the chosen one's analysis in the panel beside it. 分析全部录音 sends
+    them to Google Gemini in turn, only when clicked. A failed one keeps its reason and can be tried again
+    alone; the others go on. */
+function ReadingSummary({ mode, items, analyses, onAnalysis, status, children, footer, listTitle }: {
   mode: AudioAnalysisMode; items: ReviewItem[]; analyses: Partial<Record<number, AudioAnalysis>>
   onAnalysis: (key: number, analysis: AudioAnalysis) => void; status: AudioAnalysisStatusState
+  children: ReactNode; footer: ReactNode; listTitle?: string
 }) {
   const [states, setStates] = useState<Partial<Record<number, ReviewState>>>({})
   const [progress, setProgress] = useState<{ at: number; of: number }>()
+  const [picked, setPicked] = useState<number>()
+  const chosen = useRef(false)
   const requests = useRef(new Set<AbortController>())
   useEffect(() => { const open = requests.current; return () => { for (const controller of open) controller.abort(); open.clear() } }, [])
   const recorded = items.filter((item): item is ReviewItem & { blob: Blob } => Boolean(item.blob))
@@ -622,6 +644,8 @@ function RecordingReview({ mode, items, analyses, onAnalysis, status }: {
     } catch (reason) {
       if (controller.signal.aborted) return
       setStates((current) => ({ ...current, [item.key]: { error: reason instanceof Error ? reason.message : '录音分析失败，请重试。', code: reason instanceof ApiError ? reason.code : undefined } }))
+      // A failure is shown where its reason and its retry are, unless the learner is already looking at another one.
+      if (!chosen.current) setPicked(item.key)
     } finally { requests.current.delete(controller) }
   }
   const analyzeAll = async () => {
@@ -634,38 +658,60 @@ function RecordingReview({ mode, items, analyses, onAnalysis, status }: {
     setProgress(undefined)
   }
 
-  if (!items.length) return null
-  return <>
-    {recorded.length > 0 && <div className="row3 audio-analysis3-actions">
-      {unconfigured ? <>
-        <SettingsLink className="btn3">到设置填写 Gemini 密钥</SettingsLink>
-        <span className="note3">填了 Gemini 密钥才能分析；点「分析全部录音」后，录音会发给 Google。</span>
-      </> : (left.length > 0 || progress) && <>
-        <button type="button" className="btn3" disabled={Boolean(progress) || checking} onClick={() => void analyzeAll()}>
-          {progress ? `正在分析 ${progress.at} / ${progress.of}…` : '分析全部录音'}
-        </button>
-        <span className="note3">{checking ? '正在检查 Gemini 密钥状态…' : '点后录音会发给 Google。'}</span>
-      </>}
+  const current = recorded.find((item) => item.key === picked) ?? recorded[0]
+  const state = current ? states[current.key] : undefined, analysis = current ? analyses[current.key] : undefined
+  // Before anything has been sent there is nothing to show for a recording: the panel is the button and its one line.
+  const started = recorded.some((item) => analyses[item.key] || states[item.key])
+  const detail = recorded.length > 0 && current ? <div className="fluency8-detail">
+    <h2>录音分析<span className="v8-tag">{recorded.length - left.length} / {recorded.length}</span></h2>
+    {unconfigured ? <div className="fluency8-run">
+      <SettingsLink className="btn3">到设置填写 Gemini 密钥</SettingsLink>
+      <p className="note3">填了 Gemini 密钥才能分析；点「分析全部录音」后，录音会发给 Google。</p>
+    </div> : progress ? <div className="fluency8-run" role="status">
+      <p className="fluency8-progress">正在分析 {progress.at} / {progress.of}</p>
+      <div className="v8-limit" aria-hidden="true"><span style={{ width: `${Math.round((progress.at - 1) / progress.of * 100)}%` }} /></div>
+    </div> : left.length > 0 && <div className="fluency8-run">
+      <button type="button" className="btn3 primary" disabled={checking} onClick={() => void analyzeAll()}>分析全部录音</button>
+      <p className="note3">{checking ? '正在检查 Gemini 密钥状态…' : '点后录音会发给 Google。'}</p>
     </div>}
-    <ol className="fluency3-review">
-      {items.map((item) => {
-        const state = states[item.key], analysis = analyses[item.key]
-        return <li key={item.key}>
-          {item.title ? <p className="fr" lang="fr">{item.title}</p> : <p className="note3">{item.label}</p>}
-          {item.blob && <>
-            <AudioPlayback blob={item.blob} label={item.playback} />
-            {state && 'pending' in state && <p className="note3" role="status">正在发给 Google Gemini 分析…</p>}
-            {state && 'error' in state && <div className="error3" role="alert">
-              <p>{state.error}</p>
-              <p className="row3">
-                <button type="button" className="btn3" disabled={unconfigured} aria-label={`重试分析（${item.label}）`} onClick={() => void analyze(item as ReviewItem & { blob: Blob })}>重试分析</button>
-                {(state.code === 'missing_key' || state.code === 'invalid_key') && <SettingsLink className="btn3">到设置检查 Gemini 密钥</SettingsLink>}
-              </p>
-            </div>}
-            {analysis && !state && <AudioAnalysisResult analysis={analysis} />}
-          </>}
-        </li>
-      })}
-    </ol>
-  </>
+    {started && <section className="fluency8-picked" aria-label={`${current.label}的分析`}>
+      <p className="fluency8-picked-label">{current.label}</p>
+      {current.title && <p className="fr" lang="fr">{current.title}</p>}
+      {state && 'pending' in state && <p className="note3" role="status">正在发给 Google Gemini 分析…</p>}
+      {state && 'error' in state && <div className="error3" role="alert">
+        <p>{state.error}</p>
+        <p className="row3">
+          <button type="button" className="btn3" disabled={unconfigured} aria-label={`重试分析（${current.label}）`} onClick={() => void analyze(current)}>重试分析</button>
+          {(state.code === 'missing_key' || state.code === 'invalid_key') && <SettingsLink className="btn3">到设置检查 Gemini 密钥</SettingsLink>}
+        </p>
+      </div>}
+      {analysis && !state && <AudioAnalysisResult analysis={analysis} />}
+      {!analysis && !state && <p className="note3">这一段还没有分析。</p>}
+    </section>}
+  </div> : null
+
+  return <Workspace fitAside label="流利度小结" asideLabel="录音分析" aside={detail} footer={footer}>
+    {children}
+    {items.length > 0 && <>
+      {listTitle && <h3>{listTitle}</h3>}
+      <ol className="fluency3-review">
+        {items.map((item) => {
+          const row = states[item.key], done = analyses[item.key], brief = done && !row ? analysisBrief(done) : undefined
+          // Three passes of one text are compared by their pace, so a pass's row carries it.
+          const pace = brief && mode === 'reread' && typeof done?.wordsPerMinute === 'number' ? `${Math.round(done.wordsPerMinute)} 词/分钟 · ` : ''
+          return <li key={item.key} data-selected={started && item.blob && item.key === current?.key || undefined} data-recorded={item.blob ? '' : undefined}>
+            {item.blob ? <RecordingPlayButton blob={item.blob} label={item.playback} /> : <span className="rec8-none" aria-hidden="true" />}
+            {item.blob
+              ? <button type="button" className="fluency8-pick" aria-pressed={started && item.key === current?.key} aria-label={item.title ? undefined : `看${item.label}的分析`} onClick={() => { chosen.current = true; setPicked(item.key) }}>
+                {item.title ? <span className="fr" lang="fr">{item.title}</span> : <span>{item.label}</span>}
+              </button>
+              : <p className="fluency8-pick">{item.title ? <span className="fr" lang="fr">{item.title}</span> : <span>{item.label}</span>}</p>}
+            <span className="fluency8-state" data-tone={row && 'error' in row ? 'rose' : brief?.fine ? 'sage' : undefined}>
+              {!item.blob ? '未录音' : row && 'pending' in row ? '分析中…' : row && 'error' in row ? '分析失败' : brief && `${pace}${brief.text}`}
+            </span>
+          </li>
+        })}
+      </ol>
+    </>}
+  </Workspace>
 }

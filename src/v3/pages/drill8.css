@@ -217,11 +217,53 @@ html:root .app3 .main3 .rd-drill.v8-drill ul.audio-analysis3-list { list-style: 
 html:root .app3 .main3 .rd-drill.v8-drill .audio-analysis3-list [lang='fr'] { color: var(--ink); font: 400 14.5px/1.5 var(--font-serif); }
 html:root .app3 .main3 .rd-drill.v8-drill .audio-analysis3-suggestions { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-inline-start: 18px; list-style: disc; color: var(--ink-2); font: 400 var(--t-meta)/1.55 var(--font-sans); }
 html:root .app3 .main3 .rd-drill.v8-drill .fluency3-recording { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 0.5px solid var(--line); }
-/* 流利度小结：逐句（逐遍）原文、回放、分析，用分隔线而不是卡片，分析结果自己的底色就是唯一一层。 */
-html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
-html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 0.5px solid var(--line); }
-html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li > p { margin: 0; }
-html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review .fr { color: var(--ink); font: 400 15.5px/1.7 var(--font-serif); }
+/* 流利度小结 (2026-12-14)：左边是录音列表，一行一句：圆形播放键、原文、行尾一句分析结论；
+   右边的面板是选中那一句的分析。行之间用细线，不用卡片；选中行只加一层浅底。 */
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review { display: flex; flex-direction: column; margin: 2px -10px 0; padding: 0; list-style: none; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; position: relative; min-height: 44px; padding: 5px 10px; border-radius: 10px; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li::before { content: ''; position: absolute; inset: 0 10px auto 48px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li:first-child::before,
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li[data-selected]::before,
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li[data-selected] + li::before { content: none; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li[data-selected] { background: var(--surface); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-pick { all: unset; box-sizing: border-box; display: block; min-width: 0; margin: 0; padding: 4px 0; border-radius: 6px; color: var(--ink); font: 400 var(--t-body)/1.5 var(--font-sans); cursor: default; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-pick .fr { color: var(--ink); font: 400 15.5px/1.5 var(--font-serif); text-wrap: pretty; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency3-review > li:not([data-recorded]) .fluency8-pick .fr { color: var(--muted); }
+html:root .app3 .main3 .rd-drill.v8-drill button.fluency8-pick:focus-visible { box-shadow: 0 0 0 3px var(--slate-ring); }
+.fluency8-state { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fluency8-state:empty { display: none; }
+.fluency8-state[data-tone='rose'] { color: var(--rose); }
+.fluency8-state[data-tone='sage'] { color: var(--sage); }
+/* 重复朗读的三遍用时：小结里是三行数字，不是三张卡片。 */
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times { gap: 0; }
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li { padding: 7px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li + li { border-top: 0.5px solid var(--line); }
+/* The play button: a 28px disc with a ring that fills while the recording plays. */
+.rec8-play { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--slate); cursor: default; transition: transform 120ms ease, background-color 140ms ease; }
+.rec8-play > svg { display: block; width: 28px; height: 28px; }
+.rec8-play:hover { background: var(--slate-soft); }
+.rec8-play:active { transform: scale(0.94); }
+.rec8-play:focus-visible { box-shadow: 0 0 0 3px var(--slate-ring); }
+.rec8-track { fill: rgba(255, 255, 255, 0.9); stroke: var(--line-strong); stroke-width: 1; }
+.rec8-played { fill: none; stroke: var(--slate); stroke-width: 1.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 14px 14px; }
+.rec8-icon { fill: currentColor; }
+.rec8-play[aria-pressed='true'] .rec8-track { fill: var(--slate-soft); stroke: transparent; }
+.rec8-none { justify-self: center; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); }
+@media (prefers-reduced-motion: reduce) { .rec8-play { transition: none; } }
+
+/* The panel: how far the analysis has got, then the chosen recording's own. */
+.fluency8-detail { display: flex; flex-direction: column; gap: 12px; }
+.fluency8-run { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-progress { color: var(--ink); font: 500 var(--t-body)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.fluency8-run > .v8-limit { align-self: stretch; }
+.fluency8-picked { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked-label { color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked > .fr { color: var(--ink); font: 400 15.5px/1.55 var(--font-serif); text-wrap: pretty; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-result { padding: 0; border: 0; border-radius: 0; background: none; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.65); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-metrics dd { font-size: var(--t-lead); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-metrics dd [lang='fr'] { font: 400 14px/1.4 var(--font-serif); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-result .speaking3-quote { font-size: 14.5px; }
 
 /* A process page that cannot start: one line saying why, and the way out. */
 html:root .app3 .main3 .page3.rd-drill-status { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 560px; padding: 22px var(--v8-page-x, 24px); color: var(--ink-2); font: 400 var(--t-body)/1.6 var(--font-sans); }
