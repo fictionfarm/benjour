@@ -71,18 +71,16 @@ export function MeProgress() {
     {/* The month takes the left column to its foot (its day list grows); the measures, the four skills and the two pieces share the right one. */}
     <div className="v8-me-col"><Month records={records} /></div>
     <div className="v8-me-col"><Compare records={records} /><FourSkills records={records} /><Sides records={records} /></div>
-    <Kept records={records} />
+    <Kept />
   </div>
 }
 
-/** In the toolbar: this month's days and what is kept, as plain counts. */
-function Kept({ records }: { records: LearnRecords }) {
+/** In the toolbar: what is kept, as plain counts (the month's days are in the calendar's own head). */
+function Kept() {
   const { words } = useWords()
   const { state } = useExamples()
-  const [today] = useState(() => localDate(new Date()))
-  const days = [...skillDays(records).keys()].filter((day) => day.startsWith(today.slice(0, 7))).length
   const examples = state?.examples.filter((example) => example.collected).length
-  return <ToolbarActions><span className="v8-me-kept">本月 {days} 天{words ? ` · ${words.length} 词` : ''}{examples !== undefined ? ` · ${examples} 例句` : ''}</span></ToolbarActions>
+  return <ToolbarActions><span className="v8-me-kept">{[words ? `${words.length} 词` : '', examples !== undefined ? `${examples} 例句` : ''].filter(Boolean).join(' · ')}</span></ToolbarActions>
 }
 
 /** The month as weeks from Monday; a day that has records opens what was done on it. */
@@ -172,7 +170,7 @@ function Compare({ records }: { records: LearnRecords }) {
   const isVerb = (itemId: string) => Boolean(items.get(itemId)?.verb)
   const before = measures(records, then, isVerb), after = measures(records, { from: now - 14 * DAY, to: now + DAY }, isVerb)
   return <section className="v8-zone v8-me-progress" aria-label="对比">
-    <header className="v8-kicker"><h2>{monthOld ? '一个月前' : '第一周'} → 现在</h2><span>近 14 天对比{monthOld ? ' 30 天前' : '第一周'}</span></header>
+    <header className="v8-kicker"><h2>{monthOld ? '一个月前' : '第一周'} → 现在</h2><span>{monthOld ? '各取 14 天' : '第一周 · 近 14 天'}</span></header>
     <table className="v8-me-compare"><tbody>{ROWS.map(({ key, name, show, lowerIsBetter, hideEmpty }) => {
       const a = before[key], b = after[key]
       // No debate was marked by the examiner in either stretch: the row says nothing, so it is left out.
@@ -213,7 +211,7 @@ function Sides({ records }: { records: LearnRecords }) {
   const pair: Pair<WritingRecord | SpeakingRecord> | undefined = side === 'writing' ? writing : speaking
   const rate = (record: WritingRecord) => record.words > 0 ? (record.corrections.length / record.words * 100).toFixed(1) : undefined
   return <section className="v8-zone v8-me-sides" aria-label="前后产出对照">
-    <header className="v8-me-sides-head"><div><h2>前后产出对照</h2><small>同类题目，{then.monthOld ? '一个月前' : '第一周'}和现在</small></div>
+    <header className="v8-me-sides-head"><div><h2>前后产出对照</h2><small>同类题目</small></div>
       <Segmented label="对照内容" items={[['writing', '写作'], ['speaking', '口语']] as const} value={side} onChange={setChosen} /></header>
     {!pair && <p className="v8-day-none">{side === 'writing' ? '同类题目还不到两篇' : '答辩还不到两次'}</p>}
     {pair && <div className="v8-me-pair v8-scroll">

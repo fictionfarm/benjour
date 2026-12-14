@@ -55,7 +55,7 @@ function ExampleRow({ example }: { example: Example }) {
       <ExampleFavorite example={example} />
       <button ref={editButton} type="button" className="btn3 quiet" onClick={() => { setDraft(example.text); setEditing(true) }}>改文字</button>
       {!example.translationZh && <button type="button" className="btn3 quiet" disabled={busy} aria-describedby={translation} onClick={() => void run(() => translateExample(example))}>{busy ? '正在翻译…' : '补翻译'}</button>}
-      {url ? <Link className="btn3 quiet" to={url}>回到原文</Link> : <span className="e7-line">{example.sourceRemoved ? '这本书已从书库删除，例句保留。' : '此出处的阅读页还没上线。'}</span>}
+      {url ? <Link className="btn3 quiet" to={url}>回到原文</Link> : <span className="e7-line">{example.sourceRemoved ? '原书已删除' : '原文页未上线'}</span>}
       <button ref={deleteButton} type="button" className="btn3 quiet" onClick={() => setRemoving(true)}>删除</button>
     </div>
     {removing && <div className="example3-confirm" role="group" aria-label="确认删除例句" onKeyDown={(event) => { if (event.key === 'Escape') { setRemoving(false); deleteButton.current?.focus() } }}>
@@ -155,7 +155,7 @@ export function ExamplesPage() {
             <span className="w8-row-main"><span lang="fr">{example.text}</span><small>{sourceLabel(example.sourceRef)}</small></span>
             {example.favorite && <span className="w8-row-star" data-on="" aria-hidden="true">★</span>}</button>
         </li>)}</ul>
-        {state && !visible.length && <p className="rd-empty">还没有符合筛选的例句。在阅读页划选后，可以收藏例句。</p>}
+        {state && !visible.length && <p className="rd-empty">没有例句。在阅读页划选句子即可收藏。</p>}
       </section>
       </div>
       {selected ? <section className="rd-detail surface e7-detail" aria-label="例句详情"><ul className="example3-list"><ExampleRow key={selected.exampleId} example={selected} /></ul></section>

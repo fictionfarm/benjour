@@ -19,7 +19,21 @@ html:root .app3 .v8-sheet .rd-settings select { height: 28px; padding: 0 26px 0 
 .v8-sheet .rd-settings .rd-settings-rows fieldset { padding: 2px 0; }
 html:root .app3 .v8-sheet .rd-settings .rd-settings-rows fieldset legend { color: var(--ink); font: 500 var(--t-meta)/1.45 var(--font-sans); }
 html:root .app3 .v8-sheet .rd-settings .rd-settings-rows fieldset p { font: 400 var(--t-meta)/1.45 var(--font-sans); }
-.v8-sheet .rd-settings-more { padding: 7px 0 2px; color: var(--muted); font: 400 var(--t-micro)/1.6 var(--font-sans); }
-.v8-sheet .rd-settings-more summary { font-size: var(--t-meta); }
+/* 发送给谁: a feature and its receiver on one line, the detail behind the caret. */
+.v8-sheet .rd-sends-item { padding: 0; }
+.v8-sheet .rd-sends-item > summary { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; list-style: none; cursor: default; color: var(--ink); font: 500 var(--t-meta)/1.45 var(--font-sans); }
+.v8-sheet .rd-sends-item > summary::-webkit-details-marker { display: none; }
+.v8-sheet .rd-sends-item > summary::before { content: '›'; flex: none; width: 8px; color: var(--faint); font-weight: 400; transition: transform 0.15s ease; }
+.v8-sheet .rd-sends-item[open] > summary::before { transform: rotate(90deg); }
+.v8-sheet .rd-sends-item > summary:focus-visible { outline: 2px solid var(--slate); outline-offset: 2px; border-radius: 6px; }
+.v8-sheet .rd-sends-to { margin-left: auto; color: var(--muted); font-weight: 400; font-size: var(--t-micro); text-align: right; }
+.v8-sheet .rd-sends-to[data-local] { color: var(--faint); }
+.v8-sheet .rd-sends-detail { padding: 0 0 8px 18px; color: var(--muted); font: 400 var(--t-micro)/1.6 var(--font-sans); }
+.v8-sheet .rd-sends-detail p { margin: 0 0 4px; }
+.v8-sheet .rd-sends-detail ul { margin: 0 0 4px; padding: 0; list-style: none; }
+.v8-sheet .rd-sends-detail li { margin: 0 0 4px; }
+.v8-sheet .rd-sends-detail b { margin-right: 6px; color: var(--ink); font-weight: 500; }
+.v8-sheet .rd-sends-never { margin: 0; padding: 8px 0 2px; color: var(--faint); font: 400 var(--t-micro)/1.6 var(--font-sans); }
+@media (prefers-reduced-motion: reduce) { .v8-sheet .rd-sends-item > summary::before { transition: none; } }
 .v8-sheet .rd-settings-restore { margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface); font: 400 var(--t-meta)/1.5 var(--font-sans); }
 @media (max-width: 720px) { .v8-sheet .rd-settings-columns { grid-template-columns: minmax(0, 1fr); } }

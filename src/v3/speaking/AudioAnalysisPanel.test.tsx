@@ -351,7 +351,8 @@ describe('page integration with learning records and settings', () => {
       recordAttempt: vi.fn(), flagItem: vi.fn(), saveSettings: vi.fn(), flush: vi.fn(), reload: vi.fn(),
     }}><SettingsPage /></RecordsContext.Provider>)
 
-    expect(await screen.findByText('录音分析')).toBeInTheDocument()
-    expect(screen.getByText(/录音分析用 Gemini，录音只在点「分析录音」时发送；口语考官选 Google 时.*对话结束后（考试口语在交卷后）自动发一次请求给 Gemini，同时得到评分、结构和发音与流利度/u)).toBeInTheDocument()
+    expect(await screen.findAllByText('录音分析')).toHaveLength(2)
+    expect(screen.getByText(/录音分析用 Gemini，录音只在点「分析录音」时发送/u)).toBeInTheDocument()
+    expect(screen.getByText(/（考试口语在交卷后）自动发一次请求给 Gemini，同时得到评分、结构和发音与流利度/u)).toBeInTheDocument()
   })
 })

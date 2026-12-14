@@ -48,7 +48,7 @@ describe('reading provider settings', () => {
     expect(screen.getByText('已找到密钥 · 起草和核对用两个不同模型')).toBeInTheDocument()
     expect(screen.getByText(/文稿发给 DeepSeek 出题/)).toBeInTheDocument()
   })
-  it('changes the main-line start level in 起点与目标; an archive without one shows A1', async () => {
+  it('changes the main-line start level in 学习起点; an archive without one shows A1', async () => {
     vi.spyOn(api.speakingApi, 'status').mockResolvedValue({ engine: { available: true }, models: [], download: null })
     vi.spyOn(api, 'codexStatus').mockResolvedValue({ reachable: false })
     vi.spyOn(api, 'readingProviderStatus').mockResolvedValue({ configured: true, model: 'deepseek-flash', message: '已找到密钥' })
@@ -58,7 +58,7 @@ describe('reading provider settings', () => {
       records: { ...records, settings }, recordMaterialAttempt: vi.fn(), recordAttempt: vi.fn(), recordFluency: vi.fn(), recordReading: vi.fn(), recordListening: vi.fn(), recordWriting: vi.fn(), recordSpeaking: vi.fn(), flagItem: vi.fn(), reload: vi.fn(), flush: vi.fn(), saveSettings: save,
     }}><SettingsPage /></RecordsContext.Provider>
     const { rerender } = render(page({}))
-    const records7 = screen.getByRole('region', { name: '起点与目标' })
+    const records7 = screen.getByRole('region', { name: '学习起点' })
     const group = within(records7).getByRole('radiogroup', { name: '主线起点' })
     expect(within(group).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['A1', 'A2', 'B1', 'B2'])
     expect(within(group).getByRole('radio', { name: 'A1' })).toBeChecked()
@@ -78,7 +78,8 @@ describe('reading provider settings', () => {
       records: { directory: '/tmp/settings-test', settings: { dailyMinutes: 35, reasoningEffort: 'medium', generationService: 'deepseek' as const }, attempts: [], flags: [], fluency: [], reading: [], listening: [], writing: [], speaking: [] },
       recordMaterialAttempt: vi.fn(), recordAttempt: vi.fn(), recordFluency: vi.fn(), recordReading: vi.fn(), recordListening: vi.fn(), recordWriting: vi.fn(), recordSpeaking: vi.fn(), flagItem: vi.fn(), reload: vi.fn(), flush: vi.fn(), saveSettings: save,
     }}><SettingsPage /></RecordsContext.Provider>)
-    expect(screen.getByText('划词翻译与段落讲解')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'AI 服务' })).getByText('划词翻译与段落讲解')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '发送给谁' })).getByText('划词翻译与段落讲解')).toBeInTheDocument()
     expect(screen.getByText('DeepSeek flash')).toBeInTheDocument()
     expect(screen.getByText('出题、批改与重新讲解')).toBeInTheDocument()
     expect(screen.getByText(/DeepSeek 再只看节目名和候选题做一遍盲猜筛选/)).toBeInTheDocument()
@@ -355,11 +356,11 @@ describe('语音与朗读: this Mac or Google', () => {
     const examiner = screen.getByRole('radiogroup', { name: '口语考官' })
     expect(within(examiner).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['只录音', 'Google'])
     expect(within(examiner).getByRole('radio', { name: '只录音' })).toBeChecked()
-    expect(screen.getByText('考试口语和口语答辩照旧在本机录音，没有实时考官')).toBeInTheDocument()
+    expect(screen.getByText('考试口语和口语答辩只在本机录音')).toBeInTheDocument()
     await userEvent.setup().click(within(examiner).getByRole('radio', { name: 'Google' }))
     expect(save).toHaveBeenLastCalledWith({ oralExaminerService: 'google' })
     rerender({ oralExaminerService: 'google' })
-    expect(screen.getByText('gemini-4-live · 考试口语和口语答辩时你的实时语音、考官指令（含题目和材料）和对话后带录音的考官评分发给 Google')).toBeInTheDocument()
+    expect(screen.getByText('gemini-4-live · 实时对话，结束后评分；语音、题目与材料、整场录音发给 Google')).toBeInTheDocument()
   })
 
   it('Google stays offered without a Gemini key, and its row says the key is missing once chosen', async () => {

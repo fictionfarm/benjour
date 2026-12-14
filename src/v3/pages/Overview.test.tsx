@@ -87,7 +87,7 @@ describe('my fluency records', () => {
   it('lists only practiced days within the last fourteen calendar days', () => {
     open('me', { fluency: [conjugation(20), conjugation(7), conjugation(6), shadow] })
     fireEvent.click(screen.getByRole('tab', { name: '说' }))
-    const list = screen.getByText('最近 14 天的变位速答').nextElementSibling as HTMLElement
+    const list = screen.getByRole('heading', { name: '变位速答 · 近 14 天' }).nextElementSibling as HTMLElement
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     expect(list).toHaveTextContent('2026-10-20')
     expect(list).toHaveTextContent('2026-10-07')
@@ -98,7 +98,7 @@ describe('my fluency records', () => {
   it('shows the empty message when there are no recent conjugations', () => {
     open('me', { fluency: [conjugation(6), shadow] })
     fireEvent.click(screen.getByRole('tab', { name: '说' }))
-    expect(screen.getByText('最近 14 天还没有做变位速答。')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '变位速答 · 近 14 天' }).nextElementSibling).toHaveTextContent('还没有记录。')
     fireEvent.click(screen.getByRole('tab', { name: '读' }))
     expect(screen.getByText('最近 14 天还没有阅读记录。')).toBeInTheDocument()
   })
@@ -107,7 +107,7 @@ describe('my fluency records', () => {
     open('me', { fluency: [{ ...conjugation(20), correct: false }], reading: [reading] })
     // 语法 by day sits beside the missed questions, under 错题.
     fireEvent.click(screen.getByRole('tab', { name: '错题' }))
-    expect(screen.getByRole('heading', { name: '语法与变位 · 每天' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '语言聚焦 · 每天' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '最近答错的语法题' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: '说' }))
     const mistakes = document.querySelector('.conjugation3-missed')!.parentElement as HTMLElement

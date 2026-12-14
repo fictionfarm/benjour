@@ -140,7 +140,7 @@ export function FileCard({ file, choice, usable, checkModel, modelName, onClose,
           title={kindRefusal(kind)} onClick={() => void make(kind)}>做成{NAMES[kind]}</button>)}
       </div>
       {blocked ? <p className="ai-file-note">{blocked}</p>
-        : <p className="ai-file-note">用 {modelName} 整理，只这一次；导入后先告诉你会发送什么。{kindRefusal('magazine') ? ' EPUB 只能做成书。' : ''}</p>}
+        : <p className="ai-file-note">用 {modelName} 整理这一次；发送前先列出内容。{kindRefusal('magazine') ? ' EPUB 只能做成书。' : ''}</p>}
     </>}
     {flow.step === 'importing' && <p className="ai-file-note" role="status">正在导入…</p>}
     {flow.step === 'reading' && <div className="ai-file-row">
