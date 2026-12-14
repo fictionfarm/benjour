@@ -102,19 +102,4 @@ final class TrafficLightLayoutTests: XCTestCase {
     XCTAssertTrue(hidden.contains("root.dataset.nativeTraffic = 'hidden'"))
     XCTAssertTrue(hidden.contains("'--traffic-right', '0.0px'"))
   }
-
-  func testPageZoomGrowsWithTheWindowAndIsCapped() {
-    XCTAssertEqual(TrafficLightLayout.pageZoom(for: CGSize(width: 1040, height: 700)), 1)
-    XCTAssertEqual(TrafficLightLayout.pageZoom(for: CGSize(width: 1280, height: 800)), 1)
-    XCTAssertEqual(TrafficLightLayout.pageZoom(for: CGSize(width: 1728, height: 1080)), 1.2, accuracy: 0.051)
-    XCTAssertEqual(TrafficLightLayout.pageZoom(for: CGSize(width: 1728, height: 700)), 1)
-    XCTAssertEqual(TrafficLightLayout.pageZoom(for: CGSize(width: 3840, height: 2160)), 1.3)
-  }
-
-  func testMeasurementsAreDividedByThePageZoom() {
-    let metrics = TrafficLightMetrics(frames: [CGRect(x: 20, y: 20, width: 12, height: 12), CGRect(x: 40, y: 20, width: 12, height: 12), CGRect(x: 60, y: 20, width: 12, height: 12)], titlebarHeight: 60)
-    let script = TrafficLightLayout.script(metrics: metrics, zoom: 1.2)
-    XCTAssertTrue(script.contains("'--titlebar-height', '50.0px'"))
-    XCTAssertTrue(script.contains("'--traffic-right', '60.0px'"))
-  }
 }

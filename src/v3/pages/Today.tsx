@@ -31,6 +31,7 @@ import { Empty } from '@/v3/ui/Empty'
 import { PushDeck } from '@/v3/ui/PushDeck'
 import { SpeakButton } from '@/v3/ui/SpeakButton'
 import { WordPopover } from '@/v3/ui/WordPopover'
+import { QuickConjugation } from './TodayQuick'
 import './today8.css'
 import { SettingsLink } from '../shell/settingsLink'
 
@@ -140,6 +141,8 @@ export function TodayPage() {
           : <Session plan={plan} mode={title === '今天' ? undefined : title} firstDay={firstDay} skipped={position.units.filter((unit) => unit.skipped).length} settled={settled ? () => setLines(false) : undefined} />}
         {/* After the main line the card itself holds the day's reading and listening. */}
         {!after && <Continue records={records} imported={plan.importedLiterature} daily={daily} cahiers={cahiers} radio={radio} />}
+        {/* The room left under them: one conjugation at a time, answered in place. */}
+        {!after && current && <QuickConjugation records={records} today={today} level={levelOf(current.bookId)} />}
       </div>
       <aside className="v8-today-rail" aria-label="节奏与复利">
         {pig && records && <Rhythm pig={pig} records={records} today={today} />}

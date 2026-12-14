@@ -16,6 +16,7 @@ import { QuickLookup } from '@/v3/reference/QuickLookup'
 import { archiveAt } from '@/v3/shell/navigation'
 import { unitStepLinks } from '@/v3/textbook/unitStepLinks'
 import { Segmented } from '@/v3/ui/Segmented'
+import { QuickConjugation } from './TodayQuick'
 import './practice8.css'
 
 /* 练习: what you choose to practise, apart from today's session. The entry's tabs are 语法与错题 · 流利度 ·
@@ -116,7 +117,10 @@ export function PracticeFluencyPage() {
   const scope = plan.model?.current
   const chunkPlan = scope ? planChunks({ chunks: plan.chunks, records: records.fluency, today: plan.today, scope: { ...scope, studiedUnits: plan.position.units.filter((unit) => unit.complete), decisions: records.pruning } }) : undefined
   const chunkCounts = chunkPlan ? chunkRoundCounts(chunkPlan.items, records.fluency, plan.today) : undefined
-  const days = dailyFluency(records.fluency).filter((day) => day.total > 0)
+  const fortnight = dailyFluency(records.fluency).reverse()
+  const days = fortnight.filter((day) => day.total > 0)
+  const peak = Math.max(1, ...days.map((day) => day.total))
+  const seconds = days.reduce((sum, day) => sum + day.seconds * day.total, 0) / Math.max(1, days.reduce((sum, day) => sum + day.total, 0))
   const answered = days.reduce((sum, day) => sum + day.total, 0)
   const accuracy = answered ? Math.round(days.reduce((sum, day) => sum + day.accuracy * day.total, 0) / answered * 100) : undefined
   const missed = missedConjugations(records.fluency)
@@ -127,13 +131,27 @@ export function PracticeFluencyPage() {
     <h1 className="sr-only">流利度</h1>
     <QuickLookup wide />
     <div className="v8-split2">
+      <div className="v8-practice-left">
       <section className="v8-hub v8-scroll" aria-label="流利度练习"><ul>
-        <Start to="/fluency?mode=conjugation" name="变位速答" tag="开始" tone="slate" meta={accuracy === undefined ? '10 题计时' : `10 题计时 · 近 14 天 ${answered} 题 · 正确率 ${accuracy}%`} />
+        <Start to="/fluency?mode=conjugation" name="变位速答" tag="开始" tone="slate" meta="10 题计时" />
         <Start to="/fluency?mode=chunks" name="语块回想" tag={chunkCounts && chunkCounts.due > 0 ? `到期 ${chunkCounts.due}` : '开始'} tone={chunkCounts && chunkCounts.due > 0 ? 'oat' : undefined} meta={chunkCounts && chunkCountLabel(chunkCounts)} />
         <Start to="/fluency?mode=shadow" name="跟读" tag="开始" meta={count('shadow') > 0 ? `逐句跟读 · 练过 ${count('shadow')} 次` : '逐句跟读'} />
         <Start to="/fluency?mode=reread" name="重复朗读" tag="开始" meta={best > 0 ? `三遍计时 · 最好每分钟 ${Math.round(best)} 词` : '三遍计时'} />
         <Start to="/retell" name="4 / 3 / 2 限时复述" tag="开始" meta={retell?.kind === 'retell' ? `上次 ${localDate(retell.at)} · ${retell.rounds.map(durationLabel).join(' / ')}` : '4 分钟 → 3 分钟 → 2 分钟'} />
       </ul></section>
+      {/* Under the five rounds: a sheet of conjugations answered in place, as many lines as the room holds. */}
+      <QuickConjugation records={records} today={plan.today} level={scope?.level ?? 'A1'} from="practice" />
+      {/* Under the five rounds: the last two weeks of conjugation, a bar a day (answered, and how many right). */}
+      {answered > 0 && <section className="v8-zone v8-fluency-days" aria-label="近 14 天变位">
+        <h2 className="v8-zone-title"><span>近 14 天变位</span><span>{answered} 题 · 正确率 {accuracy}% · 每题 {seconds.toFixed(1)} 秒</span></h2>
+        <ol>{fortnight.map((day) => <li key={day.day} data-today={day.day === plan.today || undefined}
+          aria-label={`${Number(day.day.slice(5, 7))} 月 ${Number(day.day.slice(8))} 日，${day.total > 0 ? `${day.total} 题对 ${day.right}` : '没练'}`}>
+          <span className="v8-fluency-bar" aria-hidden="true">{day.total > 0 && <i style={{ height: `${Math.max(8, day.total / peak * 100)}%` }}><b style={{ height: `${day.right / day.total * 100}%` }} /></i>}</span>
+          <small aria-hidden="true">{day.total > 0 ? day.total : ''}</small>
+          <span className="v8-fluency-day" aria-hidden="true">{Number(day.day.slice(8))}</span>
+        </li>)}</ol>
+      </section>}
+      </div>
       <aside className="v8-zone v8-practice-side" aria-label="答错的变位">
         <h2 className="v8-zone-title"><span>答错的变位</span>{missed.length > 0 && <Link to="/fluency?mode=conjugation&focus=missed">专门练这些 ›</Link>}</h2>
         {missed.length === 0 ? <p className="v8-practice-none">没有答错的变位</p> : <ul className="v8-practice-rows v8-scroll">{missed.map((cell) => <li key={cellKey(cell)}>

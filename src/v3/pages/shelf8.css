@@ -2,8 +2,7 @@
    whole shelf as covers; right, what is inside the chosen cover. Only the two lists scroll. */
 .v8-shelf-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .v8-shelf-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 332px; gap: 16px; }
-/* The covers grow with the shelf's own width (cqi), so a wide window shows larger books, not a small row in a corner. */
-.v8-shelf-left { container: shelf-left / inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.v8-shelf-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 
 /* The one being read. */
 .v8-ribbon { flex: none; display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
@@ -15,7 +14,7 @@
 .v8-ribbon-progress .v8-bar { flex: 1; }
 
 /* The shelf's covers. */
-.v8-covers { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 17cqi, 216px), 1fr)); gap: 16px 14px; align-content: start; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto; scrollbar-width: none; }
+.v8-covers { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 16px 14px; align-content: start; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto; scrollbar-width: none; }
 .v8-covers > li { min-width: 0; }
 .v8-cover-pick { all: unset; position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; width: 100%; min-width: 0; padding: 8px; border-radius: 12px; cursor: default; transition: background-color 150ms ease, box-shadow 180ms ease; --motion-hover: var(--surface); }
 .v8-cover-pick:hover { background: var(--surface); }
@@ -27,7 +26,7 @@ html:root .v8-cover-pick[aria-pressed='true'] { background: #fff; box-shadow: va
 /* A drawn cover (no picture of the real one) already prints the title: under it only the facts are shown.
    The title stays in the button's name. */
 .v8-cover-pick:has(.rd-cover[data-kind='book']:not([data-image])) .v8-cover-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.v8-shelf[data-kind='cahiers'] .v8-covers { grid-template-columns: repeat(auto-fill, minmax(clamp(118px, 13.5cqi, 176px), 1fr)); }
+.v8-shelf[data-kind='cahiers'] .v8-covers { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 
 /* What is inside the chosen cover. */
 .v8-shelf-preview { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; padding: 15px 16px; overflow: hidden; }
