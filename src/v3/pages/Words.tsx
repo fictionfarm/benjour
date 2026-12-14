@@ -141,7 +141,7 @@ export function WordsPage() {
     <div className="rd-split">
       <div className="v8-md-list">
       <div className="v8-md-filters">
-        <label className="rd-search"><MagnifyingGlass size={14} aria-hidden="true" /><input type="search" aria-label="搜索词汇" value={search} onChange={(event) => { setSearch(event.target.value); resetSelection() }} placeholder="法语或中文" /></label>
+        <label className="rd-search"><MagnifyingGlass size={14} aria-hidden="true" /><input className="v8-plain" type="search" aria-label="搜索词汇" value={search} onChange={(event) => { setSearch(event.target.value); resetSelection() }} placeholder="法语或中文" /></label>
         <button type="button" className="btn3 small" aria-pressed={tab === 'starred'} onClick={() => { setTab(tab === 'starred' ? 'all' : 'starred'); resetSelection() }}>只看星标</button>
         <select aria-label="筛选" value={filter} onChange={(event) => { setFilter(event.target.value); resetSelection() }}>{[['all', '全部词性'], ['verb', '动词'], ['noun', '名词'], ['phrase', '短语'], ['zh', '中文词条']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         <select aria-label="排序" value={sort} onChange={(event) => { setSort(event.target.value); resetSelection() }}><option value="recent">最近添加</option><option value="alphabetical">字母顺序</option></select>
@@ -165,7 +165,7 @@ export function WordsPage() {
             <p className="w7-actions"><button className="btn3 primary" type="button" data-motion-busy={importing.busy} data-motion-done={Boolean(importing.report && !importing.busy && !importing.error && !importing.cancelled && !importing.retry)} disabled={!file || importing.busy} onClick={() => { if (file) void importing.start(file) }}>{importing.busy ? '正在导入…' : '导入'}</button>
             {importing.busy && <button type="button" className="btn3" onClick={importing.cancel}>取消导入</button>}
             {!importing.busy && importing.retry && <button type="button" className="btn3" onClick={() => void importing.retryImport()}>{importing.cancelled || importing.error ? '继续未完成的批次' : '重试失败的批次'}</button>}</p>
-          </div><p className="w7-line">点「导入」后，单词和去水印后的前 300 字释义会交给 DeepSeek 整理，其余内容留在本机。以前导入但未手动修改的内容会更新；手动编辑和星标会保留。</p>
+          </div><p className="w7-line">单词和释义的前 300 字（去水印后）发给 DeepSeek 整理，其余留在本机。没手动改过的旧词条会更新，手动编辑和星标保留。</p>
           <p className="w7-progress" role="status" aria-label="导入进度">
             {importing.busy && (importing.progress?.batch ? `正在整理第 ${importing.progress.batch} 批 / 共 ${importing.progress.totalBatches} 批。` : '正在准备导入…')}
             {importing.cancelled && '已取消，已保存的内容会保留。'}

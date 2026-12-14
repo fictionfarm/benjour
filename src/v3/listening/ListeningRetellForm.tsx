@@ -31,7 +31,7 @@ export function ListeningRetellForm({ draft, ready, machine, comparison = true, 
     {preparation}
     <RecordingTurn maximum={240} take={take} onTake={setTake} transcript={text} onTranscript={setText} onActivity={setActive}
       typed={typed} beforeStart={() => player.pause()} onType={() => { setTyped(true); setActive(false) }} label="复述" inputLabel="直接输入复述" />
-    <p className="note3">{!comparison ? '这组没有核对过的复述要点，复述只保存，不对照。' : machine ? '机器转写没有可靠原文要点，这次只保存复述文字，不作内容判断。' : '提交后在后台对照要点，交卷后才显示反馈。不打分，不评发音。'}</p>
+    <p className="note3">{!comparison ? '这组没有核对过的复述要点，复述只保存，不对照。' : machine ? '机器转写没有可靠要点，复述只保存，不对照。' : '交卷后显示要点对照，不打分。'}</p>
     {error && <p role="alert" className="error3">{error}</p>}
     </ScrollArea>
     <div className="page5-footer listening5-retell-actions">

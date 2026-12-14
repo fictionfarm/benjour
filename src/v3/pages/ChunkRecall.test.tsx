@@ -165,11 +165,11 @@ it('shows only this round’s due/new counts and textbook/unit provenance, stabl
     ms: 1000, limitMs: 6250, at: '2020-01-01T12:00:00Z', sessionId: 'old' })
   const { user } = open({ records })
   // The round's counts sit in the rail beside the card.
-  expect(document.querySelector('.v8-rail-note')).toHaveTextContent('第 1 / 3 个 · 到期 1 · 新 2')
+  expect(document.querySelector('.v8-rail-note')).toHaveTextContent(/^到期 1 · 新 2$/)
   expect(screen.getByLabelText('语块出处')).toHaveTextContent("L'atelier A1 · 第 0 单元")
   expect(screen.getByLabelText('语块出处')).not.toHaveTextContent(/p\.|第.*页/)
   await user.keyboard(chunks[0].fr + '{Enter}')
   expect(screen.getByRole('button', { name: '下一张' })).toHaveFocus()
   await user.keyboard('{Enter}')
-  expect(document.querySelector('.v8-rail-note')).toHaveTextContent('第 2 / 3 个 · 到期 1 · 新 2')
+  expect(document.querySelector('.v8-rail-note')).toHaveTextContent(/^到期 1 · 新 2$/)
 })

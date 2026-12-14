@@ -20,7 +20,6 @@ import { clockLabel } from '../learn/speaking'
 import { useRecords } from '../learn/recordsContext'
 import { recordId } from '../learn/outbox'
 import type { AudioAnalysis, AudioAnalysisMode, ConjugationRecord, FluencyInput, FluencyRecord, LearnRecords, RereadRecord } from '../learn/types'
-import { AudioPlayback } from '../speaking/AudioPlayback'
 import { RecordingPlayButton } from '../speaking/RecordingPlayButton'
 import { AudioAnalysisResult } from '../speaking/AudioAnalysisPanel'
 import { SettingsLink } from '../shell/settingsLink'
@@ -334,7 +333,6 @@ function Conjugation({ history, sessionId, level, persist, onDone, focusMissed, 
     <div className="v8-drill-split">
     <Panel tone="oat" className="card3 session5-card" aria-label="变位速答">
       <ScrollArea className="session5-scroll" label="变位速答内容">
-      <p className="v8-kicker"><span className="v8-tag" data-tone="slate">变位速答</span>{before && <span>上次平均每题 {secondsLabel(before.seconds)} 秒</span>}</p>
       <form id="fluency-form" className="form3" onSubmit={(event) => { event.preventDefault(); submit() }}>
         <p className="what fluency3-question"><span lang="fr">{subjectOf(cell)} · {cell.verb}</span> · {TENSE_LABELS[cell.tense]}</p>
         <label className="ask" htmlFor="fluency-answer">{cell.tense === 'impératif présent' ? '写出命令式（不写主语）' : '写出主语＋变位'}</label>
@@ -357,12 +355,12 @@ function Conjugation({ history, sessionId, level, persist, onDone, focusMissed, 
     </Panel>
     <aside className="v8-rail" aria-label="本轮">
       <section className="v8-zone">
-        <p className="v8-zone-title">反应计时<span>{answered} / 10 题</span></p>
+        <p className="v8-zone-title">反应计时{before && <span>上次平均 {secondsLabel(before.seconds)} 秒</span>}</p>
         <p className="v8-clock">{last ? secondsLabel(last.ms / 1000) : '0.0'}<small> 秒</small></p>
         <ol className="v8-dots" aria-label={`已答 ${answered} 题，共 10 题`}>
           {Array.from({ length: 10 }, (_, at) => <li key={at} data-state={marks[at] ? marks[at].correct ? 'right' : 'wrong' : at === marks.length && !result ? 'now' : 'todo'} />)}
         </ol>
-        {marks.length > 0 && <p className="v8-rail-note">本轮平均每题 {secondsLabel(round.seconds)} 秒 · 答对 {round.right} / {round.total}</p>}
+        {marks.length > 0 && <p className="v8-rail-note">平均 {secondsLabel(round.seconds)} 秒 · 答对 {round.right} / {round.total}</p>}
       </section>
       {marks.length > 0 && <section className="v8-zone" data-fill>
         <p className="v8-zone-title">本轮动词</p>
@@ -430,23 +428,24 @@ function SpeechButton({ text, speed = 1, label, afterPlay, autoPlay = false, spe
   return <>
     <button type="button" className="btn3" disabled={busy} onClick={() => {
       if (playing) { stop(); setPlaying(false) } else void play()
-    }}>{busy ? '正在准备朗读…' : playing ? '停止播放' : label}</button>
-    {error && <p className="error3" role="alert">朗读失败：{error} 可以继续练习。</p>}
+    }}>{busy ? '准备中…' : playing ? '停止' : label}</button>
+    {error && <p className="error3" role="alert">朗读失败：{error}</p>}
   </>
 }
 
 /** Recording while shadowing: record, stop, record again and play back. The analysis comes on the summary page. */
 function ShadowRecorder({ index, take, onTake }: { index: number; take?: TimedTake; onTake: (take: TimedTake) => void }) {
   const timer = useTimedRecording(60, onTake, 30_000)
-  return <div className="fluency3-recording">
+  // One row: the take's play button (the summary's own), the record button, and the state beside it.
+  return <div className="fluency3-recording fluency8-take">
     <div className="row3">
-      {timer.running ? <button type="button" className="btn3" onClick={() => void timer.stop()}>停止录音</button>
+      {take?.audio && !timer.running && <RecordingPlayButton blob={take.audio.playback} label={`回放第 ${index + 1} 句跟读`} />}
+      {timer.running ? <button type="button" className="btn3" data-recording="" onClick={() => void timer.stop()}>停止录音</button>
         : <button type="button" className="btn3" disabled={timer.busy} onClick={() => void timer.start(true)}>{timer.busy ? '正在打开麦克风…' : take ? '重录本句' : '录音跟读'}</button>}
-      {timer.running && <span className="note3" role="status">录音中 · {clockLabel(Math.floor(timer.seconds))}</span>}
-      {!timer.running && !take && <span className="note3">录音可选，只在本次练习中保留。</span>}
+      {timer.running && <span className="note3 fluency8-live" role="status">录音中 · {clockLabel(Math.floor(timer.seconds))}</span>}
+      {!timer.running && !take && <span className="note3">录音不保存</span>}
     </div>
     {timer.error && <p className="error3" role="alert">{timer.error}</p>}
-    {take?.audio && !timer.running && <AudioPlayback blob={take.audio.playback} label={`回放第 ${index + 1} 句跟读`} />}
   </div>
 }
 
@@ -478,9 +477,9 @@ function Shadow({ text, sessionId, takes, onTake, persist, onDone }: {
     <Workspace fitAside label="跟读原句" asideLabel="跟读提示" aside={null} footer={<>
     <div className="row3">
       <SpeechButton key={index} text={text.sentences[index]} speed={speed} label="重听" autoPlay afterPlay={focusNext} speak={speech.load} onPlaying={prepareNext} />
-      <label className="row3">速度
+      <label className="row3">
         <select aria-label="朗读速度" value={speed} onChange={(event) => { speech.clear(); setSpeed(Number(event.target.value)) }}>
-          <option value={0.85}>0.85 倍</option><option value={1}>1 倍</option>
+          <option value={0.85}>0.85 倍速</option><option value={1}>1 倍速</option>
         </select>
       </label>
       <button type="button" className="btn3" aria-pressed={hidden} onClick={() => { setHidden(!hidden); nextButton.current?.focus() }}>{hidden ? '显示文字' : '盖住文字'}</button>
@@ -489,7 +488,7 @@ function Shadow({ text, sessionId, takes, onTake, persist, onDone }: {
       <button ref={nextButton} type="button" className="btn3 primary" onClick={next}
         onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault() }}>{index + 1 < text.sentences.length ? '下一句' : '完成跟读'}</button>
     </p>
-    </>}>    <p className="v8-kicker"><span className="v8-tag" data-tone="mauve">跟读</span><span>{text.level} · {text.titleZh} · {index + 1} / {text.sentences.length}</span></p>
+    </>}>    <p className="v8-kicker"><span>{text.level} · {text.titleZh}</span></p>
     <div className="fluency3-sentence">
       <p className="prompt3" lang="fr" style={{ visibility: hidden ? 'hidden' : undefined }} aria-hidden={hidden}>{text.sentences[index]}</p>
       {hidden && <p className="note3 fluency3-covered">文字已盖住</p>}
@@ -499,17 +498,22 @@ function Shadow({ text, sessionId, takes, onTake, persist, onDone }: {
   </>
 }
 
-function ReadingTimes({ records, previous }: { records: RereadRecord[]; previous: RereadRecord[] }) {
+/** The passes of one text and their times. While reading (`slots`), the passes still to come hold their place
+    with a dash, and a recorded pass carries its play button. */
+function ReadingTimes({ records, previous, slots = 0, takes }: { records: RereadRecord[]; previous: RereadRecord[]; slots?: number; takes?: Partial<Record<number, TimedTake>> }) {
   return <ul className="days3 fluency3-times">
     {records.map((record, index) => {
       const last = previous.find((r) => r.rep === record.rep)
       const difference = (seconds: number) => `${Math.abs(record.seconds - seconds).toFixed(1)} 秒${record.seconds < seconds ? '更快' : record.seconds > seconds ? '更慢' : '，用时相同'}`
-      return <li key={record.rep}>
+      const blob = takes?.[record.rep]?.audio?.playback
+      return <li key={record.rep} data-take={blob ? '' : undefined}>
+        {blob && <RecordingPlayButton blob={blob} label={`回放第 ${record.rep} 遍朗读`} />}
         <span>第 {record.rep} 遍：{secondsLabel(record.seconds)} 秒 · 每分钟 {Math.round(wordsPerMinute(record.words, record.seconds))} 词</span>
         {index > 0 && <small className="note3">与第 1 遍相比：{difference(records[0].seconds)}{index > 1 && `；与上一遍相比：${difference(records[index - 1].seconds)}`}</small>}
         {last && <small className="note3">上次读这篇第 {record.rep} 遍 {secondsLabel(last.seconds)} 秒；这次 {difference(last.seconds)}</small>}
       </li>
     })}
+    {Array.from({ length: Math.max(0, slots - records.length) }, (_, at) => <li key={`todo-${at}`} data-todo=""><span>第 {records.length + at + 1} 遍</span><span aria-hidden="true">—</span></li>)}
   </ul>
 }
 
@@ -539,7 +543,6 @@ function Reread({ text, sessionId, history, takes, onTake, persist, onDone }: {
   }, [onTake, persist, sessionId, text.id, words])
   const recorder = useTimedRecording(300, handleRecorded, 30_000)
   const isRunning = running || recorder.running
-  const hasTakes = Object.values(takes).some((take) => Boolean(take?.audio))
   useEffect(() => { action.current?.focus() }, [])
   useEffect(() => {
     if (!running) return
@@ -571,32 +574,21 @@ function Reread({ text, sessionId, history, takes, onTake, persist, onDone }: {
   }
   return <>
     <PageHead title="重复朗读" hideTitle />
-    <Workspace fitAside label="朗读原文" asideLabel="朗读记录" aside={<><h2>本轮三遍<span className="v8-tag">{reads.length} / 3</span></h2><div aria-live="polite"><ReadingTimes records={reads} previous={previousRereads(history, text.id, sessionId)} /></div></>} footer={<>
+    <Workspace fitAside label="朗读原文" asideLabel="朗读记录" aside={<><h2>用时</h2><div aria-live="polite"><ReadingTimes records={reads} previous={previousRereads(history, text.id, sessionId)} slots={3} takes={isRunning ? undefined : takes} /></div></>} footer={<>
     <div className="row3">
       {!isRunning && <SpeechButton text={fullText} label="听示范" />}
-      {reads.length < 3 && <label className="row3"><input type="checkbox" checked={record} disabled={isRunning || recorder.busy} onChange={(event) => setRecord(event.target.checked)} /> 录音，方便回放和分析</label>}
+      {reads.length < 3 && <label className="row3"><input type="checkbox" aria-label="录音，方便回放和分析" checked={record} disabled={isRunning || recorder.busy} onChange={(event) => setRecord(event.target.checked)} /> 录音</label>}
       {reads.length < 3 && <button ref={action} type="button" className="btn3 primary" disabled={recorder.busy} onClick={toggle}
         onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault() }}>{isRunning ? '读完了' : recorder.busy ? '正在打开麦克风…' : '开始计时'}</button>}
       {isRunning && <span className="fluency3-timer" role="timer" aria-label="本遍用时">{secondsLabel(recorder.running ? recorder.seconds : seconds)} 秒</span>}
     </div>
-    {reads.length > 0 && !isRunning && <p className="next3"><button ref={finish} type="button" className={`btn3${reads.length === 3 ? ' primary' : ''}`} onClick={onDone}>完成朗读，看小结</button></p>}
-    </>}>    <p className="v8-kicker"><span className="v8-tag" data-tone="mauve">重复朗读</span><span>{text.level} · {text.titleZh} · {words} 词</span></p>
+    {reads.length > 0 && !isRunning && <p className="next3"><button ref={finish} type="button" className={`btn3${reads.length === 3 ? ' primary' : ''}`} aria-label="完成朗读，看小结" onClick={onDone}>看小结</button></p>}
+    </>}>    <p className="v8-kicker"><span>{text.level} · {text.titleZh} · {words} 词</span></p>
     <article className="fluency3-text" lang="fr">
       <h2>{text.titleFr}</h2>
       <p>{fullText}</p>
     </article>
     {recorder.error && <p className="error3" role="alert">{recorder.error}</p>}
-    {hasTakes && !isRunning && <div className="fluency3-recording">
-      <h3>本次朗读录音</h3>
-      {[1, 2, 3].map((rep) => {
-        const take = takes[rep]
-        if (!take?.audio) return null
-        return <div key={rep}>
-          <p className="note3">第 {rep} 遍</p>
-          <AudioPlayback blob={take.audio.playback} label={`回放第 ${rep} 遍朗读`} />
-        </div>
-      })}
-    </div>}
 </Workspace>
   </>
 }

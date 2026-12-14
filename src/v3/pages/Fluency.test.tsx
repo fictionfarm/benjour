@@ -173,8 +173,9 @@ describe('fluency components (DOM simulation, not browser acceptance)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('语音模型缺失')
     expect(screen.getByRole('button', { name: '重听' })).toBeEnabled()
     await user.keyboard('{Enter}')
-    // The toolbar's step and the line over the sentence both count it.
-    expect(document.querySelector('.v8-kicker')).toHaveTextContent(/2 \/ 7/)
+    // The toolbar's step counts the sentences; the line over the sentence names the text and does not count again.
+    expect(document.querySelector('.fluency3-sentence')).toHaveTextContent(fluency.TEXTS[0].sentences[1])
+    expect(document.querySelector('.v8-kicker')).not.toHaveTextContent(/\d \/ \d/)
   })
 
   it('autoplays each sentence once in StrictMode, supports replay and stops the previous audio', async () => {

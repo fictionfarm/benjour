@@ -14,9 +14,9 @@ export function ListeningPreparation({ effort, progress, onListenOnly }: {
   const expected = progress?.estimatedSeconds ?? listeningPreparationSeconds(progress?.reasoningEffort ?? effort)
   const slow = seconds > expected * 2
   return <div>
-    <p role="status">{progress ? LISTENING_PREPARATION_STAGES[progress.stage] : '正在准备题目'}…按当前推理强度，预计约 {Math.max(1, Math.round(expected / 60))} 分钟。可以先播放第一遍。</p>
+    <p role="status">{progress ? LISTENING_PREPARATION_STAGES[progress.stage] : '正在准备题目'}…预计约 {Math.max(1, Math.round(expected / 60))} 分钟</p>
     <p className="note3" role="timer" aria-label="出题已等待时间">已等待 {seconds} 秒</p>
-    {slow && <><p role="status">比平常慢，可以继续等，也可以先只听。</p>
+    {slow && <><p role="status">比平常慢</p>
       <button type="button" className="btn3 quiet" onClick={onListenOnly}>先只听</button></>}
   </div>
 }

@@ -86,20 +86,19 @@ export function PracticePage() {
     <QuickLookup wide />
     <div className="v8-practice-bar">
       <Segmented label="等级" items={levels.map((value) => [value, value] as const)} value={level} onChange={setChosen} />
-      {wrong.length > 0 && <Link className="btn3 primary small" to="/session?source=mistakes&from=practice">重做答错的 {wrong.length} 题</Link>}
     </div>
     <div className="v8-split2">
       <section className="v8-hub v8-scroll" aria-label={`${level} 语法点`}><ul>{POINTS.filter((item) => item.level === level).map((item) => {
         const entry = progress.get(item.key)
         return <Start key={item.key} id={`point-${item.key}`} current={item.key === point} name={item.label}
           to={entry ? `/session?${new URLSearchParams({ source: 'point', point: item.key })}` : undefined}
-          meta={entry ? `${item.level} · 共 ${entry.total} 题 · 做过 ${entry.seen} · 稳定 ${entry.steady}` : library.ready ? `${item.level} · 还没有题` : `${item.level} · 正在读取题目…`}
+          meta={entry ? `${entry.total} 题${entry.seen > 0 ? ` · 做过 ${entry.seen} · 稳定 ${entry.steady}` : ''}` : library.ready ? '还没有题' : '正在读取…'}
           tag={!entry ? undefined : entry.due > 0 ? `到期 ${entry.due}` : entry.steady === entry.total ? '稳固' : entry.seen > 0 ? '继续' : '开始'}
           tone={!entry ? undefined : entry.due > 0 ? 'slate' : entry.steady === entry.total ? 'sage' : undefined} />
       })}</ul></section>
-      <aside className="v8-zone v8-practice-side" aria-label="待重做错题">
-        <h2 className="v8-zone-title"><span>待重做错题</span>{wrong.length > 0 && <span className="v8-tag" data-tone="rose">{wrong.length} 题</span>}</h2>
-        {wrong.length === 0 ? <p className="v8-practice-none">没有待重做的题</p> : <ul className="v8-practice-rows v8-scroll">{wrong.filter((entry) => items.has(entry.itemId)).slice(0, 30).map((entry) => {
+      <aside className="v8-zone v8-practice-side" aria-label="答错的题">
+        <h2 className="v8-zone-title"><span>答错的题</span>{wrong.length > 0 && <Link className="btn3 primary small" to="/session?source=mistakes&from=practice" aria-label={`重做答错的 ${wrong.length} 题`}>重做 {wrong.length} 题</Link>}</h2>
+        {wrong.length === 0 ? <p className="v8-practice-none">没有答错的题</p> : <ul className="v8-practice-rows v8-scroll">{wrong.filter((entry) => items.has(entry.itemId)).slice(0, 30).map((entry) => {
           const item = items.get(entry.itemId)!, kind = KIND(item), mine = lastAnswer.get(entry.itemId)
           return <li key={entry.itemId}><span className="v8-practice-fix" lang="fr">{mine && <><del>{mine}</del><span aria-hidden="true"> → </span></>}{item.answer}</span><span className="v8-tag" data-tone={kind.tone}>{kind.text}</span></li>
         })}</ul>}
@@ -129,15 +128,15 @@ export function PracticeFluencyPage() {
     <QuickLookup wide />
     <div className="v8-split2">
       <section className="v8-hub v8-scroll" aria-label="流利度练习"><ul>
-        <Start to="/fluency?mode=conjugation" name="变位速答" tag="开始" tone="slate" meta={accuracy === undefined ? '10 题限时' : `10 题限时 · 近 14 天 ${answered} 题 · 正确率 ${accuracy}%`} />
+        <Start to="/fluency?mode=conjugation" name="变位速答" tag="开始" tone="slate" meta={accuracy === undefined ? '10 题计时' : `10 题计时 · 近 14 天 ${answered} 题 · 正确率 ${accuracy}%`} />
         <Start to="/fluency?mode=chunks" name="语块回想" tag={chunkCounts && chunkCounts.due > 0 ? `到期 ${chunkCounts.due}` : '开始'} tone={chunkCounts && chunkCounts.due > 0 ? 'oat' : undefined} meta={chunkCounts && chunkCountLabel(chunkCounts)} />
         <Start to="/fluency?mode=shadow" name="跟读" tag="开始" meta={count('shadow') > 0 ? `逐句跟读 · 练过 ${count('shadow')} 次` : '逐句跟读'} />
         <Start to="/fluency?mode=reread" name="重复朗读" tag="开始" meta={best > 0 ? `三遍计时 · 最好每分钟 ${Math.round(best)} 词` : '三遍计时'} />
         <Start to="/retell" name="4 / 3 / 2 限时复述" tag="开始" meta={retell?.kind === 'retell' ? `上次 ${localDate(retell.at)} · ${retell.rounds.map(durationLabel).join(' / ')}` : '4 分钟 → 3 分钟 → 2 分钟'} />
       </ul></section>
-      <aside className="v8-zone v8-practice-side" aria-label="最近答错的变位">
-        <h2 className="v8-zone-title"><span>最近答错的变位</span>{missed.length > 0 && <Link to="/fluency?mode=conjugation&focus=missed">专门练这些 ›</Link>}</h2>
-        {missed.length === 0 ? <p className="v8-practice-none">没有待重做的变位</p> : <ul className="v8-practice-rows v8-scroll">{missed.map((cell) => <li key={cellKey(cell)}>
+      <aside className="v8-zone v8-practice-side" aria-label="答错的变位">
+        <h2 className="v8-zone-title"><span>答错的变位</span>{missed.length > 0 && <Link to="/fluency?mode=conjugation&focus=missed">专门练这些 ›</Link>}</h2>
+        {missed.length === 0 ? <p className="v8-practice-none">没有答错的变位</p> : <ul className="v8-practice-rows v8-scroll">{missed.map((cell) => <li key={cellKey(cell)}>
           <span><strong lang="fr">{subjectOf(cell)} · {cell.verb}</strong> · {TENSE_LABELS[cell.tense]}</span><span className="v8-practice-fix" lang="fr">{cellItem(cell).answer}</span>
         </li>)}</ul>}
       </aside>

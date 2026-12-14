@@ -113,7 +113,7 @@ export function ChunkRecall({ records, chunks, scope, task, context = {}, dueOnl
     {plan.reason || !plan.items.length ? <section className="page5-stack"><p>{plan.reason ?? '暂时没有可练的语块。'}</p><p>{backLink}</p></section>
       : summary ? <section className="summary3 page5-stack"><div className="page5-scroll" tabIndex={0} aria-label="语块回想小结内容">
         <p className="fluency3-score">{(['想起来了', '慢了', '没想起'] as Verdict[]).map((name) => `${name} ${firsts.filter((r) => verdict(r) === name).length} 个`).join(' · ')}</p>
-        <p>中位用时 {middle === undefined ? '暂无记录' : `${(middle / 1000).toFixed(1)} 秒`}</p>
+        {middle !== undefined && <p>中位用时 {(middle / 1000).toFixed(1)} 秒</p>}
         {firsts.some((r) => verdict(r) !== '想起来了') && <><h2>再熟悉一下</h2><ul className="missed3">{firsts.filter((r) => verdict(r) !== '想起来了').map((r) => {
           const item = plan.items.find((c) => c.id === r.chunkId)!
           return <li key={r.chunkId}><p className="zh">{verdict(r)} · {item.zh}</p><p className="fr" lang="fr">{item.fr}</p></li>
@@ -122,7 +122,7 @@ export function ChunkRecall({ records, chunks, scope, task, context = {}, dueOnl
         : <Workspace fitAside label="语块回想" asideLabel="提示与反馈" aside={<><h2>回忆节奏<span className="v8-tag">限时 {(limit / 1000).toFixed(1)} 秒</span></h2>
           <p className="v8-clock" role="timer" aria-label="本张用时">{((first ? first.ms : ms) / 1000).toFixed(1)}<small> 秒</small></p>
           <div className="v8-limit" data-over={(first ? first.ms : ms) > limit || undefined} aria-hidden="true"><span style={{ width: `${Math.min(100, (first ? first.ms : ms) / Math.max(1, limit) * 100)}%` }} /></div>
-          <p className="v8-rail-note">第 {index + 1} / {plan.items.length} 个 · {countLabel}</p>
+          <p className="v8-rail-note">{countLabel}</p>
           <div aria-live="polite" aria-atomic="true">
           {first ? <div className={`feedback3 ${result === '想起来了' ? 'is-right' : 'is-wrong'}`}>
             <p className="verdict">{result}</p><p>{(first.ms / 1000).toFixed(1)} 秒</p>
@@ -142,7 +142,7 @@ export function ChunkRecall({ records, chunks, scope, task, context = {}, dueOnl
             : <button type="submit" form="chunk-form" className="btn3 primary" disabled={blocked}>{busy ? '正在保存…' : retry ? '检查重打' : '检查'}</button>}
         </>}>
           <form id="chunk-form" className="form3" onSubmit={(event) => { event.preventDefault(); submit() }}>
-            <p className="v8-kicker"><span className="v8-tag" data-tone="oat">语块回想</span><span aria-label="语块出处">{chunk.source.kind === 'textbook' ? `L'atelier ${chunk.source.bookId.replace('latelier-', '').toUpperCase()} · 第 ${chunk.source.unit} 单元` : 'Benjour · 衔接语块'}</span></p>
+            <p className="v8-kicker"><span aria-label="语块出处">{chunk.source.kind === 'textbook' ? `L'atelier ${chunk.source.bookId.replace('latelier-', '').toUpperCase()} · 第 ${chunk.source.unit} 单元` : 'Benjour · 衔接语块'}</span></p>
             <p className="what">{chunk.zh}</p>
             <p className="fr" lang="fr" role="note" aria-label="首字母提示">{chunkInitials(chunk.fr)}</p>
             {example && <p className="fr" lang="fr">{example}</p>}

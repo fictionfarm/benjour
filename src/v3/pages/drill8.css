@@ -52,7 +52,7 @@ html:root .app3 .main3 .rd-drill.v8-drill .v8-rail .v8-zone-title > span { color
 .v8-rail-box [lang='fr'] { color: var(--ink); font: 400 13.5px/1.5 var(--font-serif); }
 
 /* The run of questions: one bar each. */
-.v8-dots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
+.v8-dots { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
 .v8-dots > li { height: 6px; border-radius: var(--r-pill); background: rgba(58, 54, 48, 0.1); transition: background-color 200ms ease; }
 .v8-dots > li[data-state='done'] { background: rgba(58, 54, 48, 0.28); }
 .v8-dots > li[data-state='right'] { background: var(--sage); }
@@ -230,6 +230,15 @@ html:root .app3 .main3 .rd-drill.v8-drill button.fluency8-pick:focus-visible { b
 html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times { gap: 0; }
 html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li { padding: 7px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li + li { border-top: 0.5px solid var(--line); }
+/* While reading: a pass still to come holds its row with a dash; a recorded pass has its play button in front. */
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li[data-todo] { flex-direction: row; justify-content: space-between; color: var(--faint); font: 400 var(--t-meta)/1.5 var(--font-sans); }
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li[data-take] { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li[data-take] > .rec8-play { grid-row: 1 / span 3; align-self: start; }
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 .fluency3-times > li[data-take] > :not(.rec8-play) { grid-column: 2; }
+/* 跟读时的一句录音：播放键、录音键和状态在同一行。 */
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-take > .row3 { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-take .btn3[data-recording]::before { content: ''; flex: none; width: 8px; height: 8px; margin-right: 7px; border-radius: 2px; background: var(--rose-mid); }
+html:root .app3 .main3 .rd-drill.v8-drill .fluency8-live { color: var(--rose); font-variant-numeric: tabular-nums; }
 /* The play button: a 28px disc with a ring that fills while the recording plays. */
 .rec8-play { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--slate); cursor: default; transition: transform 120ms ease, background-color 140ms ease; }
 .rec8-play > svg { display: block; width: 28px; height: 28px; }
@@ -256,6 +265,14 @@ html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-metr
 html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-metrics dd { font-size: var(--t-lead); }
 html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-metrics dd [lang='fr'] { font: 400 14px/1.4 var(--font-serif); }
 html:root .app3 .main3 .rd-drill.v8-drill .fluency8-picked .audio-analysis3-result .speaking3-quote { font-size: 14.5px; }
+
+/* 复述小结的一轮：播放键和用时在同一行。 */
+html:root .app3 .main3 .rd-drill.v8-drill .retell8-round { display: flex; align-items: center; gap: 10px; min-height: 28px; margin: 0; color: var(--ink); font: 500 var(--t-body)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+
+html:root .app3 .main3 .rd-drill.v8-drill .retell8-rounds { gap: 0; }
+html:root .app3 .main3 .rd-drill.v8-drill .retell8-rounds > li { padding: 9px 0; border: 0; border-radius: 0; background: none; }
+html:root .app3 .main3 .rd-drill.v8-drill .retell8-rounds > li + li { border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .rd-drill.v8-drill .retell8-rounds .audio-analysis3 { margin: 6px 0 0 38px; }
 
 /* A process page that cannot start: one line saying why, and the way out. */
 html:root .app3 .main3 .page3.rd-drill-status { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 560px; padding: 22px var(--v8-page-x, 24px); color: var(--ink-2); font: 400 var(--t-body)/1.6 var(--font-sans); }

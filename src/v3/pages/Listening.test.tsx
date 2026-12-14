@@ -225,7 +225,7 @@ describe('blind listening v2 flow (DOM simulation)', () => {
     render(<StrictMode><App /></StrictMode>)
     fireEvent.click(await screen.findByRole('button', { name: '出一组新题' }))
     expect(await screen.findByRole('heading', { name: '只听音频' })).toBeVisible()
-    expect(screen.getByText(/这段音频太短，不出题/)).toBeVisible()
+    expect(screen.getByText(/音频太短，不出题/)).toBeVisible()
     expect(screen.queryByRole('button', { name: '重试出题' })).not.toBeInTheDocument()
     expect(listeningApi.questions).toHaveBeenCalledOnce()
     expect(learnApi.addListening).not.toHaveBeenCalled()
@@ -779,7 +779,7 @@ it('11c offers two explicit choices and redoes checked old questions without gen
   const user = userEvent.setup()
   expect(await screen.findByRole('button', { name: '重做上次的题' })).toBeVisible()
   expect(screen.getByRole('button', { name: '出一组新题' })).toBeVisible()
-  expect(screen.getByText('新题预计约 7 分钟。')).toBeVisible()
+  expect(screen.getByText('新题预计约 7 分钟')).toBeVisible()
   expect(listeningApi.questions).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: '重做上次的题' }))
   await screen.findByRole('button', { name: '播放第一遍' }); ready()
@@ -799,7 +799,8 @@ it('11c offers two explicit choices and redoes checked old questions without gen
 it('11c explains missing old questions before explicitly starting a new group', async () => {
   window.location.hash = '/listening?mode=today'
   render(<StrictMode><App /></StrictMode>)
-  expect(await screen.findByText('没有可重做的本机题组，会重新出题。')).toBeVisible()
+  // With nothing to redo the page offers a new group only; no sentence says so.
+  expect(await screen.findByRole('button', { name: '出一组新题' })).toBeVisible()
   expect(screen.queryByRole('button', { name: '重做上次的题' })).toBeNull()
   expect(listeningApi.questions).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: '出一组新题' }))

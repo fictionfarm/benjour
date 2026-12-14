@@ -56,7 +56,7 @@ export function ListeningQuestionForm({ question, number, total, onConfirm }: {
       <div className="accents3" role="group" aria-label="插入法语字母">
         {ACCENTS.map((character) => <button key={character} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(character)}>{character}</button>)}
       </div>
-      <p className="note3" id="listening-keyboard">{question.kind === 'sentence' ? '写出听到的完整句子；忽略大小写和标点，重音要对。' : '写出听到的一个词。'}回车确认，答完后再看结果。</p>
+      <p className="note3" id="listening-keyboard">{question.kind === 'sentence' ? '忽略大小写和标点，重音要对' : '填一个词'}</p>
     </>}
     {error && <p className="error3" role="alert">{error}</p>}
     <button type="submit" className="btn3 primary next3">{number === total ? '确认，答完了' : '确认，下一题'}</button>

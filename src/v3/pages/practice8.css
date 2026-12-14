@@ -38,14 +38,18 @@ html:root .main3 .v8-practice-side > .v8-zone-title a:hover { text-decoration: u
 .v8-practice-rows > li > .v8-tag { flex: none; }
 .v8-practice-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 0.5px solid var(--line); color: var(--muted); font: 400 var(--t-meta)/1.4 var(--font-sans); }
 
-/* 写与说: the subjects as small white cards. */
-.v8-practice-cards { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
-html:root .main3 .v8-practice-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 0.5px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.72); color: inherit; text-decoration: none; cursor: default; transition: background-color 140ms ease, box-shadow 160ms ease; }
-html:root .main3 .v8-practice-card:hover { background: #fff; box-shadow: 0 1px 4px rgba(45, 42, 38, 0.05); }
-.v8-practice-card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slate-ring); }
+/* 写与说: the subjects as rows under hairlines, inside the panel (no card in a card). */
+.v8-practice-cards { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -6px; padding: 0; list-style: none; overflow-y: auto; }
+.v8-practice-cards > li + li { box-shadow: inset 0 0.5px 0 var(--line); }
+html:root .main3 .v8-practice-card { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border-radius: 10px; color: inherit; text-decoration: none; cursor: default; transition: background-color 140ms ease; }
+html:root .main3 .v8-practice-card:hover { background: rgba(255, 255, 255, 0.7); }
+.v8-practice-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--slate-ring); }
 .v8-practice-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.v8-practice-card-head > [lang='fr'] { min-width: 0; color: var(--ink); font: 500 13.5px/1.35 var(--font-serif); text-wrap: pretty; }
+.v8-practice-card-head > [lang='fr'] { min-width: 0; color: var(--ink); font: 500 13.5px/1.4 var(--font-serif); text-wrap: pretty; }
 .v8-practice-card-head > .v8-tag { flex: none; }
 .v8-practice-card > small { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); }
+/* The panel's own action sits in its title row. */
+html:root .main3 .v8-practice-side > .v8-zone-title a.btn3 { color: #fff; font-weight: 500; }
+html:root .main3 .v8-practice-side > .v8-zone-title a.btn3:hover { text-decoration: none; }
 
 @media (max-width: 1120px) { .v8-split2 { gap: 12px; } }

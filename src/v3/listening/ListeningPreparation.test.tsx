@@ -24,7 +24,7 @@ describe('listening preparation estimates', () => {
   it('uses the server effort, preserves elapsed time across stages, and offers listening only after twice the estimate', () => {
     const listen = vi.fn()
     const { rerender, unmount } = render(<ListeningPreparation effort="low" progress={{ stage: 'drafting', reasoningEffort: 'high' }} onListenOnly={listen} />)
-    expect(screen.getByRole('status')).toHaveTextContent('起草题目…按当前推理强度，预计约 3 分钟')
+    expect(screen.getByRole('status')).toHaveTextContent('起草题目…预计约 3 分钟')
     act(() => { vi.advanceTimersByTime(360_000) })
     expect(screen.queryByRole('button', { name: '先只听' })).toBeNull()
     rerender(<ListeningPreparation effort="low" progress={{ stage: 'filtering', reasoningEffort: 'high' }} onListenOnly={listen} />)

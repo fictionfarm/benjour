@@ -60,7 +60,7 @@ function SavedResult({ record, onAnother, doneTo }: { record: ListeningRecord; o
   const locate = (evidence: string) => setLocated((value) => ({ evidence, serial: (value?.serial ?? 0) + 1 }))
   const feedback = loaded?.feedback
   return <div className="page3 session3 listening3 page5-fixed rd-listen rd-listen-result">
-    <PageHead title="结果与原文" headingRef={heading} info="已保存的听力结果" />
+    <PageHead title="结果与原文" headingRef={heading} />
     <div className="page5-columns listening5-columns">
       <section className="page5-stack"><ScrollArea className="page5-scroll" label="听力结果与复述">
         <h2 lang="fr">{record.title}</h2>
@@ -78,7 +78,7 @@ function SavedResult({ record, onAnother, doneTo }: { record: ListeningRecord; o
         {record.questionCacheKey && loaded && <>
           {result?.filtered && result.questions.length > 0 ? <Link className="btn3" to={`/listening?repeat=${record.questionCacheKey}&questions=redo`}>重做上次的题</Link> : <span className="note3">旧题组不可用，会重新出题。</span>}
           <Link className="btn3" to={`/listening?repeat=${record.questionCacheKey}&questions=new`}>出一组新题</Link>
-          <span className="note3">新题预计约 {Math.max(1, Math.round((estimate ?? listeningPreparationSeconds(records?.settings.reasoningEffort)) / 60))} 分钟。</span>
+          <span className="note3">新题预计约 {Math.max(1, Math.round((estimate ?? listeningPreparationSeconds(records?.settings.reasoningEffort)) / 60))} 分钟</span>
         </>}
         {onAnother && <><button type="button" className="btn3 primary" aria-describedby="listening-another-note" onClick={onAnother}>再听一期</button><span id="listening-another-note" className="note3">会为新的一期出题，约需几分钟</span></>}
         {doneTo && <Link className="btn3" to={doneTo}>完成</Link>}
