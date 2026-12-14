@@ -179,10 +179,23 @@ async function trackEstimate(book, medium, transcript, options) {
   const draft = await importedDraft(root, medium)
   if (draft) return draft.text
   // Missing/unsafe audio must not prevent browsing the remaining tracks.
-  try {
-    const { asr } = await localTranscriptCache(root, book, medium, options)
-    return !asr?.truncated && asr?.text?.trim() ? asr.text : transcript?.text
-  } catch { return transcript?.text }
+  try { return await cachedAsrText(root, book, medium, options) ?? transcript?.text } catch { return transcript?.text }
+}
+// The catalogue reads every track's local transcription to count its words. Parsing each of those files again on
+// every visit took about a second; the text is kept for as long as the file's size and modification time stay the same.
+const asrTexts = new Map()
+async function cachedAsrText(root, book, medium, options) {
+  const audio = await safePath(root, `media/${medium.file}`)
+  const directory = join(options.directory ?? learnDirectory(), 'listening-transcripts')
+  const path = join(directory, `${hash(`${book.id}:${medium.id}:${await audioFileHash(audio)}:${TRANSCRIPTION_SEGMENTATION}`)}.json`)
+  let stamp
+  try { const info = await stat(path); stamp = `${info.size}:${info.mtimeMs}` } catch (error) { if (error.code === 'ENOENT') return undefined; throw error }
+  const known = asrTexts.get(path)
+  if (known?.stamp === stamp) return known.text
+  const { asr } = await localTranscriptCache(root, book, medium, options)
+  const text = !asr?.truncated && asr?.text?.trim() ? asr.text : undefined
+  asrTexts.set(path, { stamp, text })
+  return text
 }
 export async function saveListeningCache(path, value) {
   const temp = `${path}.${randomUUID()}.tmp`

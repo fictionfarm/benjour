@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { contentDirectory } from '../contentStore.mjs'
+import { keptFile } from '../keptFile.mjs'
 import { contentSectionRoot } from '../contentLibrary.mjs'
 import { safePath } from '../textbooks/paths.mjs'
 import { BOOK_IDS, BOOK_ITEM_ID, BOOK_UNIT, validateToc, validateBank, chapterForPage } from './schema.mjs'
@@ -33,14 +34,17 @@ export async function readBookBanks(directory) {
   const output = []
   for (const entry of manifest.books) {
     let raw, tocRaw
-    try { [raw, tocRaw] = await Promise.all([read(root, `${entry.id}/bank.json`), read(root, `${entry.id}/toc.json`)]) }
-    catch (error) { if (error.code === 'ENOENT') continue; throw error }
-    if (hash(raw) !== entry.bankSha256 || hash(tocRaw) !== entry.tocSha256) continue
+    let bankSha256, tocSha256
+    try {
+      const [bank, toc] = await Promise.all([`${entry.id}/bank.json`, `${entry.id}/toc.json`].map(async (name) => keptFile(await safePath(root, name), () => read(root, name))));
+      ({ raw, sha256: bankSha256 } = bank); ({ raw: tocRaw, sha256: tocSha256 } = toc)
+    } catch (error) { if (error.code === 'ENOENT') continue; throw error }
+    if (bankSha256 !== entry.bankSha256 || tocSha256 !== entry.tocSha256) continue
     const toc = validateToc(JSON.parse(tocRaw), entry.id), items = validateBank(JSON.parse(raw), entry.id, toc)
     const topics = await readTopicMap(join(root, entry.id), { source: 'books', bookId: entry.id,
       familyIds: toc.chapters.filter((c) => c.units.length).map((c) => `${entry.id}:${c.number}`),
-      hashes: { bankSha256: hash(raw), tocSha256: hash(tocRaw) } })
-    output.push({ toc, tocSha256: hash(tocRaw), items: items.map((item) => {
+      hashes: { bankSha256, tocSha256 } })
+    output.push({ toc, tocSha256, items: items.map((item) => {
       const { grammarTopic: _ignored, ...question } = item
       const topic = topics.get(`${entry.id}:${chapterForPage(toc, item.page).number}`)
       return { ...question, ...(topic ? { grammarTopic: topic } : {}) }
