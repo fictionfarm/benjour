@@ -142,3 +142,17 @@ html:root .main3 .page3.rd-listen .listening8-outcome > section { display: flex;
 html:root .main3 .page3.rd-listen .panel5 p.listening3-programme:first-child { margin-top: 0; }
 /* A narrow window: the steps sit beside the way back, so they do not run under the player. */
 @media (max-width: 1240px) { html:root .app3:has(.page3.rd-listen) .topbar:has(.v8-steps) .v8-toolbar-lead { position: static; transform: none; } }
+
+/* 每日盲听: today's episode as its official page presents it, in the tracks' panel (DailyEpisode.tsx). */
+.v8-episode { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 28px 28px; }
+.v8-episode > * { max-width: 66ch; }
+.v8-episode-source { margin: 0 0 4px; color: var(--muted); font: 500 var(--t-caption)/1.4 var(--font-sans); letter-spacing: 0.04em; }
+html:root .main3 .v8-episode h2 { margin: 0; color: var(--ink); font: 500 var(--t-title, 22px)/1.3 var(--font-serif); text-wrap: balance; }
+.v8-episode-meta { margin: 6px 0 0; color: var(--muted); font-size: var(--t-meta); }
+.v8-episode-facts { display: flex; flex-direction: column; margin: 16px 0 0; border-top: 0.5px solid var(--line); }
+.v8-episode-facts > div { display: flex; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 0.5px solid var(--line); }
+.v8-episode-facts dt { flex: 0 0 3em; color: var(--muted); font-size: var(--t-meta); }
+.v8-episode-facts dd { margin: 0; color: var(--ink); font-size: var(--t-body); }
+html:root .main3 .v8-episode h3 { margin: 20px 0 6px; color: var(--muted); font: 500 var(--t-caption)/1.4 var(--font-sans); letter-spacing: 0.06em; }
+.v8-episode section > p { margin: 0 0 0.7em; color: var(--ink); font: var(--t-body)/1.65 var(--font-serif); }
+.v8-episode-text > p { color: var(--ink-2, var(--ink)); }

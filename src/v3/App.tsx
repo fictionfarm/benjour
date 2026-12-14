@@ -103,7 +103,7 @@ function Shell() {
     lead: (node: HTMLElement | null) => setToolbar((current) => current.lead === node ? current : { ...current, lead: node }),
     actions: (node: HTMLElement | null) => setToolbar((current) => current.actions === node ? current : { ...current, actions: node }),
   }), [])
-  // Where a sideways swipe leads: back up from a deeper page, or to the tab on either side.
+  // Where a sideways drag leads: back up from a deeper page, or to the tab on either side.
   const navigate = useNavigate()
   const page = navigationFor(location.pathname, location.search), parent = parentFor(location.pathname, location.search)
   const tabs = parent ? undefined : groupOf(page)?.tabs

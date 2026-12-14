@@ -554,6 +554,9 @@ const routes: Route[] = [
   ['POST', /^\/api\/speaking\/debate$/u, () => json({ structure: { position: true, positionFr: 'Je pense que oui.', arguments: [{ summaryZh: '演示论点：离花园近。', evidenceFr: 'près du jardin', hasExample: true }],
     conclusion: false, connecteurs: ['parce que'], adviceZh: '演示建议：最后用一句话收尾。' }, followUps: [{ questionFr: 'Pourquoi ce jardin est-il important ?', whyZh: '演示追问：请你补充理由。' }] })],
   ['POST', /^\/api\/speaking\/follow-up$/u, () => json({ question: 'Pouvez-vous donner un exemple ?', intentZh: '演示追问：请举一个例子。' })],
+  ['POST', /^\/api\/listening\/episode$/u, () => json({ title: 'Une maison inventée', transcript: '', authors: ['Camille Inventée'], tags: ['Vie quotidienne', 'Vocabulaire'],
+    description: 'Cette semaine, Camille visite une petite maison près du jardin et raconte ce qu’elle y trouve. Un épisode inventé pour la démonstration.',
+    paragraphs: Array.from({ length: 9 }, (_, i) => `Camille regarde la petite maison près du jardin. Elle ouvre la porte, elle entre et elle compte les fenêtres. Voici le paragraphe ${i + 1}, inventé pour montrer la page.`) })],
   ['POST', /^\/api\/listening\/transcript$/u, () => json({ transcript: 'Camille regarde la petite maison près du jardin. Voici la phrase 1.', source: 'demo' })],
   ['GET', /^\/api\/learn\/words$/u, () => json(words)],
   ['POST', /^\/api\/learn\/words$/u, (body) => {

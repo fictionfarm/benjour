@@ -67,7 +67,7 @@ export async function nextBlindListening(records, sourceId, options = {}) {
 
 /**
  * GET /api/listening/episodes?source=: a programme's recent episodes from its RFI feed, newest first, for RFI 电台's
- * list. Only what the feed says (title, date, length); no transcript is fetched and nothing is written.
+ * list. Only what the feed says (title, date, length, where its audio is); no transcript is fetched and nothing is written.
  */
 export async function listBlindEpisodes(records, sourceId, options = {}) {
   const source = BLIND_SOURCES.find((entry) => entry.id === sourceId)
@@ -77,5 +77,5 @@ export async function listBlindEpisodes(records, sourceId, options = {}) {
   const practiced = new Set(records.map((record) => record.episodeId))
   return [...new Map(episodes.filter((entry) => entry.id && entry.title && entry.audioUrl && entry.pageUrl).map((entry) => [entry.id, entry])).values()]
     .sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0))
-    .map((entry) => ({ id: entry.id, title: entry.title, publishedAt: entry.publishedAt, duration: entry.duration, practiced: practiced.has(entry.id) }))
+    .map((entry) => ({ id: entry.id, title: entry.title, publishedAt: entry.publishedAt, duration: entry.duration, audioUrl: entry.audioUrl, practiced: practiced.has(entry.id) }))
 }

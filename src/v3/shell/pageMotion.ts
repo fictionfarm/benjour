@@ -24,7 +24,7 @@ export function moveBetween(from: Place, to: Place): Move | undefined {
   return undefined
 }
 
-/* A two-finger swipe drags the page; the toolbar's tab thumb follows through this channel.
+/* A sideways drag moves the page; the toolbar's tab thumb follows through this channel.
    Progress runs from -1 (the tab before) to 1 (the tab after); 0 when the page is at rest. */
 type DragListener = (progress: number) => void
 const listeners = new Set<DragListener>()
@@ -39,13 +39,11 @@ export const PAGE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 export const PAGE_PUSH = 280
 /** How far the page underneath is pushed while a deeper one covers it, as a share of the width. */
 export const PAGE_UNDER = 0.24
-/** A drag or swipe changes page past this share of the width, or on a flick faster than PAGE_FLICK px/ms. */
+/** A drag changes page past this share of the width, or on a flick faster than PAGE_FLICK px/ms. */
 export const PAGE_SWIPE = 0.2
 export const PAGE_FLICK = 0.45
 /** At the first or last page the drag only gives this much. */
 export const PAGE_RESIST = 0.28
-/** Sideways travel a two-finger swipe adds up before the page follows it: the stray sideways pixels of a vertical scroll never reach it. */
-export const SWIPE_LEAD = 18
 /** How long the click that ends a drag is kept from what lies under it. */
 export const DRAG_CLICK_GUARD = 60
 /** True when the pointer went down on words: a drag from there selects them. */

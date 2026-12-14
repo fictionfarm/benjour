@@ -211,6 +211,10 @@ html:root .main3 .v8-page { box-sizing: border-box; display: flex; flex-directio
 .v8-num { font: 600 var(--t-figure)/1 var(--ui-font); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .v8-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .v8-loading { margin: auto; color: var(--ui-muted); font: var(--type-small); }
+/* A page still reading says so only after 0.4 s: most reads are over by then, and a line shown for a
+   moment between two pages reads as a page of its own (2026-12-14: « 跳了两次才到目标页 »). */
+@keyframes v8-late { 0%, 99% { opacity: 0; } 100% { opacity: 1; } }
+.v8-loading, .v8-late, .main3 > .page3 > .note3:only-child, .main3 > .page3 > [role="status"]:only-child, .main3 > p.page3[role="status"], .rd-empty[role="status"] { animation: v8-late 0.4s linear both; }
 
 .v8-rows > li + li { border-top: 0.5px solid var(--ui-line); }
 .v8-rows > li.v8-rows-group { padding: 12px 10px 4px; border-top: 0; color: var(--ui-muted); font: 500 var(--t-caption)/1.4 var(--ui-font); letter-spacing: 0.06em; text-transform: uppercase; }

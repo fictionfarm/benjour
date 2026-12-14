@@ -116,7 +116,9 @@ export const listeningApi = {
   catalogue: (signal?: AbortSignal) => fetchJson<ListeningBook[]>('/api/listening/catalogue', { signal }),
   material: (textbook: string, media: string, signal?: AbortSignal) => fetchJson<BlindListening>(`/api/listening/material?${new URLSearchParams({ textbook, media })}`, { signal }),
   /** What the next free pick would be, without choosing it: the server writes nothing (`preview=1`). */
-  preview: (signal?: AbortSignal) => fetchJson<BlindListening>('/api/listening/next?preview=1', { signal }),
+  preview: (signal?: AbortSignal, sourceId?: string) => fetchJson<BlindListening>(`/api/listening/next?${new URLSearchParams({ preview: '1', ...(sourceId ? { source: sourceId } : {}) })}`, { signal }),
+  /** What the episode's official page says about it: summary, presenters, subjects, and its transcript in paragraphs. */
+  episode: (pageUrl: string, signal?: AbortSignal) => fetchJson<EpisodeDetails>('/api/listening/episode', { method: 'POST', signal, body: JSON.stringify({ url: pageUrl }) }),
   /** A programme's recent episodes, newest first, as its RFI feed lists them. */
   episodes: (sourceId: string, signal?: AbortSignal) => fetchJson<{ episodes: RadioEpisode[] }>(`/api/listening/episodes?${new URLSearchParams({ source: sourceId })}`, { signal }).then((result) => result.episodes),
   next: (sourceId?: string, signal?: AbortSignal, activityId?: string, episodeId?: string) => {
@@ -389,4 +391,5 @@ export const examplesApi = {
   }),
 }
 
-export interface RadioEpisode { id: string; title: string; publishedAt?: string; duration?: string; practiced: boolean }
+export interface RadioEpisode { id: string; title: string; publishedAt?: string; duration?: string; audioUrl?: string; practiced: boolean }
+export interface EpisodeDetails { transcript: string; title: string; description: string; authors: string[]; tags: string[]; paragraphs: string[] }

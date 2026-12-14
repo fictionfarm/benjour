@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolveDeepSeekModel } from './deepseekModels.mjs'
+import { deepSeekModelLabel, resolveDeepSeekModel } from './deepseekModels.mjs'
 import { requestDeepSeekJson } from './deepseek.mjs'
 
 const currentModels = ['deepseek-flash', 'deepseek-v4-pro']
@@ -11,6 +11,11 @@ afterEach(() => {
 })
 
 describe('official DeepSeek model compatibility', () => {
+  it('names the version a model name is served by, and leaves an unknown name as it is', () => {
+    expect(deepSeekModelLabel('deepseek-flash')).toBe('deepseek-flash · V4.1 Flash 1214')
+    expect(deepSeekModelLabel('deepseek-v4-pro')).toBe('deepseek-v4-pro · V4 Pro 0813')
+    expect(deepSeekModelLabel('deepseek-next')).toBe('deepseek-next')
+  })
   it.each(['deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'])('keeps the retired %s name on the documented Flash route', (requested) => {
     expect(resolveDeepSeekModel(currentModels, requested)).toBe('deepseek-flash')
     expect(resolveDeepSeekModel(['deepseek-v4-pro'], requested)).toBeUndefined()

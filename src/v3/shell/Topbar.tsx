@@ -42,7 +42,7 @@ export function Topbar({ slots }: { slots?: { lead: (node: HTMLElement | null) =
   </header>
 }
 
-/** An area's parts. The thumb slides to the chosen tab, and follows a two-finger swipe on the page. */
+/** An area's parts. The thumb slides to the chosen tab, and follows a sideways drag on the page. */
 function Tabs({ tabs, current }: { tabs: NavigationTab[]; current?: string }) {
   const host = useRef<HTMLElement>(null)
   const at = Math.max(0, tabs.findIndex((tab) => tab.to === current))

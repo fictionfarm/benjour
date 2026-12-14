@@ -72,6 +72,39 @@ export function extractRfiTranscript(html, pageUrl, { minimumCharacters = 80 } =
   return transcript
 }
 
+/**
+ * What the programme page says about the episode besides its transcript: the summary, who presents it,
+ * its subjects, and the transcript in the page's own paragraphs. Read from the page's JSON-LD and meta tags;
+ * anything the page does not give is left out.
+ */
+export function extractRfiDetails(html, pageUrl) {
+  const dom = new JSDOM(html, { url: pageUrl })
+  const document = dom.window.document
+  const clean = (value) => normalizeText(decodeLeftoverEntities(value, document))
+  const blocks = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((node) => {
+    try { const data = JSON.parse(node.textContent ?? ''); return Array.isArray(data) ? data : Array.isArray(data?.['@graph']) ? data['@graph'] : [data] } catch { return [] }
+  }).filter((block) => block && typeof block === 'object')
+  const article = blocks.find((block) => block.author || block.headline) ?? {}
+  const list = (value) => (Array.isArray(value) ? value : value ? [value] : [])
+  const meta = (selector) => document.querySelector(selector)?.getAttribute('content')
+  const description = clean(typeof article.description === 'string' ? article.description : meta('meta[name="description"]')).slice(0, 1200)
+  const authors = [...new Set(list(article.author).map((author) => clean(typeof author === 'string' ? author : author?.name)).filter(Boolean))].slice(0, 6)
+  const tags = [...new Set(list(typeof article.keywords === 'string' ? article.keywords.split(',') : article.keywords).map(clean).filter(Boolean))].slice(0, 8)
+  const root = document.querySelector('.t-content__transcription, .m-transcription')
+  root?.querySelectorAll('script, style, a, button, svg').forEach((node) => node.remove())
+  const paragraphs = root ? [...root.querySelectorAll('p')].map((node) => clean(node.textContent)).filter((text) => text && !/^(Transcription|Ouvrir le PDF)$/iu.test(text)).slice(0, 400) : []
+  dom.window.close()
+  return { description, authors, tags, paragraphs }
+}
+
+/** The episode page's details with its transcript (one fetch of the official page, cached with the transcript). */
+export async function rfiEpisodeDetails(rawUrl, options = {}) {
+  const url = assertRfiUrl(rawUrl)
+  const transcript = await fetchRfiTranscript(url.href, options)
+  const cached = transcriptCache.get(url.href)
+  return { transcript, title: cached?.title ?? '', ...(cached?.details ?? { description: '', authors: [], tags: [], paragraphs: [] }) }
+}
+
 export async function fetchRfiTranscript(rawUrl, options = {}) {
   const url = assertRfiUrl(rawUrl)
   const cached = transcriptCache.get(url.href)
@@ -88,7 +121,9 @@ export async function fetchRfiTranscript(rawUrl, options = {}) {
   const title = normalizeText(decodeLeftoverEntities(dom.window.document.querySelector('h1')?.textContent
     || dom.window.document.querySelector('meta[property="og:title"]')?.getAttribute('content'), dom.window.document)).slice(0, 500)
   dom.window.close()
-  transcriptCache.set(url.href, { transcript, title })
+  let details
+  try { details = extractRfiDetails(html, url.href) } catch { details = undefined }
+  transcriptCache.set(url.href, { transcript, title, details })
   options.onMetadata?.({ title })
   return transcript
 }

@@ -13,7 +13,7 @@ import { Worker } from 'node:worker_threads'
 import { buildEditoFeed, getEditoTranscript, streamEditoAudio, streamEditoDocument } from './edito.mjs'
 import { createEditoTranscriptStore, EditoTranscriptError } from './editoTranscripts.mjs'
 import { getPrivateMaterialCatalog, getPrivateMaterialLesson, PrivateMaterialError, streamPrivateMaterialAudio, streamPrivateMaterialDocument } from './private-materials.mjs'
-import { fetchRfiFeed, fetchRfiTranscript } from './listening.mjs'
+import { fetchRfiFeed, fetchRfiTranscript, rfiEpisodeDetails } from './listening.mjs'
 import { fetchPublicArticle } from './library.mjs'
 import { buildDailyListening, DAILY_LISTENING_SOURCES } from './daily-listening.mjs'
 import { listBlindEpisodes, nextBlindListening, withProgrammeLevel, ListeningError } from './blindListening.mjs'
@@ -622,6 +622,11 @@ async function api(request, response, url) {
     const payload = await bodyJson(request)
     const transcript = await fetchRfiTranscript(payload.url)
     json(response, 200, { transcript, source: 'RFI 官方节目页' }); return true
+  }
+  if (url.pathname === '/api/listening/episode' && request.method === 'POST') {
+    // The official page's own summary, presenters, subjects and transcript, for 每日盲听's panel. Nothing is sent to a model.
+    const payload = await bodyJson(request)
+    json(response, 200, await rfiEpisodeDetails(payload.url)); return true
   }
   if (url.pathname === '/api/library/article' && request.method === 'POST') {
     const payload = await bodyJson(request)

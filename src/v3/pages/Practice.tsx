@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { CONNECTEUR_CHUNKS } from '@/learn/connecteurChunks.mjs'
 import { practiceExclusions } from '@/learn/pruning.mjs'
 import { exercisePool } from '@/learn/unitExercises.mjs'
-import { BANK, ITEMS_BY_ID, POINTS } from '@/v3/learn/bank'
+import { BANK, ITEMS_BY_ID, POINTS, POINTS_BY_KEY } from '@/v3/learn/bank'
 import { useLibraryItems } from '@/v3/learn/library'
 import { chunkCountLabel, chunkRoundCounts, planChunks } from '@/v3/learn/chunks'
 import { bestRereads, cellItem, cellKey, dailyFluency, missedConjugations, subjectOf, TENSE_LABELS } from '@/v3/learn/fluency'
@@ -11,12 +12,13 @@ import { answeredItemStates, itemStates, lastFirstAnswers, localDate, pointProgr
 import { durationLabel, nextSpeakingDocument, recentSpeaking } from '@/v3/learn/speaking'
 import type { BankItem } from '@/v3/learn/types'
 import { useTodayPlan } from '@/v3/learn/useTodayPlan'
-import { GENRES, reviewDue, SUJETS, writingReviewItems } from '@/v3/learn/writing'
+import { CORRECTION_LABELS, GENRES, reviewDue, SUJETS, writingReviewItems } from '@/v3/learn/writing'
 import { QuickLookup } from '@/v3/reference/QuickLookup'
 import { archiveAt } from '@/v3/shell/navigation'
 import { unitStepLinks } from '@/v3/textbook/unitStepLinks'
 import { Segmented } from '@/v3/ui/Segmented'
-import { QuickConjugation } from './TodayQuick'
+import { commonMistakes, weakPoints } from '@/v3/learn/practiceDiagnosis'
+import { PracticeVirelangue } from './PracticeVirelangue'
 import './practice8.css'
 
 /* 练习: what you choose to practise, apart from today's session. The entry's tabs are 语法与错题 · 流利度 ·
@@ -79,6 +81,10 @@ export function PracticePage() {
   const items = new Map<string, BankItem>([...library.items.map((item) => [item.id, item] as const), ...ITEMS_BY_ID, ...(current ? exercisePool(records, current.bookId, current.unit, current.level).map((item) => [item.id, item] as const) : []),
     ...writingReviewItems(records.writing).map((item) => [item.id, item] as const)])
   const lastAnswer = lastFirstAnswers(records.attempts)
+  const weak = weakPoints(records.attempts, items, flagged)
+  // Every level at a glance: how many of its questions have been done and how many hold (the list on the left is one level at a time).
+  const byLevel = levels.map((name) => POINTS.filter((item) => item.level === name).reduce((sum, item) => { const entry = progress.get(item.key)
+    return entry ? { ...sum, total: sum.total + entry.total, seen: sum.seen + entry.seen, steady: sum.steady + entry.steady, due: sum.due + entry.due } : sum }, { level: name, total: 0, seen: 0, steady: 0, due: 0 }))
   const book = plan.books.find((entry) => entry.id === current?.bookId), unit = book?.units.find((entry) => entry.unit === current?.unit)
   const quiz = book && unit ? unitStepLinks(book, unit, plan, records, 'practice')?.steps.find(({ step }) => step.id === 'quiz') : undefined
 
@@ -103,6 +109,26 @@ export function PracticePage() {
           const item = items.get(entry.itemId)!, kind = KIND(item), mine = lastAnswer.get(entry.itemId)
           return <li key={entry.itemId}><span className="v8-practice-fix" lang="fr">{mine && <><del>{mine}</del><span aria-hidden="true"> → </span></>}{item.answer}</span><span className="v8-tag" data-tone={kind.tone}>{kind.text}</span></li>
         })}</ul>}
+        {/* Under the wrong answers: where first answers go wrong most, over every level (the list on the left counts questions, not accuracy). */}
+        {weak.length > 0 && <section className="v8-practice-weak" aria-label="正确率最低的语法点">
+          <h3>正确率最低的语法点</h3>
+          <ul>{weak.map((row) => { const named = POINTS_BY_KEY.get(row.point); return named ? <li key={row.point}>
+            <Link to={`/session?${new URLSearchParams({ source: 'point', point: row.point })}`} aria-label={`练：${named.label}`}>
+              <span className="v8-practice-weak-name">{named.label}</span>
+              <span className="v8-tag">{named.level}</span>
+              <i aria-hidden="true"><b style={{ width: `${row.right / row.total * 100}%` }} /></i>
+              <span className="v8-practice-weak-rate">首答对 {row.right} / {row.total}</span>
+            </Link></li> : null })}</ul>
+        </section>}
+        <section className="v8-practice-levels" aria-label="各级进度">
+          <h3>各级进度</h3>
+          <ul>{byLevel.map((row) => <li key={row.level}>
+            <button type="button" aria-pressed={row.level === level} aria-label={`看 ${row.level} 的语法点`} onClick={() => setChosen(row.level)}>
+              <span className="v8-tag">{row.level}</span>
+              <i aria-hidden="true">{row.total > 0 && <><b style={{ width: `${row.seen / row.total * 100}%` }} /><b data-steady style={{ width: `${row.steady / row.total * 100}%` }} /></>}</i>
+              <span className="v8-practice-weak-rate">{row.total === 0 ? (library.ready ? '还没有题' : '') : `做过 ${row.seen} / ${row.total}${row.due > 0 ? ` · 到期 ${row.due}` : ''}`}</span>
+            </button></li>)}</ul>
+        </section>
         {quiz && unit && <footer className="v8-practice-foot"><span>Unité {unit.unit} 单元测验 · {quiz.label}</span>
           {!quiz.unavailable && <Link className="btn3 small" to={quiz.to}>进入测验</Link>}</footer>}
       </aside>
@@ -139,8 +165,8 @@ export function PracticeFluencyPage() {
         <Start to="/fluency?mode=reread" name="重复朗读" tag="开始" meta={best > 0 ? `三遍计时 · 最好每分钟 ${Math.round(best)} 词` : '三遍计时'} />
         <Start to="/retell" name="4 / 3 / 2 限时复述" tag="开始" meta={retell?.kind === 'retell' ? `上次 ${localDate(retell.at)} · ${retell.rounds.map(durationLabel).join(' / ')}` : '4 分钟 → 3 分钟 → 2 分钟'} />
       </ul></section>
-      {/* Under the five rounds: a sheet of conjugations answered in place, as many lines as the room holds. */}
-      <QuickConjugation records={records} today={plan.today} level={scope?.level ?? 'A1'} from="practice" />
+      {/* Under the five rounds: virelangues (articulation, which none of the rounds trains). */}
+      <PracticeVirelangue today={plan.today} />
       {/* Under the five rounds: the last two weeks of conjugation, a bar a day (answered, and how many right). */}
       {answered > 0 && <section className="v8-zone v8-fluency-days" aria-label="近 14 天变位">
         <h2 className="v8-zone-title"><span>近 14 天变位</span><span>{answered} 题 · 正确率 {accuracy}% · 每题 {seconds.toFixed(1)} 秒</span></h2>
@@ -162,6 +188,35 @@ export function PracticeFluencyPage() {
   </div>
 }
 
+const PHRASE_GROUPS: [string, string][] = [['opinion', '表明立场'], ['poser', '提出问题'], ['illustrer', '举例'], ['ajouter', '补充'], ['opposer', '转折让步'], ['conclure', '总结'], ['ordonner', '排序'], ['expliquer', '因果'], ['temps', '时间'], ['relier', '连接']]
+const PHRASES = new Map(PHRASE_GROUPS.map(([group]) => [group, CONNECTEUR_CHUNKS.filter((chunk) => chunk.source.kind === 'connecteur' && chunk.source.group === group)]))
+
+/** 写与说, under the three starts: the phrases an argument is built with, by what they do, to look at while writing or
+    preparing to speak (语块回想 drills them; here they are only listed). Once pieces have been corrected, a second tab
+    counts the corrections kind by kind, with the latest of each. */
+function OutputAids({ mistakes }: { mistakes: ReturnType<typeof commonMistakes> }) {
+  const [tab, setTab] = useState<'phrases' | 'mistakes'>('phrases')
+  const [group, setGroup] = useState(PHRASE_GROUPS[0][0])
+  const shown = mistakes.total > 0 ? tab : 'phrases'
+  return <section className="v8-mistakes" aria-label={shown === 'phrases' ? '论证句型' : '写作常犯的错'}>
+    <header className="v8-aids-head">
+      {mistakes.total > 0 ? <Segmented label="写与说的参考" items={[['phrases', '论证句型'], ['mistakes', '常犯的错']] as const} value={shown} onChange={setTab} />
+        : <h2 className="v8-zone-title"><span>论证句型</span></h2>}
+      {shown === 'mistakes' && <span className="v8-aids-count">{mistakes.pieces} 篇 · {mistakes.total} 处</span>}
+    </header>
+    {shown === 'phrases' ? <>
+      <div className="v8-aids-groups" role="group" aria-label="句型的用途">{PHRASE_GROUPS.map(([key, name]) => <button key={key} type="button" className="v8-aids-group" aria-pressed={key === group} onClick={() => setGroup(key)}>{name}</button>)}</div>
+      <ul className="v8-aids-phrases v8-scroll">{(PHRASES.get(group) ?? []).map((chunk) => <li key={chunk.id}>
+        <p><strong lang="fr">{chunk.fr}</strong><span>{chunk.zh}</span></p>
+        {chunk.exampleFr && <p className="v8-aids-example" lang="fr">{chunk.exampleFr}</p>}
+      </li>)}</ul>
+    </> : <ul className="v8-mistakes-list v8-scroll">{mistakes.kinds.map((kind) => <li key={kind.type}>
+      <p className="v8-mistakes-kind"><strong>{CORRECTION_LABELS[kind.type]}</strong><i aria-hidden="true"><b style={{ width: `${kind.count / mistakes.kinds[0].count * 100}%` }} /></i><span>{kind.count} 处</span></p>
+      {kind.latest.map((fix, index) => <p key={index} className="v8-mistakes-fix" lang="fr"><del>{fix.original}</del><span aria-hidden="true"> → </span>{fix.corrected}</p>)}
+    </li>)}</ul>}
+  </section>
+}
+
 export function PracticeOutputPage() {
   const { records, state } = useLoaded()
   if (!records) return state
@@ -175,15 +230,19 @@ export function PracticeOutputPage() {
   const nextDoc = nextSpeakingDocument(records.speaking)
   // Subjects not written yet come first; the order inside each half is the catalogue's.
   const sujets = [...SUJETS.filter((sujet) => !written.has(sujet.id)), ...SUJETS.filter((sujet) => written.has(sujet.id))]
+  const mistakes = commonMistakes(records.writing)
   return <div className="page3 page5-fixed v8-page v8-practice">
     <h1 className="sr-only">写与说</h1>
     <QuickLookup wide />
     <div className="v8-split2">
+      <div className="v8-practice-left">
       <section className="v8-hub v8-scroll" aria-label="写与说的练习"><ul>
         <Start to="/writing?mode=today&from=practice" name="每日仿写" tag="开始写" tone="slate" meta={reviews.length > 0 ? `改错句 ${reviews.length} 道 · ${due} 道到期` : undefined} />
         <Start to="/writing?mode=exam" name="考试作文" tag="选题" tone="oat" meta={`${SUJETS.length} 个题目${exams > 0 ? ` · 写过 ${exams} 篇` : ''}`} />
         <Start to="/speaking?mode=practice" name="口语答辩" tag="开始说" tone="mauve" meta={spoken.rate !== null ? `近 14 天考官评分 ${Math.round(spoken.rate * 100)}% · ${spoken.marked} 次` : undefined} />
       </ul></section>
+      <OutputAids mistakes={mistakes} />
+      </div>
       <aside className="v8-zone v8-practice-side" aria-label="作文题目与答辩材料">
         <h2 className="v8-zone-title"><span>作文题目与答辩材料</span>{records.writing.length > 0 && <Link to={archiveAt('写')}>写过的习作 ›</Link>}</h2>
         <ul className="v8-practice-cards v8-scroll">

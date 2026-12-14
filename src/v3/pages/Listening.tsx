@@ -114,8 +114,8 @@ function ListeningLoadStatus({ error, today = false, retry }: { error?: string; 
     <h1 className={today ? undefined : 'sr-only'}>盲听</h1>
     {error ? <div role="alert"><p className="error3">{error}</p>
       {retry && <button className="btn3" type="button" onClick={retry}>重新读取节目</button>}
-    </div> : <p role="status" className="note3">正在读取盲听节目…</p>}
-    <p><Link className="btn3 quiet" to={today ? '/' : '/listening'}>{today ? '回到今天' : '回到盲听'}</Link></p>
+      <p><Link className="btn3 quiet" to={today ? '/' : '/listening'}>{today ? '回到今天' : '回到盲听'}</Link></p>
+    </div> : <p role="status" className="note3 v8-late">正在读取盲听节目…</p>}
   </div>
 }
 
@@ -338,6 +338,9 @@ function ListeningSession({ material, today, dailyPractice = false, onSaved, rep
       {questionError && <div role="alert">{retired && !questions ? <CodexRetired then="可以出题" /> : <p className="error3">{questionError}</p>}<div className="row3">{!(retired && !questions) && <button type="button" className="btn3" onClick={() => { setQuestionMode('new'); setQuestionAttempt((value) => value + 1) }}>重试出题</button>}<button type="button" className="btn3 quiet" onClick={() => { budget.setLimit(Infinity); setListenOnly(true) }}>先只听</button></div></div>}
   </>
 
+  // Started from the catalogue, the choice of question group is shown only when there is one to make: while this Mac
+  // is asked, the page stays as it was while the episode was read (a chooser shown for a moment reads as a second jump).
+  if (!questionMode && !listenOnly && start === 'auto' && !entry && !entryError) return <ListeningLoadStatus today={today} />
   if (!questionMode && !listenOnly) return <div className="page3 session3 listening3 page5-fixed rd-listen rd-listen-entry">
     <PageHead title="盲听" hideTitle={!today} headingRef={heading} subtitle={material.source.name} />
     <Panel tone="rose" className="page5-stack" data-primary>

@@ -14,6 +14,7 @@ import { claudeEffort, claudeKeyPresent, claudeRequestShape, friendlyClaudeError
 import { askCodexChat, codexSignedIn, friendlyCodexError, listCodexModels } from './codex.mjs'
 import { CODEX_DEFAULT_EFFORT } from './codexPreferences.mjs'
 import { deepSeekFetch, listDeepSeekModels } from './deepseek.mjs'
+import { deepSeekModelLabel } from './deepseekModels.mjs'
 import { CHECK_MODEL, OFFICIAL_APIS } from './generationProvider.mjs'
 import { chosenEffort, GENERATION_SERVICE_NAMES, isGenerationService } from './generationPreferences.mjs'
 import { friendlyReadingError, getReadingCredential } from './readingProvider.mjs'
@@ -86,7 +87,7 @@ export function createAiModels(deps = {}, { now = () => Date.now() } = {}) {
       if (!credential) throw new AiChatError('钥匙串里没有 DeepSeek 密钥。', 409, 'auth')
       let ids
       try { ids = await deepseek.listModels(credential, signal) } catch (error) { throw new AiChatError(friendlyReadingError(error), 502, errorCode('deepseek', error)) }
-      return (Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id).map((id) => ({ id, label: id }))
+      return (Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id).map((id) => ({ id, label: deepSeekModelLabel(id) }))
     }
     if (service === 'claude') {
       try { return await listClaudeModels({ signal }, { readKey: claude.readKey, createClient: claude.createClient }) } catch (error) {

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { exercisePool } from '@/learn/unitExercises.mjs'
 import { ITEMS_BY_ID } from '../learn/bank'
 import { DAY_TONES, daySummary } from '../learn/daySummary'
+import { milestones } from '../learn/milestones'
 import { pigOf, pigStage, usePigTime, MOOD_LABEL, SKILLS, skillDays } from '../learn/pig'
 import pigUrl from '../learn/pig.png'
 import { useRecords } from '../learn/recordsContext'
@@ -69,8 +70,8 @@ export function MeProgress() {
   const { records } = useRecords()
   if (!records) return null
   return <div className="v8-me-grid">
-    {/* The month takes the left column to its foot (its day list grows); the measures, the four skills and the two pieces share the right one. */}
-    <div className="v8-me-col"><Month records={records} /></div>
+    {/* The month, then what has piled up since the first day, to the left column's foot; the measures, the four skills and the two pieces share the right one. */}
+    <div className="v8-me-col"><Month records={records} /><Milestones records={records} /></div>
     <div className="v8-me-col"><Compare records={records} /><FourSkills records={records} /><Sides records={records} /></div>
     <Kept />
   </div>
@@ -140,6 +141,21 @@ function Month({ records }: { records: LearnRecords }) {
           <ul>{lines.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{dayTag(line.kind)}</span>
             {line.to ? <Link to={line.to} lang={line.lang}>{line.text}</Link> : <span lang={line.lang}>{line.text}</span>}</li>)}</ul></>}
     </div>
+  </section>
+}
+
+/** 里程碑: how much in all since the first day, each count against its next round number. */
+function Milestones({ records }: { records: LearnRecords }) {
+  const rows = milestones(records)
+  const reached = rows.filter((row) => row.reached !== undefined).length
+  return <section className="v8-zone v8-me-miles" aria-label="里程碑">
+    <h2><span>里程碑</span>{reached > 0 && <small>已过 {reached} 项的第一关</small>}</h2>
+    <ul>{rows.map((row) => <li key={row.key} data-reached={row.reached !== undefined || undefined}>
+      <span className="v8-me-mile-name">{row.name}</span>
+      <strong>{row.value.toLocaleString('en-US')}<small> {row.unit}</small></strong>
+      <i aria-hidden="true"><b style={{ width: `${row.share * 100}%` }} data-none={row.share === 0 || undefined} /></i>
+      <span className="v8-me-mile-next">{row.next === undefined ? '全部达成' : `下一关 ${row.next.toLocaleString('en-US')}`}</span>
+    </li>)}</ul>
   </section>
 }
 

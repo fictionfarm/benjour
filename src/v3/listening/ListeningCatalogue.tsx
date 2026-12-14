@@ -12,6 +12,8 @@ import { usePlayer } from '../shell/playerContext'
 import { ToolbarLead } from '../shell/toolbarSlots'
 import { useContextMenuRegion, type ContextMenuItem } from '../ui/contextMenuRegistry'
 import { Segmented } from '../ui/Segmented'
+import { DailyEpisode } from './DailyEpisode'
+import { useDailyEpisode } from './useDailyEpisode'
 import { listeningPreparationSeconds } from './preparation'
 import './listening8.css'
 
@@ -51,17 +53,20 @@ let remembered: { tab?: Tab; book?: string; group?: string; track?: string } = {
 /** Starting a track lets the catalogue move on: coming back, the next track not practised yet is chosen. */
 const moveOn = () => { remembered = { ...remembered, track: undefined } }
 
+// The catalogue as last read: coming back to 盲听 shows it at once and reads it again behind (results may have changed).
+let lastBooks: ListeningBook[] | undefined
+
 export function ListeningCatalogue() {
   const { model } = useTodayPlan()
   const { records } = useRecords()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [books, setBooks] = useState<ListeningBook[]>(), [error, setError] = useState<string>()
+  const [books, setBooks] = useState<ListeningBook[] | undefined>(lastBooks), [error, setError] = useState<string>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    listeningApi.catalogue(controller.signal).then((value) => { if (!controller.signal.aborted) { setBooks(value); setError(undefined) } })
-      .catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '教材音频目录读取失败。') })
+    listeningApi.catalogue(controller.signal).then((value) => { if (!controller.signal.aborted) { lastBooks = value; setBooks(value); setError(undefined) } })
+      .catch((reason: unknown) => { if (!controller.signal.aborted && !lastBooks) setError(reason instanceof Error ? reason.message : '教材音频目录读取失败。') })
     return () => controller.abort()
   }, [attempt])
   // Édito B2 (this Mac's own copy): play, write it down or say it back, compare. Local only (src/v3/edito).
@@ -96,10 +101,11 @@ export function ListeningCatalogue() {
     return () => controller.abort()
   }, [feedSource])
   const feed = feedSource ? feeds[feedSource] : undefined
+  const daily = useDailyEpisode(programme?.key === 'daily')
   const listed = new Set(feed?.episodes?.map((item) => item.id))
   const chosenEpisode = picked?.startsWith(EPISODE) ? feed?.episodes?.find((item) => item.id === picked.slice(EPISODE.length)) : undefined
   // A listed episode already practised opens its saved session, like a history row.
-  const past = history.find((row) => row.sessionId === picked) ?? (chosenEpisode ? history.find((row) => row.episodeId === chosenEpisode.id) : undefined)
+  const past = programme?.key === 'daily' ? undefined : history.find((row) => row.sessionId === picked) ?? (chosenEpisode ? history.find((row) => row.episodeId === chosenEpisode.id) : undefined)
   const editoBook = tab === 'edito' ? editoBooks.find((item) => item.kind === group) ?? editoBooks[0] : undefined
   const episode = editoBook?.collection.episodes.find((item) => item.id === picked) ?? editoBook?.collection.episodes[0]
   const editoBank = useBankTracks('edito', editoBook?.kind === 'student' ? 'edito-b2' : undefined)
@@ -116,7 +122,7 @@ export function ListeningCatalogue() {
     if (item && book) {
       const url = textbookListeningUrl(book.id, item.media!), session = lastSession(item)
       return [
-        { id: 'track-listen', label: '先只听（不答题）', icon: <Headphones aria-hidden="true" />, run: go(item.listenOnly ? url : with_(url, { listen: '1' })) },
+        { id: 'track-listen', label: '先只听（不答题）', icon: <Headphones aria-hidden="true" />, run: item.listenOnly ? go(url) : () => void player.play({ src: item.episode.audioUrl, key: `listen:${book.id}:${item.media}`, title: item.episode.title, subtitle: book.title }) },
         ...(item.listenOnly ? [] : [{ id: 'track-new', label: '重出一组新题', icon: <Sparkle aria-hidden="true" />, run: go(with_(url, { questions: 'new' })) }]),
         ...(session ? [{ id: 'track-result', label: '查看上次原文复盘', icon: <FileText aria-hidden="true" />, separator: true, run: go(resultUrl(session)) }] : []),
       ] satisfies ContextMenuItem[]
@@ -124,7 +130,7 @@ export function ListeningCatalogue() {
     // The programme's next episode: what the drawer offers, and the last round's transcript when there is one.
     if (programme && row.dataset.track === NEXT_EPISODE) return [
       { id: 'track-start', label: '开始盲听', icon: <Play aria-hidden="true" />, run: go(with_(programme.to, { questions: 'auto' })) },
-      { id: 'track-listen', label: '先只听（不答题）', icon: <Headphones aria-hidden="true" />, run: go(with_(programme.to, { listen: '1' })) },
+      { id: 'track-listen', label: '先只听（不答题）', icon: <Headphones aria-hidden="true" />, run: () => { void listenToRadio(player, programme).catch(() => undefined) } },
       ...(history[0] ? [{ id: 'track-result', label: '查看上次原文复盘', icon: <FileText aria-hidden="true" />, separator: true, run: go(resultUrl(history[0].sessionId)) }] : []),
     ] satisfies ContextMenuItem[]
     // An Édito track: play it in the toolbar's player (as its book page does), or open its dictation. Nothing here asks questions or keeps a record.
@@ -178,7 +184,8 @@ export function ListeningCatalogue() {
             </button>
           </li>)}</ul>
         </>}
-        {programme && <>
+        {programme?.key === 'daily' && <DailyEpisode {...daily} />}
+        {programme && programme.key !== 'daily' && <>
           <h2 className="sr-only" lang={programme.lang}>{programme.label}</h2>
           <ul className="v8-scroll" aria-label="节目列表">
             <li><button type="button" className="v8-track" data-track={NEXT_EPISODE} aria-pressed={!past && !chosenEpisode} onClick={() => setPicked(undefined)}>
@@ -213,7 +220,7 @@ export function ListeningCatalogue() {
 
       <aside className="v8-ready" aria-label="就绪">
         {tab === 'textbook' && track && book && unit && <TrackReady key={`${book.id}:${track.media}`} book={book} track={track} session={lastSession(track)} />}
-        {programme && !past && <ProgrammeReady programme={programme} episode={chosenEpisode} />}
+        {programme && !past && <ProgrammeReady programme={programme} episode={chosenEpisode} today={programme.key === 'daily' ? daily.material : undefined} />}
         {programme && past && <PastReady record={past} />}
         {editoBook && episode && <Ready tags={<span className="v8-tag" data-tone="mauve">本机听写</span>} title={editoTrackLabel(episode, editoBook.kind)}
           facts={[]}
@@ -241,6 +248,7 @@ function Ready({ tags, title, titleLang, note, facts, children, actions }: { tag
 /** A textbook track: its question group is read from this Mac (nothing is generated until 开始). */
 function TrackReady({ book, track, session }: { book: ListeningBook; track: BlindListening; session?: string }) {
   const { records } = useRecords()
+  const { player } = usePlayer()
   const [entry, setEntry] = useState<{ previousKey?: string; estimatedSeconds: number }>(), [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [mode, setMode] = useState<'redo' | 'new'>()
@@ -263,7 +271,7 @@ function TrackReady({ book, track, session }: { book: ListeningBook; track: Blin
     facts={track.listenOnly ? [] : [['交卷前可听', limit === undefined || !Number.isFinite(limit) ? '不限' : `${limit} 遍`]]}
     actions={track.listenOnly ? <><Link className="btn3 primary v8-ready-start" to={url}>开始听</Link>{bank && <span className="v8-ready-more">{bank}</span>}</> : <>
       <Link className="btn3 primary v8-ready-start" to={start} aria-disabled={!entry || undefined} onClick={(event) => { if (!entry) event.preventDefault(); else moveOn() }}>开始盲听</Link>
-      <span className="v8-ready-more"><Link className="btn3" to={with_(url, { listen: '1' })}>先只听</Link>{bank}
+      <span className="v8-ready-more"><button type="button" className="btn3" onClick={() => void player.play({ src: track.episode.audioUrl, key: `listen:${book.id}:${track.media}`, title: track.episode.title, subtitle: book.title })}>先只听</button>{bank}
         {session && <Link className="btn3 quiet" to={resultUrl(session)} aria-label={`上次结果：${track.episode.title}`}>上次原文</Link>}</span>
     </>}>
     {track.listenOnly ? <p className="v8-ready-note">音频太短，不出题</p> : <fieldset className="v8-ready-modes">
@@ -278,15 +286,34 @@ function TrackReady({ book, track, session }: { book: ListeningBook; track: Blin
   </Ready>
 }
 
-/** A radio programme: the next episode is fetched from RFI when you start, so there is nothing to choose yet. */
-function ProgrammeReady({ programme, episode }: { programme: Programme; episode?: RadioEpisode }) {
+/** 先只听 for a radio episode: it plays in the app's player and the page stays. A listed episode says where its audio
+    is; the next one is looked up without choosing it (`preview=1`: nothing is written). */
+async function listenToRadio(player: ReturnType<typeof usePlayer>['player'], programme: Programme, episode?: RadioEpisode, today?: BlindListening) {
+  const heard = episode?.audioUrl ? { src: episode.audioUrl, id: episode.id, title: episode.title }
+    : await (today ? Promise.resolve(today) : listeningApi.preview(undefined, programme.source)).then((material) => ({ src: material.episode.audioUrl, id: material.episode.id, title: material.episode.title }))
+  void player.play({ src: heard.src, key: `listen:rfi:${heard.id}`, title: heard.title, subtitle: programme.label })
+}
+
+/** A radio programme: the next episode is fetched from RFI when you start, so there is nothing to choose yet.
+    先只听 plays here, in the app's player, without leaving the page (2026-12-14: it used to open the same page as 开始盲听). */
+function ProgrammeReady({ programme, episode, today }: { programme: Programme; episode?: RadioEpisode; today?: BlindListening }) {
+  const { player } = usePlayer()
+  const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
   const to = episode ? with_(programme.to, { episode: episode.id }) : programme.to
+  const listen = async () => {
+    setState({ busy: true })
+    try {
+      await listenToRadio(player, programme, episode, today)
+      setState({})
+    } catch (reason) { setState({ error: reason instanceof Error ? reason.message : 'RFI 暂时连不上。' }) }
+  }
   return <Ready tags={<span className="v8-tag" data-tone="mauve">RFI · {programme.facts}</span>} title={episode?.title ?? programme.label} titleLang={episode ? 'fr' : programme.lang}
-    note={episode ? undefined : '下一期'}
+    note={episode || today ? undefined : '下一期'}
     facts={[]}
     actions={<>
       <Link className="btn3 primary v8-ready-start" to={with_(to, { questions: 'auto' })} aria-label={`开始${episode?.title ?? programme.label}`}>开始盲听</Link>
-      <span className="v8-ready-more"><Link className="btn3" to={with_(to, { listen: '1' })}>先只听</Link></span>
+      <span className="v8-ready-more"><button type="button" className="btn3" disabled={state.busy} onClick={() => void listen()}>先只听</button></span>
+      {state.error && <p role="alert" className="v8-ready-note">{state.error}</p>}
     </>} />
 }
 

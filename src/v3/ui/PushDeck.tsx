@@ -1,6 +1,6 @@
 import { Children, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { prefersReducedMotion } from '../shell/appearance'
-import { DRAG_CLICK_GUARD, SWIPE_LEAD } from '../shell/pageMotion'
+import { DRAG_CLICK_GUARD } from '../shell/pageMotion'
 
 /** Panes side by side; the chosen one fills the frame and its neighbours are a push away. Changing
     `index` slides the row (280 ms); a drag with the pointer or a sideways two-finger swipe follows the
@@ -67,52 +67,16 @@ export function PushDeck({ index, onIndex, children, className, paneProps }: {
       frame.addEventListener('click', swallow, { capture: true, once: true })
       window.setTimeout(() => frame.removeEventListener('click', swallow, true), DRAG_CLICK_GUARD)
     }
-    const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || prefersReducedMotion() || Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.4) return
-      // The deck owns a sideways swipe over it; the page behind does not move.
-      event.preventDefault(); event.stopPropagation()
-      if (drag.locked) {
-        // Locked for 420 ms after a change, and for as long as the swipe's momentum keeps coming: one swipe, one pane.
-        window.clearTimeout(drag.unlock)
-        drag.unlock = window.setTimeout(() => { drag.locked = false }, Math.max(180, 420 - (event.timeStamp - drag.since)))
-        return
-      }
-      if (!drag.following) {
-        // Followed once it has gone 18 px sideways, counted over the gesture.
-        drag.lead += event.deltaX
-        window.clearTimeout(drag.calm)
-        drag.calm = window.setTimeout(() => { drag.lead = 0 }, 120)
-        if (Math.abs(drag.lead) < SWIPE_LEAD) return
-        drag.lead = 0; drag.following = true
-        return
-      }
-      drag.wheel -= event.deltaX
-      row.setAttribute('data-dragging', '')
-      place(drag.wheel)
-      window.clearTimeout(drag.idle)
-      const { index: at, last: end } = live.current
-      const open = drag.wheel < 0 ? at < end : at > 0
-      if (open && Math.abs(drag.wheel) > frame.clientWidth * .2) {
-        const dx = drag.wheel
-        drag.wheel = 0; drag.locked = true; drag.following = false; drag.since = event.timeStamp
-        drag.unlock = window.setTimeout(() => { drag.locked = false }, 420)
-        settle(dx, true)
-        return
-      }
-      drag.idle = window.setTimeout(() => { const dx = drag.wheel; drag.wheel = 0; drag.following = false; settle(dx, false) }, 120)
-    }
     frame.addEventListener('pointerdown', down)
     frame.addEventListener('pointermove', move)
     frame.addEventListener('pointerup', up)
     frame.addEventListener('pointercancel', up)
-    frame.addEventListener('wheel', wheel, { passive: false })
     return () => {
       window.clearTimeout(drag.idle); window.clearTimeout(drag.unlock); window.clearTimeout(drag.calm)
       frame.removeEventListener('pointerdown', down)
       frame.removeEventListener('pointermove', move)
       frame.removeEventListener('pointerup', up)
       frame.removeEventListener('pointercancel', up)
-      frame.removeEventListener('wheel', wheel)
     }
   }, [])
 
