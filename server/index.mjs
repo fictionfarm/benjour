@@ -67,7 +67,6 @@ import { staticCandidate } from './staticPath.mjs'
 import { errorStatus } from './errorStatus.mjs'
 import { localSpeakingFindings, readSpeechBody, speakingFeedback, speakingFollowUp, SpeakingError, transcribeSpeech } from './speaking.mjs'
 import { audioAnalysisRoute, AudioAnalysisError, readAnalyzeBody } from './audioAnalysis.mjs'
-import { longAnalysisRoute } from './audioAnalysisLong.mjs'
 import { buildPrivateLibraryCatalog, CAHIERS_ARTICLES_PATH, cahiersArticle, cahiersArticlePaths, cahiersRoots, cahiersIndex, cahiersPageImage, dailyCahiersArticle, streamPrivateDocument } from './private-library.mjs'
 import { askCodexReading, closeCodex, codexStatus } from './codex.mjs'
 import { serverOptions } from './cli.mjs'
@@ -551,16 +550,6 @@ async function api(request, response, url) {
   if (retired) { json(response, 410, { error: retired }); return true }
   if (url.pathname === '/api/speaking/transcribe' && request.method === 'POST') {
     json(response, 200, await transcribeSpeech(await readSpeechBody(request), { settingsDirectory: learnStore.directory })); return true
-  }
-  // The whole recording of a live examiner conversation (口语答辩), sent by the page when that conversation ends.
-  if (url.pathname === '/api/audio/analyze-long' && request.method === 'POST') {
-    const controller = new AbortController()
-    const cancel = () => { if (!response.writableEnded) controller.abort() }
-    response.once('close', cancel)
-    try {
-      const handled = await longAnalysisRoute({ contentType: request.headers['content-type'], readRawBody: readAnalyzeBody(request), signal: controller.signal }, { directory: learnStore.directory })
-      json(response, handled.status, handled.payload); return true
-    } finally { response.off('close', cancel) }
   }
   if (url.pathname === '/api/audio/status' || url.pathname === '/api/audio/analyze') {
     const controller = new AbortController()

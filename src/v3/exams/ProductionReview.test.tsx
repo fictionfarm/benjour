@@ -105,40 +105,41 @@ it('口语改稿先保存再发建议；本机转写没有触发模型或计分'
 
 const liveResult = (extra: Partial<Extract<ExamResult, { submitted: true }>> = {}) => ({ ...result(true), transcription: { text: 'Examinateur : Bonjour.\nCandidat : Bonjour inventé.', model: 'gemini-4-live', source: 'live', edited: false, at: '1' }, ...extra } as Extract<ExamResult, { submitted: true }>)
 const whole: OralAudioAnalysis = { audioSeconds: 540, segments: 2, analysis: { transcript: 'Bonjour inventé.', wordsPerMinute: 96, pauses: { count: 4, longestSeconds: 2.1, fillers: ['euh'] }, pronunciation: [{ word: 'inventé', heard: 'invente', expected: 'ɛ̃.vɑ̃.te', noteZh: '词尾 é 发完整。' }], referenceDiffs: null, suggestionsZh: ['句子之间少停。'], model: 'gemini-fixture', analyzedAt: '2' } }
-const mark: OralScore = { scoreId: 'score-invented', provider: 'gemini', model: 'gemini-fixture', at: '3', rubric: { kind: 'paper', examId: 'delf-invented' }, exercises: [{ itemId: 'prod-one', exercise: '1', maxPoints: 25, adviceZh: '多举一个例子。',
+const mark: OralScore = { scoreId: 'score-invented', provider: 'gemini', model: 'gemini-fixture', at: '3', heard: 1, summaryZh: '能回答问题，例子不够。',
+  structure: { position: true, positionFr: 'Bonjour inventé', arguments: [{ summaryZh: '打了招呼', evidenceFr: 'Bonjour inventé', hasExample: false }], conclusion: false, connecteurs: [], adviceZh: '加一个结尾。' },
+  speech: whole.analysis, rubric: { kind: 'paper', examId: 'delf-invented' }, exercises: [{ itemId: 'prod-one', exercise: '1', maxPoints: 25, adviceZh: '多举一个例子。',
   criteria: [{ nameFr: 'Entretien inventé', nameZh: '面谈', maxPoints: 10, points: 6, reasonZh: '回答了问题：「Bonjour inventé」。' }, { nameFr: 'Lexique inventé', nameZh: '词汇', maxPoints: 15, points: 8.5, reasonZh: '词汇够用。' }] }] }
-it('和实时考官对话的口语：交卷后自动分析整场录音，再由考官按评分表打分，和两边转写稿一起显示', async () => {
-  const order: string[] = []
-  const analysis = vi.spyOn(examsApi, 'oralAudioAnalysis').mockImplementation(() => { order.push('audio'); return Promise.resolve(whole) })
-  const scoring = vi.spyOn(examsApi, 'oralScore').mockImplementation(() => { order.push('score'); return Promise.resolve(mark) })
+it('和实时考官对话的口语：交卷后只发一次请求，评分、结构、发音在同一个面板里，点引用跳到对话里那一句', async () => {
+  const scoring = vi.spyOn(examsApi, 'oralScore').mockResolvedValue(mark)
   const feedback = vi.spyOn(examsApi, 'oralFeedback'), onGrade = vi.fn(async () => {}), refreshed = vi.fn(async () => {})
   render(<ProductionReview result={liveResult()} section={section} onGrade={onGrade} onReviewSaved={refreshed} />)
-  const scored = await screen.findByRole('region', { name: '考官评分' })
-  await waitFor(() => expect(within(scored).getByText('考官评分合计 14.5 / 25')).toBeVisible())
-  expect(order).toEqual(['audio', 'score'])
-  expect(analysis).toHaveBeenCalledExactlyOnceWith('oral-invented', false); expect(scoring).toHaveBeenCalledExactlyOnceWith('oral-invented', false)
-  expect(refreshed).toHaveBeenCalledOnce()
-  expect(within(scored).getByText('回答了问题：「Bonjour inventé」。')).toBeVisible()
-  expect(within(scored).getByText(/按这套题的口语评分表评分/u)).toBeVisible()
-  const panel = screen.getByRole('region', { name: '整场录音分析' })
-  expect(within(panel).getByText('96 词/分钟')).toBeVisible()
-  expect(within(panel).getByText(/整场录音约 9 分钟，分 2 段分析后合并/u)).toBeVisible()
-  expect(screen.getByRole('textbox', { name: /转写稿/ })).toHaveValue('Examinateur : Bonjour.\nCandidat : Bonjour inventé.')
-  // Nothing is confirmed in the learner's name, and the structure advice is not asked for by itself.
+  const scored = screen.getByRole('region', { name: '考官评分' })
+  expect(within(scored).getByRole('status')).toHaveTextContent('考官正在听录音并评分…')
+  const panel = await within(scored).findByRole('group', { name: '考官评分结果' })
+  expect(scoring).toHaveBeenCalledExactlyOnceWith('oral-invented', false); expect(refreshed).toHaveBeenCalledOnce()
+  expect(panel.querySelector('.live9-total')).toHaveTextContent('14.5 / 25'); expect(within(panel).getByText('能回答问题，例子不够。')).toBeVisible()
+  expect(within(panel).getByRole('region', { name: '评分项' })).toHaveTextContent('面谈Entretien inventé6 / 10')
+  expect(within(panel).getByRole('region', { name: '结构' })).toHaveTextContent('最该补加一个结尾。')
+  expect(within(panel).getByRole('region', { name: '发音与流利度' })).toHaveTextContent('96 词/分')
+  expect(within(scored).getByText(/按这套题的口语评分表评分.*你这一侧的录音（评分后即从 Google 删除）/u)).toBeVisible()
+  // The conversation is shown as it was held; a quotation in a reason marks where it was said.
+  const log = within(scored).getByRole('log', { name: '考官对话' })
+  expect(within(log).getByText('Bonjour inventé.')).toHaveAttribute('data-role', 'candidate')
+  await userEvent.click(within(within(panel).getByRole('region', { name: '评分项' })).getByRole('button', { name: 'Bonjour inventé' }))
+  expect(log.querySelector('[data-marked] mark')).toHaveTextContent('Bonjour inventé')
+  // No step in between: nothing to rate, nothing sent to another service, nothing confirmed in the learner's name.
+  expect(screen.queryByRole('textbox', { name: /转写稿/ })).not.toBeInTheDocument(); expect(screen.queryByRole('button', { name: '获取结构建议' })).not.toBeInTheDocument()
   expect(feedback).not.toHaveBeenCalled(); expect(onGrade).not.toHaveBeenCalled()
   await userEvent.click(within(scored).getByRole('button', { name: '请考官重新评分' }))
-  expect(scoring).toHaveBeenLastCalledWith('oral-invented', true); expect(analysis).toHaveBeenCalledOnce()
-  await userEvent.click(within(panel).getByRole('button', { name: '重新分析整场录音' }))
-  await waitFor(() => expect(scoring).toHaveBeenCalledTimes(3))
-  expect(analysis).toHaveBeenLastCalledWith('oral-invented', true)
+  expect(scoring).toHaveBeenLastCalledWith('oral-invented', true)
 })
 it('考官的分是初始成绩：可以逐项改分并确认，改过的记为自己的', async () => {
-  vi.spyOn(examsApi, 'oralAudioAnalysis'); vi.spyOn(examsApi, 'oralScore')
+  vi.spyOn(examsApi, 'oralScore')
   const onGrade = vi.fn(async () => {})
-  const shown = liveResult({ audioAnalysis: whole, oralScore: mark })
+  const shown = liveResult({ oralScore: mark })
   shown.items = [{ ...shown.items[0], awarded: 14.5, gradedBy: 'examiner' }]
   render(<ProductionReview result={shown} section={section} onGrade={onGrade} />)
-  expect(examsApi.oralAudioAnalysis).not.toHaveBeenCalled(); expect(examsApi.oralScore).not.toHaveBeenCalled()
+  expect(examsApi.oralScore).not.toHaveBeenCalled()
   const item = screen.getByRole('region', { name: '练习 1 自评' })
   expect(within(item).getByRole('heading', { name: '练习 1 · 25 分 · 考官评分 14.5 分' })).toBeVisible()
   expect(within(item).getByText(/考官 给分 6\/10/u)).toBeVisible()
@@ -148,32 +149,26 @@ it('考官的分是初始成绩：可以逐项改分并确认，改过的记为�
   expect(onGrade).toHaveBeenCalledExactlyOnceWith('prod-one', 16.5, { estimateId: 'score-invented', criterionPoints: [8, 8.5] })
 })
 it('评分表没有提取出文字时写明用的是该等级的通用评分项', () => {
-  vi.spyOn(examsApi, 'oralAudioAnalysis'); vi.spyOn(examsApi, 'oralScore')
-  render(<ProductionReview result={liveResult({ audioAnalysis: whole, oralScore: { ...mark, rubric: { kind: 'level', level: 'A2' } } })} section={section} onGrade={vi.fn(async () => {})} />)
+  vi.spyOn(examsApi, 'oralScore')
+  render(<ProductionReview result={liveResult({ oralScore: { ...mark, rubric: { kind: 'level', level: 'A2' } } })} section={section} onGrade={vi.fn(async () => {})} />)
   expect(screen.getByText(/这套题的口语评分表没有提取出文字：按 DELF\/DALF A2 口语的通用评分项评分.*不是官方评分表/u)).toBeVisible()
 })
-it('录音分析失败时不评分，给固定原因并可重试；评分失败单独重试，不改用别的服务', async () => {
-  const analysis = vi.spyOn(examsApi, 'oralAudioAnalysis').mockRejectedValueOnce(new Error('录音分析失败：没有连上 Google。')).mockResolvedValue(whole)
+it('失败时给固定原因和一个「重试」，不改用别的服务；以前分开存的评分没有结构，会重新要一份', async () => {
   const scoring = vi.spyOn(examsApi, 'oralScore').mockRejectedValueOnce(new Error('考官评分的格式不对，没有记分，可以重试。')).mockResolvedValue(mark)
-  const transcribe = vi.spyOn(examsApi, 'oralTranscribe'), estimate = vi.spyOn(examsApi, 'writingEstimate')
-  render(<ProductionReview result={liveResult()} section={section} onGrade={vi.fn(async () => {})} />)
-  expect(await screen.findByText('录音分析失败：没有连上 Google。')).toBeVisible()
-  expect(scoring).not.toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: '重试分析整场录音' }))
+  const transcribe = vi.spyOn(examsApi, 'oralTranscribe'), estimate = vi.spyOn(examsApi, 'writingEstimate'), feedback = vi.spyOn(examsApi, 'oralFeedback')
+  const old: OralScore = { ...mark, structure: undefined, speech: undefined, summaryZh: undefined }
+  render(<ProductionReview result={liveResult({ oralScore: old, audioAnalysis: whole })} section={section} onGrade={vi.fn(async () => {})} />)
   expect(await screen.findByText('考官评分的格式不对，没有记分，可以重试。')).toBeVisible()
-  expect(screen.getByText('96 词/分钟')).toBeVisible()
-  await userEvent.click(screen.getByRole('button', { name: '重试考官评分' }))
-  expect(await screen.findByText('考官评分合计 14.5 / 25')).toBeVisible()
-  expect(analysis).toHaveBeenCalledTimes(2); expect(scoring).toHaveBeenCalledTimes(2)
-  expect(transcribe).not.toHaveBeenCalled(); expect(estimate).not.toHaveBeenCalled()
+  expect(screen.getAllByRole('button', { name: /重试|重新评分/u })).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(await screen.findByRole('region', { name: '结构' })).toBeVisible()
+  expect(scoring).toHaveBeenCalledTimes(2)
+  expect(transcribe).not.toHaveBeenCalled(); expect(estimate).not.toHaveBeenCalled(); expect(feedback).not.toHaveBeenCalled()
 })
-it('没有录音的考官对话直接评分；只录音的口语不自动发送录音，也不自动评分', async () => {
-  const analysis = vi.spyOn(examsApi, 'oralAudioAnalysis'), scoring = vi.spyOn(examsApi, 'oralScore').mockResolvedValue(mark)
-  const first = render(<ProductionReview result={liveResult({ recordings: [] })} section={section} onGrade={vi.fn(async () => {})} />)
-  expect(await screen.findByText('考官评分合计 14.5 / 25')).toBeVisible()
-  expect(analysis).not.toHaveBeenCalled(); expect(screen.queryByRole('region', { name: '整场录音分析' })).not.toBeInTheDocument()
-  first.unmount(); scoring.mockClear()
+it('只录音的口语不自动发送录音，也不自动评分', () => {
+  const scoring = vi.spyOn(examsApi, 'oralScore')
   render(<ProductionReview result={result(true)} section={section} onGrade={vi.fn(async () => {})} />)
   expect(screen.queryByRole('region', { name: '考官评分' })).not.toBeInTheDocument()
-  expect(analysis).not.toHaveBeenCalled(); expect(scoring).not.toHaveBeenCalled()
+  expect(scoring).not.toHaveBeenCalled()
+  expect(screen.getByRole('textbox', { name: /转写稿/ })).toBeInTheDocument()
 })

@@ -82,11 +82,21 @@ function fromBase64(text: string): Uint8Array | undefined {
   } catch { return undefined }
 }
 const record = (value: unknown): Record<string, unknown> | undefined => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
-const clean = (turns: LiveTurn[]) => turns.map((turn) => ({ role: turn.role, text: turn.text.replace(/\s+/gu, ' ').trim() })).filter((turn) => turn.text)
+/** A turn as it is heard: an examiner's turn may come in several stretches (after a function call or one of the clock's sentences), each kept apart. */
+interface HeardTurn { role: LiveTurn['role']; parts: string[] }
+/** Also puts back the space the transcription drops between two sentences (« films.Par exemple », « vous ?Je »). */
+const tidy = (text: string) => text.replace(/(\p{Ll}[.…]|[?!])(\p{Lu})/gu, '$1 $2').replace(/\s+/gu, ' ').trim()
+const same = (a: string, b: string) => a.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') === b.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+// Stretches are joined with a space (the transcription gives none between them), and a stretch that only repeats the
+// one before it word for word is left out: after a function call the examiner's closing words were seen twice.
+const clean = (turns: HeardTurn[]): LiveTurn[] => turns.map((turn) => {
+  const parts = turn.parts.map(tidy).filter(Boolean)
+  return { role: turn.role, text: parts.filter((part, index) => index === 0 || !same(part, parts[index - 1])).join(' ') }
+}).filter((turn) => turn.text)
 
 export function createLiveSession(options: LiveSessionOptions): LiveSession {
   const open = options.socket ?? ((url: string) => new WebSocket(url) as unknown as LiveSocket)
-  const turns: LiveTurn[] = []
+  const turns: HeardTurn[] = []
   let socket: LiveSocket | undefined
   let state: LiveState = 'idle'
   let handle: string | undefined
@@ -107,8 +117,10 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
 
   function examinerSaid(text: string) {
     const last = turns.at(-1)
-    if (last?.role === 'examiner') last.text += text
-    else turns.push({ role: 'examiner', text })
+    // A new stretch of the same turn begins when the examiner speaks again after a turn was complete.
+    if (last?.role !== 'examiner') turns.push({ role: 'examiner', parts: [text] })
+    else if (speaking) last.parts[last.parts.length - 1] += text
+    else last.parts.push(text)
     speaking = true
     publish()
   }
@@ -116,12 +128,12 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
   // such late words belong before that answer, not after it.
   function candidateSaid(text: string) {
     const last = turns.at(-1)
-    if (last?.role === 'candidate') last.text += text
+    if (last?.role === 'candidate') last.parts[0] += text
     else if (last && speaking) {
       const before = turns.at(-2)
-      if (before?.role === 'candidate') before.text += text
-      else turns.splice(turns.length - 1, 0, { role: 'candidate', text })
-    } else turns.push({ role: 'candidate', text })
+      if (before?.role === 'candidate') before.parts[0] += text
+      else turns.splice(turns.length - 1, 0, { role: 'candidate', parts: [text] })
+    } else turns.push({ role: 'candidate', parts: [text] })
     publish()
   }
 

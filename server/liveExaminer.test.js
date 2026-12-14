@@ -172,15 +172,15 @@ describe('turns and the saved transcript', () => {
 })
 
 describe('the oral of an exam', () => {
-  let root, content, directory, manifest, liveToken, analyzeLong, score, store
+  let root, content, directory, manifest, liveToken, score, store
   const turns = [{ role: 'examiner', text: 'Bonjour. Présentez-vous, s’il vous plaît.' }, { role: 'candidate', text: 'Je m’appelle Lin, je travaille dans une librairie.' }]
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'parcours-live-examiner-')); content = join(root, 'content'); directory = join(root, 'learn')
     manifest = mockFixtureManifest(); await mkdir(join(content, 'exams', manifest.id), { recursive: true }); await mkdir(directory, { recursive: true })
     await writeFile(join(content, 'exams', manifest.id, 'manifest.json'), JSON.stringify(manifest))
     liveToken = vi.fn(async ({ level, handle, instruction, plan }) => ({ token: 't', url: LIVE_SOCKET_URL, setup: liveExaminerSetup({ level, handle, instruction }), model: LIVE_EXAMINER_MODEL, expiresAt: 'x', plan }))
-    analyzeLong = vi.fn(); score = vi.fn(); clock = NOW
-    store = createExamStore({ content, directory, now: () => new Date(clock += 1000), liveToken, analyzeLong, score })
+    score = vi.fn(); clock = NOW
+    store = createExamStore({ content, directory, now: () => new Date(clock += 1000), liveToken, score })
   })
   afterEach(async () => { await rm(root, { recursive: true, force: true }) })
   const act = (action, section) => store.mockAction({ action, mockId: 'mock-live', activityId: `mock-live-${section}`, answers: action === 'submit' ? {} : undefined })
@@ -190,9 +190,10 @@ describe('the oral of an exam', () => {
     if (exam) await act('oral-exam', 'po')
   }
   const choose = (value) => createLearnStore(directory).saveSettings({ oralExaminerService: value })
-  const analysis = { transcript: 'Je m’appelle Lin.', wordsPerMinute: 90, pauses: null, pronunciation: [], referenceDiffs: null, suggestionsZh: ['多说完整句。'], model: 'gemini-fixture', analyzedAt: 'x' }
+  const speech = { transcript: null, wordsPerMinute: 90, pauses: null, pronunciation: [], referenceDiffs: null, suggestionsZh: ['多说完整句。'], model: 'gemini-fixture', analyzedAt: '2026-12-14T09:00:00.000Z' }
+  const structure = { position: true, positionFr: 'Je m’appelle Lin', arguments: [], conclusion: false, connecteurs: [], adviceZh: '加一个结尾。' }
   // What the examiner's mark looks like for the items it was asked about: each item's points split in two invented criteria.
-  const markOf = (items, given = 0.5) => ({ model: 'gemini-fixture', attempts: 1, exercises: items.map((item) => ({ itemId: item.itemId, exercise: item.exercise, maxPoints: item.points, adviceZh: '多举例。',
+  const markOf = (items, given = 0.5) => ({ model: 'gemini-fixture', attempts: 1, summaryZh: '能自我介绍。', structure, speech, heard: 1, exercises: items.map((item) => ({ itemId: item.itemId, exercise: item.exercise, maxPoints: item.points, adviceZh: '多举例。',
     criteria: [{ nameFr: 'Critère inventé un', nameZh: '一', maxPoints: item.points - 2, points: given * (item.points - 2), reasonZh: '「Je m’appelle Lin」' }, { nameFr: 'Critère inventé deux', nameZh: '二', maxPoints: 2, points: 1, reasonZh: '一般。' }] })) })
   async function liveOralHandedIn({ recorded = true } = {}) {
     await reachOral()
@@ -204,15 +205,12 @@ describe('the oral of an exam', () => {
   it('the examiner marks a live oral after it is handed in: on the level’s general items when the paper’s rubric has no text, and the record says so', async () => {
     await liveOralHandedIn()
     score.mockImplementation(async ({ items }) => markOf(items))
-    // The mark reads the recording's analysis as well as hearing it, so that comes first.
-    await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '请先完成整场录音分析，再由考官评分。', statusCode: 409 })
-    expect(score).not.toHaveBeenCalled()
-    analyzeLong.mockResolvedValue({ analysis, audioSeconds: 2, segments: 1 })
-    await store.oralAudioAnalysis({ activityId: 'mock-live-po' })
+    // One request, with nothing analysed before it: the mark, the structure and what was heard are kept together.
     const saved = await store.oralScore({ activityId: 'mock-live-po' })
-    expect(saved).toMatchObject({ type: 'oral-scored', provider: 'gemini', model: 'gemini-fixture', rubric: { kind: 'level', level: manifest.level }, mockId: 'mock-live' })
+    expect(saved).toMatchObject({ type: 'oral-scored', provider: 'gemini', model: 'gemini-fixture', rubric: { kind: 'level', level: manifest.level }, mockId: 'mock-live', summaryZh: '能自我介绍。', structure, speech, heard: 1 })
+    expect(store.oralAudioAnalysis).toBeUndefined()
     const [input] = score.mock.calls[0]
-    expect(input.rubricText).toBe(''); expect(input.audioAnalysis).toEqual(analysis); expect(input.transcript).toBe(liveTranscriptText(turns))
+    expect(input.rubricText).toBe(''); expect(input).not.toHaveProperty('audioAnalysis'); expect(input.transcript).toBe(liveTranscriptText(turns))
     expect(input.items.map((item) => item.points)).toEqual([10, 15])
     // The learner's recordings themselves go to the mark, as they were kept.
     expect(input.waves).toHaveLength((await store.result('mock-live-po')).recordings.length); expect(input.waves.every((wave) => Buffer.isBuffer(wave) && wave.toString('ascii', 0, 4) === 'RIFF')).toBe(true); expect(input.waves.length).toBeGreaterThan(0)
@@ -231,7 +229,7 @@ describe('the oral of an exam', () => {
     await liveOralHandedIn({ recorded: false })
     score.mockImplementation(async ({ items }) => markOf(items))
     const saved = await store.oralScore({ activityId: 'mock-live-po' })
-    expect(score.mock.calls[0][0].audioAnalysis).toBeNull()
+    expect(score.mock.calls[0][0].waves).toEqual([])
     const [first, second] = saved.exercises
     await expect(store.selfGrade({ activityId: 'mock-live-po', itemId: first.itemId, estimateId: 'unknown', criterionPoints: [1, 1] })).rejects.toThrow('估分明细与练习不一致')
     await expect(store.selfGrade({ activityId: 'mock-live-po', itemId: first.itemId, estimateId: saved.scoreId, criterionPoints: [9, 1] })).rejects.toThrow('0.5 分档位')
@@ -315,41 +313,24 @@ describe('the oral of an exam', () => {
     expect(again.setup.systemInstruction.parts[0].text).toBe(text); expect(again.plan).toEqual(ticket.plan)
   })
 
-  it('analyses the whole recording of a live oral only after the exam is handed in, keeps the result, and says why when it fails', async () => {
-    const wave = pcmWave(2)
-    await reachOral()
-    await store.mockRecording('mock-live', wave)
-    await store.oralLiveTranscript({ activityId: 'mock-live-po', partId: 'p1', turns })
-    await expect(store.oralAudioAnalysis({ activityId: 'mock-live-po' })).rejects.toThrow()
-    expect(analyzeLong).not.toHaveBeenCalled()
-    await act('submit', 'po')
-    analyzeLong.mockRejectedValueOnce(new AudioAnalysisError('录音分析失败：没有连上 Google。', 502, 'network'))
-    await expect(store.oralAudioAnalysis({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '录音分析失败：没有连上 Google。', statusCode: 502 })
-    analyzeLong.mockRejectedValueOnce(new Error(`boom ${KEY}`))
-    await expect(store.oralAudioAnalysis({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '整场录音分析失败，请重试。' })
-    const analysis = { transcript: 'Je m’appelle Lin.', wordsPerMinute: 90, pauses: null, pronunciation: [], referenceDiffs: null, suggestionsZh: ['多说完整句。'], model: 'gemini-fixture', analyzedAt: 'x' }
-    analyzeLong.mockResolvedValue({ analysis, audioSeconds: 2, segments: 1 })
-    const saved = await store.oralAudioAnalysis({ activityId: 'mock-live-po' })
-    expect(saved).toMatchObject({ type: 'oral-audio-analysed', analysis, audioSeconds: 2, segments: 1 })
-    expect(analyzeLong.mock.calls.at(-1)[0].waves).toHaveLength(1)
-    expect(Buffer.compare(analyzeLong.mock.calls.at(-1)[0].waves[0], wave)).toBe(0)
-    expect((await store.result('mock-live-po')).audioAnalysis).toMatchObject({ analysis, segments: 1 })
-    // Asked again without redo: the kept result, no second request to Google.
-    await store.oralAudioAnalysis({ activityId: 'mock-live-po' })
-    expect(analyzeLong).toHaveBeenCalledTimes(3)
-    await store.oralAudioAnalysis({ activityId: 'mock-live-po', redo: true })
-    expect(analyzeLong).toHaveBeenCalledTimes(4)
-    // No mark comes from it.
-    expect((await store.events()).filter((e) => e.type === 'self-graded')).toEqual([])
+  it('a mark kept from before the result was one request has no structure: it is asked for again once, and an analysis kept then is still read', async () => {
+    await liveOralHandedIn()
+    const old = { transcript: 'Je m’appelle Lin.', wordsPerMinute: 80, pauses: null, pronunciation: [], referenceDiffs: null, suggestionsZh: [], model: 'gemini-fixture', analyzedAt: 'x' }
+    const transcribed = (await store.events()).findLast((e) => e.type === 'oral-transcribed')
+    const base = { activityId: 'mock-live-po', mockId: 'mock-live', at: new Date(clock += 1000).toISOString() }
+    await writeFile(join(directory, 'exams.jsonl'), `${JSON.stringify({ ...base, type: 'oral-audio-analysed', analysis: old, audioSeconds: 2, segments: 1, recordings: [] })}\n${JSON.stringify({ ...base, type: 'oral-scored', scoreId: 'old', provider: 'gemini', model: 'm', exercises: [], transcriptAt: transcribed.at, recordings: (await store.result('mock-live-po')).recordings })}\n`, { flag: 'a' })
+    expect((await store.result('mock-live-po')).audioAnalysis).toMatchObject({ analysis: old })
+    score.mockImplementation(async ({ items }) => markOf(items))
+    expect((await store.oralScore({ activityId: 'mock-live-po' })).structure).toEqual(structure)
+    expect(score).toHaveBeenCalledOnce()
   })
 
-  it('an oral that was only recorded is neither analysed as a whole nor marked by the examiner', async () => {
+  it('an oral that was only recorded is not marked by the examiner', async () => {
     await reachOral()
     await store.mockRecording('mock-live', pcmWave(1))
     await act('submit', 'po')
-    await expect(store.oralAudioAnalysis({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '只有和实时考官对话的口语才做整场录音分析。', statusCode: 409 })
     await expect(store.oralScore({ activityId: 'mock-live-po' })).rejects.toMatchObject({ message: '只有和实时考官对话的口语才由考官评分。', statusCode: 409 })
-    expect(analyzeLong).not.toHaveBeenCalled(); expect(score).not.toHaveBeenCalled()
+    expect(score).not.toHaveBeenCalled()
   })
 
   it('a failed token is a fixed reason, and nothing else is tried', async () => {

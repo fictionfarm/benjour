@@ -284,4 +284,6 @@ export interface SpeakingRecord extends LearningContext {
   score?: DebateScore
 }
 export interface DebateScore { level: string; points: number; maxPoints: number; model: string; adviceZh: string; /** The model heard the recording itself. */ heard?: boolean; criteria: { nameFr: string; nameZh: string; maxPoints: number; points: number; reasonZh: string }[] }
+/** One request's result after a live debate (server/speakingLive.mjs): `speech` is null when no recording was heard. */
+export interface DebateReview { score: DebateScore; structure: DebateStructure; speech: AudioAnalysis | null }
 export type SpeakingInput = Omit<SpeakingRecord, 'at'>

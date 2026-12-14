@@ -26,7 +26,6 @@ import { cleanLiveTurns, createLiveExaminerToken, DEBATE_TEXT_LIMIT, debateInstr
 import { matchMaterialQuote, prepareMaterial } from './materialQuestions.mjs'
 import { readMaterialPrompt } from './materialPrompts.mjs'
 import { debateRubric, OralScoringError, scoreOral } from './oralScoring.mjs'
-import { copyAudioAnalysis, validAudioAnalysis } from './audioAnalysisShape.mjs'
 import { SpeakingError } from './speaking.mjs'
 import { oralExaminerServiceOf } from './voicePreferences.mjs'
 
@@ -118,26 +117,27 @@ export async function speakingLiveToken(input, { directory = learnDirectory(), l
 }
 
 /**
- * The examiner's mark after a 口语答辩 held with the live examiner (用户 2026-12-13 定). There is no official rubric for
- * it: the items of « expression d'un point de vue + discussion » for the level, out of 20 (server/oralScoring.mjs),
- * by Google Gemini. `input`: the scene as for the token, `turns` (both sides, as the page kept them) and the recording's
- * `audioAnalysis` when there is one; `wave` is the learner's recording of the conversation, heard by the model itself
- * (uploaded through Google's Files API and deleted there once the mark is over). → { level, points, maxPoints, model,
- * criteria, adviceZh, heard }. A failure is a fixed reason.
+ * The result after a 口语答辩 held with the live examiner (用户 2026-12-13 定：考官打分；2026-12-14 定：评分、结构、发音
+ * 合成一次请求). There is no official rubric for it: the items of « expression d'un point de vue + discussion » for
+ * the level, out of 20 (server/oralScoring.mjs), by Google Gemini. `input`: the scene as for the token and `turns`
+ * (both sides, as the page kept them); `wave` is the learner's recording of the conversation, heard by the model itself
+ * (uploaded through Google's Files API and deleted there once the request is over).
+ * → { score: { level, points, maxPoints, model, criteria, adviceZh, heard }, structure, speech } (`speech` null without
+ * a recording). A failure is a fixed reason.
  */
 export async function speakingLiveScore(input, { directory = learnDirectory(), score = scoreOral, scoringDeps = {}, readPrompt, readPassage, wave, signal } = {}) {
   const settings = await createLearnStore(directory).settings()
   if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
   const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}), ...(readPassage ? { readPassage } : {}) }), turns = cleanLiveTurns(input.turns)
   if (!turns?.some((turn) => turn.role === 'candidate')) throw new SpeakingError('对话里没有你的发言，考官没有评分。')
-  if (input.audioAnalysis !== undefined && input.audioAnalysis !== null && !validAudioAnalysis(input.audioAnalysis)) throw new SpeakingError('录音分析无效，考官没有评分。')
   const rubric = debateRubric(scene.level)
   try {
     const output = await score({ level: rubric.level, items: rubric.items, official: rubric.official,
       promptText: [scene.topic?.titleFr, scene.topic?.textFr, scene.topic?.questionFr].filter(Boolean).join('\n'),
-      transcript: liveTranscriptText(turns).slice(0, 60000), audioAnalysis: input.audioAnalysis ? copyAudioAnalysis(input.audioAnalysis) : null, waves: wave ? [wave] : [], effort: settings.reasoningEffort }, { signal }, scoringDeps)
+      transcript: liveTranscriptText(turns).slice(0, 60000), waves: wave ? [wave] : [], effort: settings.reasoningEffort }, { signal }, scoringDeps)
     const exercise = output.exercises[0]
-    return { level: rubric.level, points: exercise.criteria.reduce((sum, criterion) => sum + criterion.points, 0), maxPoints: exercise.maxPoints, model: output.model, criteria: exercise.criteria, adviceZh: exercise.adviceZh, heard: (output.heard ?? 0) > 0 }
+    return { score: { level: rubric.level, points: exercise.criteria.reduce((sum, criterion) => sum + criterion.points, 0), maxPoints: exercise.maxPoints, model: output.model, criteria: exercise.criteria, adviceZh: output.summaryZh || exercise.adviceZh, heard: (output.heard ?? 0) > 0 },
+      structure: output.structure, speech: output.speech ?? null }
   } catch (error) { throw new SpeakingError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
 }
 

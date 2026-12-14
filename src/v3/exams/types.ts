@@ -1,5 +1,5 @@
 import type { SourceRef } from '../../learn/sourceRef.mjs'
-import type { AudioAnalysis } from '../learn/types'
+import type { AudioAnalysis, DebateStructure } from '../learn/types'
 
 export type SectionCode = 'co' | 'ce' | 'pe' | 'po'
 export const sectionNames: Record<SectionCode, string> = { co: '听力', ce: '阅读', pe: '写作', po: '口语' }
@@ -34,8 +34,8 @@ export type ExamResult = { started: ExamStart; submitted: false; oralExamAt?: st
   audioAnalysis?: OralAudioAnalysis | null; oralScore?: OralScore | null
 }
 /** The examiner's mark after a live oral (server/oralScoring.mjs). `rubric`: the paper's own oral rubric, or the level's general items when the paper's rubric has no text. */
-export interface OralScore { scoreId: string; provider: 'gemini'; model: string; at: string; /** How many of the recordings the model heard itself. */ heard?: number; exercises: EstimateExercise[]; rubric: { kind: 'paper'; examId: string } | { kind: 'level'; level: string } }
-/** The candidate's side of an oral with the live examiner, analysed in `segments` pieces (server/audioAnalysisLong.mjs). */
+export interface OralScore { scoreId: string; provider: 'gemini'; model: string; at: string; /** How many of the recordings the model heard itself. */ heard?: number; exercises: EstimateExercise[]; /** Since 2026-12-14 the same request gives these; older marks have none. */ summaryZh?: string; structure?: DebateStructure; speech?: AudioAnalysis | null; rubric: { kind: 'paper'; examId: string } | { kind: 'level'; level: string } }
+/** Before 2026-12-14 the recording was analysed apart from the mark, in `segments` pieces; kept for those records. */
 export interface OralAudioAnalysis { analysis: AudioAnalysis; audioSeconds: number; segments: number }
 export interface ExamScore { activityId: string; score: number; total: number; complete: boolean; at: string }
 export interface ExamHistory { last: ExamScore | null; best: ExamScore | null; active: string | null; changed: boolean; oldCount?: number }

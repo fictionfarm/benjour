@@ -21,7 +21,7 @@ function TypedTurn({ transcript, onTranscript, label, disabled }: RecordingTurnP
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { input.current?.focus() }, [])
   return <div className="speaking3-turn">
-    <p className="note3">直接输入文字，不做语音识别评价。</p>
+    <p className="note3">直接输入文字，不录音。</p>
     <label className="writing3-label" htmlFor="speaking-transcript">{label}文字</label>
     <textarea id="speaking-transcript" ref={input} lang="fr" value={transcript} maxLength={6000} disabled={disabled} onChange={(event) => onTranscript(event.target.value)} />
   </div>

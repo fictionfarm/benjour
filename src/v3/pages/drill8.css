@@ -194,14 +194,6 @@ html:root .app3 .main3 .rd-drill.v8-drill .workspace5 > .panel5 details ul { mar
 
 /* 口语的结构检查: a short list of findings, each quoted line set off by a rule
    so the learner's own words read apart from the comment on them. */
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure { display: grid; gap: 6px; }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure > p { margin: 0; color: var(--ink-2); font: 400 var(--t-meta)/1.5 var(--font-sans); }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure > p [lang='fr'] { color: var(--ink); font: 400 15px/1.5 var(--font-serif); }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure h3 { margin: 6px 0 0; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure ol { display: grid; gap: 8px; margin: 0; padding-inline-start: 18px; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure li > p { margin: 0; color: var(--ink-2); font: 400 var(--t-meta)/1.5 var(--font-sans); }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure .speaking3-quote { margin: 2px 0 2px; padding-left: 10px; color: var(--ink); font: 400 15px/1.55 var(--font-serif); box-shadow: inset 2px 0 0 var(--line-strong); }
-html:root .app3 .main3 .rd-drill.v8-drill .speaking3-structure > .note3 { margin-top: 2px; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
 
 /* 录音分析（Google Gemini）：就地展示在回放下方，和结构检查保持同一层次与留白。 */
 html:root .app3 .main3 .rd-drill.v8-drill .audio-analysis3 { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }

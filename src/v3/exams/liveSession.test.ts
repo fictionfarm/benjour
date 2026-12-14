@@ -191,6 +191,28 @@ describe('live examiner session', () => {
     session.stop()
   })
 
+  it('joins the stretches of one examiner turn with a space and leaves out a stretch that only repeats the one before', async () => {
+    const h = harness()
+    h.session.start()
+    const socket = await h.connected()
+    socket.say({ serverContent: { outputTranscription: { text: 'Que leur répondez-' } } })
+    socket.say({ serverContent: { outputTranscription: { text: 'vous ?' } } })
+    socket.say({ serverContent: { turnComplete: true } })
+    // After a function call the examiner goes on in the same turn: the transcription gives no space between the two.
+    socket.say({ serverContent: { outputTranscription: { text: 'Je vous laisse réfléchir.' } } })
+    socket.say({ serverContent: { turnComplete: true } })
+    expect(h.turns()).toEqual([{ role: 'examiner', text: 'Que leur répondez-vous ? Je vous laisse réfléchir.' }])
+    socket.say({ serverContent: { inputTranscription: { text: 'Oui, c’est vrai.' } } })
+    socket.say({ serverContent: { inputTranscription: { text: 'Par exemple, la R.F.I. inventée ?' } } })
+    socket.say({ serverContent: { inputTranscription: { text: 'Voilà.' } } })
+    expect(h.turns().at(-1)).toEqual({ role: 'candidate', text: 'Oui, c’est vrai. Par exemple, la R.F.I. inventée ? Voilà.' })
+    socket.say({ serverContent: { outputTranscription: { text: 'D’accord. Merci, je vous remercie.' } } })
+    socket.say({ serverContent: { turnComplete: true } })
+    socket.say({ serverContent: { outputTranscription: { text: 'D’accord. Merci, ' } } })
+    socket.say({ serverContent: { outputTranscription: { text: 'je vous remercie.' } } })
+    socket.say({ serverContent: { turnComplete: true } })
+    expect(h.session.stop().at(-1)).toEqual({ role: 'examiner', text: 'D’accord. Merci, je vous remercie.' })
+  })
   it('gives up when the setup is never acknowledged', async () => {
     vi.useFakeTimers()
     const h = harness()

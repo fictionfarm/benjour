@@ -193,40 +193,6 @@ describe('AudioAnalysisPanel', () => {
   })
 })
 
-describe('after a conversation with the live examiner', () => {
-  function LongHarness({ blob }: { blob: Blob }) {
-    const [analysis, setAnalysis] = useState<AudioAnalysis>()
-    return <AudioAnalysisPanel blob={blob} mode="speaking" long auto analysis={analysis} onAnalysis={setAnalysis} label="你的发言" />
-  }
-  it('analyses the whole recording once without a click, in pieces, and keeps only the analysis itself', async () => {
-    vi.spyOn(api.audioAnalysisApi, 'status').mockResolvedValue(readyStatus)
-    const short = vi.spyOn(api.audioAnalysisApi, 'analyze')
-    const long = vi.spyOn(api.audioAnalysisApi, 'analyzeLong').mockResolvedValue({ ...sampleAnalysis, referenceDiffs: null, audioSeconds: 780, segments: 2 })
-    const blob = takeBlob()
-    const view = render(<LongHarness blob={blob} />)
-    expect(await screen.findByText('108 词/分钟')).toBeInTheDocument()
-    expect(long).toHaveBeenCalledExactlyOnceWith(blob, expect.any(AbortSignal))
-    expect(short).not.toHaveBeenCalled()
-    expect(screen.getByText(/整场录音约 13 分钟，分 2 段分析后合并/u)).toBeInTheDocument()
-    view.rerender(<LongHarness blob={blob} />)
-    expect(long).toHaveBeenCalledOnce()
-  })
-  it('a failure says why and waits for the learner’s retry; without a key nothing is sent', async () => {
-    const status = vi.spyOn(api.audioAnalysisApi, 'status').mockResolvedValue(readyStatus)
-    const long = vi.spyOn(api.audioAnalysisApi, 'analyzeLong').mockRejectedValueOnce(new Error('录音分析失败：没有连上 Google。')).mockResolvedValue({ ...sampleAnalysis, audioSeconds: 60, segments: 1 })
-    const first = render(<LongHarness blob={takeBlob()} />)
-    expect(await screen.findByText('录音分析失败：没有连上 Google。')).toBeInTheDocument()
-    expect(long).toHaveBeenCalledOnce()
-    fireEvent.click(screen.getByRole('button', { name: '重试分析录音（你的发言）' }))
-    expect(await screen.findByText('108 词/分钟')).toBeInTheDocument()
-    first.unmount()
-    status.mockResolvedValue(missingStatus); long.mockClear()
-    render(<LongHarness blob={takeBlob()} />)
-    expect(await screen.findByRole('link', { name: '到设置填写 Gemini 密钥' })).toBeInTheDocument()
-    expect(long).not.toHaveBeenCalled()
-  })
-})
-
 describe('page integration with learning records and settings', () => {
   const emptyRecords = (): LearnRecords => ({
     directory: '/tmp/audio-analysis-ui',
@@ -362,7 +328,7 @@ describe('page integration with learning records and settings', () => {
     fireEvent.click(button)
     expect(await screen.findByText('108 词/分钟')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     await waitFor(() => expect(recordSpeaking).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'debate',
@@ -386,6 +352,6 @@ describe('page integration with learning records and settings', () => {
     }}><SettingsPage /></RecordsContext.Provider>)
 
     expect(await screen.findByText('录音分析')).toBeInTheDocument()
-    expect(screen.getByText(/录音分析用 Gemini，录音只在点「分析录音」时发送；口语考官选 Google 时，和考官对话结束后.*整场录音会自动发送分析/u)).toBeInTheDocument()
+    expect(screen.getByText(/录音分析用 Gemini，录音只在点「分析录音」时发送；口语考官选 Google 时.*对话结束后（考试口语在交卷后）自动发一次请求给 Gemini，同时得到评分、结构和发音与流利度/u)).toBeInTheDocument()
   })
 })

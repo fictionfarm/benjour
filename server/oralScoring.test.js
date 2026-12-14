@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { GeminiFileError } from './geminiFiles.mjs'
-import { candidateLines, DEBATE_POINTS, debateRubric, LEVEL_ORAL_ITEMS, levelCriteria, quoteErrors, SCORE_FORMAT_ERROR, scoreOral, sharePoints } from './oralScoring.mjs'
+import { candidateLines, DEBATE_POINTS, debateRubric, LEVEL_ORAL_ITEMS, levelCriteria, quoteErrors, reviewErrors, SCORE_FORMAT_ERROR, scoreOral, sharePoints } from './oralScoring.mjs'
 
 // Invented sentences, rubric and key; the connection is a stand-in and nothing goes on the network.
 const KEY = 'test-key-not-real-0123456789'
@@ -13,6 +13,10 @@ const marked = (override = {}) => ({ exercises: [{ itemId: 'po-1', exercise: '1'
   { nameFr: 'Capacité à décrire son quartier', nameZh: '描述', maxPoints: 4, points: 2, reasonZh: '描述较短。' },
   { nameFr: 'Lexique inventé', nameZh: '词汇', maxPoints: 2, points: 1, reasonZh: '词汇够用。' },
   { nameFr: 'Morphosyntaxe inventée', nameZh: '语法', maxPoints: 2, points: 1, reasonZh: '句子简单。' }], ...override }] })
+const structure = { position: true, positionFr: 'J’habite près d’un marché aux nuages', arguments: [{ summaryZh: '住处安静', evidenceFr: 'c’est très calme', hasExample: false }], conclusion: false, connecteurs: [], adviceZh: '加一个结尾。' }
+const speech = { wordsPerMinute: 88.4, pauses: { count: 3, longestSeconds: 2, fillers: ['euh'] }, pronunciation: [{ word: 'marché', heard: 'marche', expected: 'maʁʃe', noteZh: '词尾。' }], suggestionsZh: ['放慢。'] }
+/** The whole result as the model gives it: `heard` when a recording came with the request. */
+const whole = (override = {}, heard = false) => ({ ...marked(override), summaryZh: '能回答问题，句子偏短。', structure, speech: heard ? speech : null })
 const reply = (value) => ({ choices: [{ message: { content: typeof value === 'string' ? value : JSON.stringify(value) }, finish_reason: 'stop' }] })
 const connectionOf = (...replies) => { const complete = vi.fn(); for (const item of replies) complete.mockResolvedValueOnce(reply(item)); return { model: 'gemini-4-carbon', complete } }
 
@@ -56,36 +60,48 @@ describe('quotations', () => {
 })
 
 describe('marking an oral', () => {
-  it('sends the rubric, both sides and the recording’s findings to Gemini, and returns the items as marked', async () => {
-    const connection = connectionOf(marked())
-    const analysis = { transcript: 'x', wordsPerMinute: 88, pauses: { count: 3, longestSeconds: 2, fillers: ['euh'] }, pronunciation: [{ word: 'marché', heard: 'marche', expected: 'maʁʃe', noteZh: '词尾。' }], referenceDiffs: null, suggestionsZh: ['放慢。'], model: 'm', analyzedAt: 't' }
-    const output = await scoreOral({ level: 'A2', items, rubricText, transcript, audioAnalysis: analysis, promptText: 'Sujet inventé.' }, {}, { connection })
-    expect(output).toEqual({ exercises: marked().exercises, model: 'gemini-4-carbon', attempts: 1, heard: 0 })
+  it('sends the rubric, the subject and both sides to Gemini in one request, and returns the mark with the structure', async () => {
+    const connection = connectionOf(whole())
+    const output = await scoreOral({ level: 'A2', items, rubricText, transcript, promptText: 'Sujet inventé.' }, {}, { connection })
+    // Without a recording nothing was heard: no speech findings.
+    expect(output).toEqual({ exercises: marked().exercises, summaryZh: '能回答问题，句子偏短。', structure, speech: null, model: 'gemini-4-carbon', attempts: 1, heard: 0 })
+    expect(connection.complete).toHaveBeenCalledOnce()
     const [body, , schema] = connection.complete.mock.calls[0]
     expect(body.model).toBe('gemini-4-carbon'); expect(schema).toBeTruthy()
     const sent = JSON.parse(body.messages[1].content)
-    expect(sent).toMatchObject({ level: 'A2', items, rubricText, officialCriteria: null, promptText: 'Sujet inventé.', transcript, audioAnalysis: { wordsPerMinute: 88, pronunciation: analysis.pronunciation } })
-    expect(sent.audioAnalysis).not.toHaveProperty('transcript')
-    expect(body.messages[0].content).toMatch(/只给考生评分/u)
+    expect(sent).toMatchObject({ level: 'A2', items, rubricText, officialCriteria: null, promptText: 'Sujet inventé.', transcript })
+    expect(sent).not.toHaveProperty('audioAnalysis')
+    expect(body.messages[0].content).toMatch(/只给考生评分/u); expect(body.messages[0].content).toMatch(/结构 structure/u); expect(body.messages[0].content).toMatch(/发音与流利度 speech/u)
+  })
+  it('one validation for the whole result: a missing structure, or findings of a recording that was not sent, are asked for once more', async () => {
+    const { structure: _dropped, ...noStructure } = whole()
+    const fixed = connectionOf(noStructure, whole())
+    expect((await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: fixed })).attempts).toBe(2)
+    expect(fixed.complete.mock.calls[1][0].messages.at(-1).content).toMatch(/四个字段/u)
+    const invented = connectionOf(whole({}, true), whole())
+    expect((await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: invented })).speech).toBeNull()
+    expect(invented.complete.mock.calls[1][0].messages.at(-1).content).toMatch(/speech 必须为 null/u)
+    expect(reviewErrors(whole({}, true), true)).toEqual([]); expect(reviewErrors(whole(), true).join()).toMatch(/speech/u)
+    expect(reviewErrors({ ...whole(), structure: { ...structure, arguments: Array(6).fill(structure.arguments[0]) } }, false).join()).toMatch(/structure/u)
   })
   it('asks once more when a quotation is invented or the sums are wrong, then fails with a fixed reason', async () => {
     const invented = marked(); invented.exercises[0].criteria[0].reasonZh = '「Je parle très bien」'
-    const twice = connectionOf(invented, marked())
+    const twice = connectionOf({ ...whole(), ...invented }, whole())
     expect((await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: twice })).attempts).toBe(2)
     expect(twice.complete.mock.calls[1][0].messages.at(-1).content).toMatch(/逐字取自转写稿/u)
     const wrongSum = marked(); wrongSum.exercises[0].criteria[0].maxPoints = 5
-    await expect(scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: connectionOf(wrongSum, 'not json') })).rejects.toMatchObject({ message: SCORE_FORMAT_ERROR, code: 'format' })
+    await expect(scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { connection: connectionOf({ ...whole(), ...wrongSum }, 'not json') })).rejects.toMatchObject({ message: SCORE_FORMAT_ERROR, code: 'format' })
   })
   it('without rubric text the fixed items must be followed in order with their maxima', async () => {
     const official = { 'po-1': levelCriteria('A2', 10) }
     const good = { exercises: [{ itemId: 'po-1', exercise: '1', maxPoints: 10, adviceZh: '继续。', criteria: official['po-1'].map((item, index) => ({ nameFr: item.nameFr, nameZh: item.nameZh, maxPoints: item.max, points: 0.5, reasonZh: index ? '一般。' : '「Le samedi je vends des parapluies imaginaires」' })) }] }
-    const connection = connectionOf(marked(), good)
+    const connection = connectionOf(whole(), { ...whole(), ...good })
     const output = await scoreOral({ level: 'A2', items, official, transcript }, {}, { connection })
     expect(output.attempts).toBe(2); expect(output.exercises).toEqual(good.exercises)
     expect(JSON.parse(connection.complete.mock.calls[0][0].messages[1].content).officialCriteria['po-1'][0]).toEqual({ nameFr: official['po-1'][0].nameFr, nameZh: official['po-1'][0].nameZh, maxPoints: official['po-1'][0].max })
   })
   it('refuses to mark without a transcript or a rubric, before anything is sent', async () => {
-    const connection = connectionOf(marked())
+    const connection = connectionOf(whole())
     await expect(scoreOral({ level: 'A2', items, rubricText, transcript: '  ' }, {}, { connection })).rejects.toMatchObject({ code: 'invalid_input' })
     await expect(scoreOral({ level: 'A2', items, transcript }, {}, { connection })).rejects.toMatchObject({ code: 'invalid_input' })
     expect(connection.complete).not.toHaveBeenCalled()
@@ -102,7 +118,7 @@ describe('marking an oral', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
   it('with a key, the request goes to Gemini with the key only in the header', async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(marked()) }] }, finishReason: 'STOP' }] }), { status: 200 }))
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(whole()) }] }, finishReason: 'STOP' }] }), { status: 200 }))
     const output = await scoreOral({ level: 'A2', items, rubricText, transcript }, {}, { readKey: async () => KEY, fetch })
     expect(output.exercises).toEqual(marked().exercises)
     const [url, init] = fetch.mock.calls[0]
@@ -121,9 +137,12 @@ describe('the mark hears the recording itself', () => {
   const depsOf = (connection) => { let n = 0; return { connection, readKey: async () => KEY, upload: vi.fn(async () => filed(n += 1)), remove: vi.fn(async () => true) } }
 
   it('uploads every recording, refers to them in the request in order, and deletes them once the mark is over', async () => {
-    const deps = depsOf(connectionOf(marked())), first = wave(2), second = wave(1.5)
+    const deps = depsOf(connectionOf(whole({}, true))), first = wave(2), second = wave(1.5)
     const output = await scoreOral({ level: 'A2', items, rubricText, transcript, waves: [first, wave(0.4), second] }, {}, deps)
     expect(output.heard).toBe(2)
+    // What was heard comes back in the shape a recording's analysis is kept in.
+    expect(output.speech).toMatchObject({ transcript: null, wordsPerMinute: 88, pauses: speech.pauses, pronunciation: speech.pronunciation, referenceDiffs: null, suggestionsZh: ['放慢。'], model: 'gemini-4-carbon' })
+    expect(Number.isFinite(Date.parse(output.speech.analyzedAt))).toBe(true)
     // The recording of under a second is not sent.
     expect(deps.upload.mock.calls.map((call) => call[1])).toEqual([first, second]); expect(deps.upload.mock.calls[0][0]).toBe(KEY)
     const [body] = deps.connection.complete.mock.calls[0]
@@ -135,21 +154,21 @@ describe('the mark hears the recording itself', () => {
     const failed = depsOf(connectionOf('not json', 'not json'))
     await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave()] }, {}, failed)).rejects.toMatchObject({ message: SCORE_FORMAT_ERROR })
     expect(failed.remove).toHaveBeenCalledExactlyOnceWith(KEY, 'files/f-1', failed)
-    const lost = depsOf(connectionOf(marked()))
+    const lost = depsOf(connectionOf(whole()))
     lost.upload.mockResolvedValueOnce(filed(1)).mockRejectedValueOnce(new GeminiFileError('录音没有传到 Google，请稍后重试。', 502, 'failed'))
     await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave(), wave()] }, {}, lost)).rejects.toMatchObject({ message: '考官评分没有进行：录音没有传到 Google，请稍后重试。', code: 'provider' })
     expect(lost.connection.complete).not.toHaveBeenCalled()
     expect(lost.remove).toHaveBeenCalledExactlyOnceWith(KEY, 'files/f-1', lost)
   })
   it('refuses what is not a recording of the app, more than an hour, or a missing key, before anything is sent', async () => {
-    const deps = depsOf(connectionOf(marked()))
+    const deps = depsOf(connectionOf(whole()))
     await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [Buffer.from('not a wave')] }, {}, deps)).rejects.toMatchObject({ message: '录音格式不支持，考官没有评分。' })
     await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave(1801), wave(1801)] }, {}, deps)).rejects.toMatchObject({ message: '录音超过 60 分钟，考官没有评分。' })
     await expect(scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave()] }, {}, { ...deps, readKey: async () => '' })).rejects.toMatchObject({ statusCode: 503 })
     expect(deps.upload).not.toHaveBeenCalled(); expect(deps.connection.complete).not.toHaveBeenCalled()
   })
   it('the request to Gemini carries the files as fileData parts before the text, through the real connection', async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(marked()) }] }, finishReason: 'STOP' }] }), { status: 200 }))
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(whole({}, true)) }] }, finishReason: 'STOP' }] }), { status: 200 }))
     const deps = { readKey: async () => KEY, fetch, upload: vi.fn(async () => filed(1)), remove: vi.fn(async () => true) }
     await scoreOral({ level: 'A2', items, rubricText, transcript, waves: [wave()] }, {}, deps)
     const [url, init] = fetch.mock.calls[0], body = JSON.parse(init.body)
