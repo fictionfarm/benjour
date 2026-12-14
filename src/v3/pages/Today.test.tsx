@@ -167,7 +167,7 @@ it('focuses the heading and shows the recorded study streak without a slogan', (
   expect(screen.getByRole('heading', { level: 1, name: '今天' })).toHaveFocus()
   expect(screen.getByRole('region', { name: /本本猪/ })).toHaveTextContent('连续 1 天')
   expect(screen.queryByText('Un petit pas ouvre le chemin.')).not.toBeInTheDocument()
-  expect(screen.queryByText(/有新的阶段任务可做/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/有新的阶梯任务/)).not.toBeInTheDocument()
 })
 
 it('names an unfinished older core in the heading', () => {
@@ -201,7 +201,7 @@ it('keeps loading, retry, missing-textbook and completed-mainline states', async
   expect(within(done).getByRole('link', { name: '去盲听' })).toHaveAttribute('href', '/listening?mode=practice')
   expect(within(done).getByRole('link', { name: '阶梯任务' })).toHaveAttribute('href', '/tasks')
   expect(within(done).getByRole('link', { name: '考试样题' })).toHaveAttribute('href', '/exams')
-  expect(within(done).getByRole('link', { name: '去书架' })).toHaveAttribute('href', '/library')
+  expect(within(done).getByRole('link', { name: '书架' })).toHaveAttribute('href', '/library')
   expect(within(done).queryByRole('link', { name: '打开课本' })).not.toBeInTheDocument()
   // The same reading and listening are not offered twice on the page.
   expect(screen.queryByRole('navigation', { name: '今天还能做' })).not.toBeInTheDocument()
@@ -231,7 +231,7 @@ it('the finished session says in place how many words joined review from the que
   expect(screen.getByText('2 个查过两次的词进了复习 · 1 个明天进复习')).toBeInTheDocument()
   // The settlement stands in the card's place; the four lines come back when asked for.
   expect(screen.queryByRole('tablist', { name: '四条线' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: '读一篇电影手册' })).toHaveAttribute('href', '/library/cahiers')
+  expect(screen.getByRole('link', { name: '本月进步' })).toHaveAttribute('href', '/me')
 })
 it('after a finished core session the settlement comes first and 加练一组 opens the extra lines', async () => {
   const user = userEvent.setup()
@@ -257,7 +257,7 @@ it('three days away offers a warm-up in the existing conjugation drill and the w
 it('今日复利 lists what the records hold and says so plainly when they hold nothing', async () => {
   const user = userEvent.setup()
   const view = open()
-  expect(within(screen.getByRole('region', { name: '今日复利' })).getByText('还没有进入复习的词或改错句')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: '今日复利' })).getByText('查过两次的词、接受的批改会进这里')).toBeInTheDocument()
   view.unmount()
   state.plan.records!.wordReviews = [{ at: '2026-10-29T08:00:00', wordId: 'w1', itemId: 'w-w1', availableOn: '2026-10-30', lemma: 'la fenêtre', meaningZh: '窗户', partOfSpeech: '名词', lookups: 2,
     sentence: { form: 'fenêtre', before: 'Elle ouvre la ', after: ' du salon.' } }]
@@ -306,9 +306,8 @@ it('says the locked output shows unit input progress and its opening point, apar
   await openLines(user)
   // Authored unit 0: four pages and one track → 5 input items, output opens at 3.
   expect(tab('输出').querySelector('.v8-stop-progress')).toHaveTextContent('单元输入 0 / 5 到 3 开放')
-  expect(tab('输入').querySelector('.v8-stop-progress')).toHaveTextContent(/^本局 0 \/ \d+$/)
+  expect(tab('输入').querySelector('.v8-stop-progress')).toHaveTextContent(/^0 \/ \d+$/)
   const output = await pick(user, '输出')
-  expect(output.getByText('单元输入 0 / 5 · 到 3 开放')).toBeVisible()
   expect(output.getByText('输入做过一半后开放')).toBeVisible()
   expect(output.getByRole('link', { name: '继续输入' })).toBeVisible()
 })
@@ -382,7 +381,7 @@ it('the first day, with nothing studied yet, shows where the main line starts an
   expect(screen.queryByRole('tablist', { name: '四条线' })).not.toBeInTheDocument()
   // 本本猪 waits, and 今日复利 says it holds nothing yet.
   expect(screen.getByRole('region', { name: /本本猪/ })).toHaveAttribute('data-mood', 'waiting')
-  expect(within(screen.getByRole('region', { name: '今日复利' })).getByText('还没有进入复习的词或改错句')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: '今日复利' })).getByText('查过两次的词、接受的批改会进这里')).toBeInTheDocument()
   await user.click(card.getByRole('button', { name: '看四条线' }))
   expect(screen.getByRole('tablist', { name: '四条线' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: '第一天' })).not.toBeInTheDocument()

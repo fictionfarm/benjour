@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useCallback, useContext, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { WordReview } from '@/learn/wordReviews.mjs'
 import { listened, viewed } from '@/learn/mainline.mjs'
 import { levelOf } from '@/learn/unitSteps.mjs'
@@ -42,12 +42,6 @@ import { SettingsLink } from '../shell/settingsLink'
    back in. The page has no visible title: the sidebar already says 今天.
    Task logic is the v6 page's, unchanged: completion, the primary task, actions. */
 
-/** "3 / 10" (or "本局 3 / 10", "单元输入 3 / 10 · 到 5 开放") → 0.3. */
-function share(label?: string) {
-  const match = /(\d+)\s*\/\s*(\d+)/u.exec(label ?? '')
-  return match && Number(match[2]) > 0 ? Math.min(1, Number(match[1]) / Number(match[2])) : 0
-}
-
 /** The last two weeks, oldest first: nothing, something, or three of the four skills on each local day. */
 function recentDays(records: LearnRecords, today: string, count = 14) {
   const days = skillDays(records)
@@ -62,7 +56,6 @@ function recentDays(records: LearnRecords, today: string, count = 14) {
 }
 
 const STATE_LABEL = { done: '已完成', na: '不适用', locked: '锁住', current: '正在做', todo: '未做' } as const
-const PANE_LABEL = { done: '已完成', na: '不适用', locked: '未开放', current: '当前一步', todo: '待开始' } as const
 const PAGES_LABEL: Record<string, string> = { input: '课本页', focus: '语法与词汇页', output: '输出页' }
 const STEP_LABEL = { complete: '已完成', 'not-applicable': '不适用', active: '进行中', pending: '待开始', locked: '未开放', unavailable: '未接入' } as const
 
@@ -125,7 +118,7 @@ export function TodayPage() {
     <h1 className="sr-only" ref={heading} tabIndex={-1}>{title}</h1>
     <ToolbarLead>
       <span className="v8-tag v8-today-date" data-tone="slate">{dateLabel(today)}</span>
-      {current && <span className="v8-meta v8-today-where">{book?.title ?? current.level}{unitAt >= 0 && ` · 单元进度 ${unitAt + 1} / ${units.length}`}</span>}
+      {current && <span className="v8-meta v8-today-where">{book?.title ?? current.level}{unitAt >= 0 && ` · 单元 ${unitAt + 1} / ${units.length}`}</span>}
     </ToolbarLead>
     {error && !stalled && <p className="error3" role="alert">{error} <button className="btn3" type="button" onClick={retry}>重试</button></p>}
     {!records && <p className="v8-loading" role="status">正在读取学习记录…</p>}
@@ -141,7 +134,7 @@ export function TodayPage() {
           : <section className="v8-today-card" aria-label="核心一局">
             <Empty title={`${position.missingBook ? `L’atelier ${levelOf(position.missingBook)}` : '主线教材'} 尚未完整导入。`} action={<Link className="btn3" to="/library/textbooks">打开课本</Link>} />
           </section>
-          : settled && !lines && records && pig ? <Settled plan={plan} unit={current} pig={pig} records={records} cahiers={cahiers} showLines={() => setLines(true)} />
+          : settled && !lines && records && pig ? <Settled plan={plan} unit={current} pig={pig} records={records} showLines={() => setLines(true)} />
           : away && !lines && !settled && pig ? <Away plan={plan} unit={current} showLines={() => setLines(true)} />
           : firstDay && !lines && !settled && title === '今天' ? <FirstDay plan={plan} unit={current} skipped={position.units.filter((unit) => unit.skipped).length} showLines={() => setLines(true)} />
           : <Session plan={plan} mode={title === '今天' ? undefined : title} firstDay={firstDay} skipped={position.units.filter((unit) => unit.skipped).length} settled={settled ? () => setLines(false) : undefined} />}
@@ -177,7 +170,7 @@ function Rhythm({ pig, records, today }: { pig: Pig; records: LearnRecords; toda
     </div>
     <div>
       {/* Five weeks, seven days across; a short window keeps the last two weeks in one line (today8.css). */}
-      <p className="v8-zone-title"><span><span className="v8-days-wide">近 5 周节奏</span><span className="v8-days-short">近 14 天节奏</span></span><Link to="/me">月历 ›</Link></p>
+      <p className="v8-zone-title"><span><span className="v8-days-wide">近 5 周</span><span className="v8-days-short">近 14 天</span></span><Link to="/me">月历 ›</Link></p>
       <ol className="v8-days14" aria-hidden="true">{recentDays(records, today, 35).map((day) =>
         <li key={day.day} data-level={day.level} data-today={day.day === today || undefined} />)}</ol>
     </div>
@@ -239,16 +232,15 @@ function Compound({ plan, records }: { plan: Plan; records: LearnRecords }) {
     <p className="v8-zone-title"><span>今日复利</span>{total > 0 && <span>{total} 项</span>}</p>
     {total > 0 ? <ul className="v8-compound-list">
       {shown.map((item) => <li key={item.id} className="v8-compound-row" data-kind={item.kind}>{row(item)}</li>)}
-      {rest > 0 && <li className="v8-compound-rest">其余 {rest} 项已并入今天的语言聚焦</li>}
+      {rest > 0 && <li className="v8-compound-rest">其余 {rest} 项在语言聚焦里</li>}
     </ul> : <div className="v8-compound-empty">
-      <p>还没有进入复习的词或改错句</p>
-      <p>阅读里查过两次的词、写作里接受的批改，会自动出现在这里。</p>
+      <p>查过两次的词、接受的批改会进这里</p>
     </div>}
-    {done.length > 0 && <div className="v8-today-done" role="group" aria-label={doneTitle}>
-      <p className="v8-zone-title"><span>{doneTitle}</span><Link to="/me">月历 ›</Link></p>
+    {done.length > 0 && <details className="v8-today-done" aria-label={doneTitle}>
+      <summary className="v8-zone-title"><span>{doneTitle}</span><span>{done.length} 项</span></summary>
       <ul>{done.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{line.kind}</span>
         {line.to ? <Link to={line.to} lang={line.lang}>{line.text}</Link> : <span lang={line.lang}>{line.text}</span>}</li>)}</ul>
-    </div>}
+    </details>}
   </section>
 }
 
@@ -294,7 +286,7 @@ function rowsOf(plan: Plan, unit: Unit): Row[] {
     const state: keyof typeof STATE_LABEL = notApplicable ? 'na' : complete ? 'done' : task.locked ? 'locked' : active ? 'current' : 'todo'
     const session = taskProgressLabel(task, records)
     return { task, complete, active, state,
-      progress: notApplicable ? '不适用' : task.locked && !complete ? unitInput : task.line === 'input' && session ? `本局 ${session}` : session,
+      progress: notApplicable ? '不适用' : task.locked && !complete ? unitInput : session,
       lockNote: task.locked && !complete ? `到 ${unit.inputUnlockAt} 开放` : undefined }
   })
 }
@@ -312,8 +304,8 @@ function useStart(plan: Plan) {
     else void startExtra(task.line).then((to) => { if (to) void navigate(to) })
   }
 }
-const CardTop = ({ tag, tone = 'oat', unit, children }: { tag: string; tone?: string; unit: Unit; children?: ReactNode }) => <header className="v8-today-top">
-  <p className="v8-today-unit"><span className="v8-tag" data-tone={tone}>{tag}</span><span className="v8-today-unit-name" lang="fr">Unité {unit.unit} · {unit.title}</span></p>
+const CardTop = ({ tag, tone = 'oat', unit, children }: { tag?: string; tone?: string; unit: Unit; children?: ReactNode }) => <header className="v8-today-top">
+  <p className="v8-today-unit">{tag && <span className="v8-tag" data-tone={tone}>{tag}</span>}<span className="v8-today-unit-name" lang="fr">Unité {unit.unit} · {unit.title}</span></p>
   {children}
 </header>
 
@@ -353,17 +345,18 @@ function Session({ plan, mode, firstDay, skipped = 0, settled }: { plan: Plan; m
     pick(to)
     tabs.current[to]?.focus()
   }
-  const quiz = current.steps.find((step) => step.id === 'quiz')
-  const overview = <ol className="v8-unit-steps" aria-label="本单元各步">{current.steps.map((step) =>
-    <li key={step.id} data-status={step.status}><strong>{step.name}</strong><span>{STEP_LABEL[step.status]}</span></li>)}</ol>
+  // The unit's own steps, one quiet line: a tick for done, the state in words only when it is not the plain « not yet ».
+  const overview = <div className="v8-unit-line"><span className="v8-unit-line-title">本单元</span><ol className="v8-unit-steps" aria-label="本单元各步">{current.steps.map((step) =>
+    <li key={step.id} data-status={step.status}>{step.status === 'complete' && <span className="v8-unit-tick" aria-hidden="true">✓</span>}<strong>{step.name}</strong>
+      <span className={['complete', 'pending'].includes(step.status) ? 'sr-only' : undefined}>{STEP_LABEL[step.status]}</span></li>)}</ol></div>
 
   return <section className="v8-today-card" aria-label={model?.extra ? '加练四条线' : '核心一局四条线'}>
-    <CardTop unit={current} tag={mode ?? (firstDay ? `${current.level} 起点 · 第 1 天` : '主线一局')} tone={firstDay && !mode ? 'slate' : 'oat'}>
+    <CardTop unit={current} tag={mode ?? (firstDay ? `${current.level} 起点 · 第 1 天` : undefined)} tone={firstDay && !mode ? 'slate' : 'oat'}>
       {settled ? <button type="button" className="btn3 quiet small" onClick={settled}>看今天的结算</button>
         : firstDay && !mode ? <SettingsLink className="btn3 quiet small">调整起点</SettingsLink>
-        : quiz && <span className="v8-tag" data-tone="slate">单元测验 · {STEP_LABEL[quiz.status]}</span>}
+        : null}
     </CardTop>
-    {firstDay && !mode && skipped > 0 && <p className="v8-meta v8-today-skipped">起点以下的 {skipped} 个单元在课本目录里标为「已跳过」，随时可以翻看。</p>}
+    {firstDay && !mode && skipped > 0 && <p className="v8-meta v8-today-skipped">起点前 {skipped} 个单元已跳过，课本目录里可翻看</p>}
     <div className="v8-step-rail" role="tablist" aria-label="四条线" aria-orientation="horizontal">
       {rows.map((row, at) => {
         const on = row === selected
@@ -388,43 +381,42 @@ function Focus({ row, current, model, records, today, busy, inputUrl, blindTrack
   row: Row; current: Unit; model: Plan['model']; records: Plan['records']; today: string
   busy: boolean; inputUrl?: string; blindTracks?: Set<string>; overview: ReactNode; onStart: () => void
 }) {
-  const { task, complete, active, progress, lockNote } = row
-  const contentTitle = task.title ?? (task.line === 'input' || task.line === 'focus' ? current.title : undefined)
-  // The heading already names the piece ("Bienvenue ! · 写作"); the line below keeps only the amount ("写 40 词").
+  const { task, complete, active } = row
+  // The card's top already names the unit, so the heading here is what this step asks: the piece's own title
+  // ("Bienvenue ! · 写作") with the amount under it ("写 40 词"), or else the task in one line.
+  const contentTitle = task.title
   const description = contentTitle && task.description?.endsWith(` · ${contentTitle}`) ? task.description.slice(0, -` · ${contentTitle}`.length) : task.description
   const notApplicable = row.state === 'na'
   const review = taskReviewUrl(task, records)
   const tracks = task.line === 'input' && task.kind !== 'textbook-listening' && task.saved && task.media.length > 0
+  const single = tracks && task.media.length === 1 ? task.media[0] : undefined
   const actionLabel = task.line === 'focus' && model && model.due > 0 ? '开始复习' : '开始'
   // Words whose review day has come: the session will ask them back.
   const words = task.line === 'focus' && !notApplicable ? (records?.wordReviews ?? []).filter((entry) => entry.availableOn <= today).slice(0, 3) : []
-  const tone = row.state === 'done' ? 'sage' : row.state === 'current' ? 'slate' : undefined
   // The unit's own pages for this line, each a way straight into the book. A line without pages of its own (流利度) shows none.
   const pages = (task.line === 'input' ? current.inputPages : task.line === 'focus' ? [...current.focusPages, ...current.vocabularyPages] : task.line === 'output' ? current.outputPages : [])
     .filter((page, at, all) => page.page !== null && all.findIndex((other) => other.key === page.key) === at).slice(0, 14)
   return <div className="v8-focus" data-state={row.state}>
     <div className="v8-focus-head">
-      <div>
-        <h2 className="v8-focus-title">{contentTitle ? <span lang="fr">{contentTitle}</span> : task.name}</h2>
-        {description && <p className="v8-focus-text">{description}</p>}
+      <div className="v8-focus-head-text">
+        <h2 className="v8-focus-title">{contentTitle ? <span lang="fr">{contentTitle}</span> : description ?? task.name}</h2>
+        {contentTitle && description && <p className="v8-focus-text">{description}</p>}
       </div>
-      <span className="v8-tag" data-tone={tone}>{PANE_LABEL[row.state]}</span>
+      {/* One track: its state and the blind listen sit beside the task, not in a row that repeats it. */}
+      {single && <>{records && listened(records, task.sourceRef.id, single.id) && <span className="v8-tag" data-tone="sage">已听</span>}
+        {blindTracks?.has(`${task.sourceRef.id}:${single.id}`) && <Link className="btn3 small" to={textbookListeningUrl(task.sourceRef.id, single.id, { mode: 'today', activity: task.activityId, book: task.sourceRef.id, unit: task.sourceRef.unit ?? '' })}>先盲听</Link>}</>}
     </div>
-    {progress && !notApplicable && <div className="v8-focus-meter">
-      <span className="v8-bar" data-done={complete || undefined} style={{ '--share': share(progress) } as CSSProperties} aria-hidden="true"><span /></span>
-      <span className="v8-meta">{progress}{lockNote && ` · ${lockNote}`}</span>
-    </div>}
     <ul className="v8-focus-rows">
       {task.line === 'focus' && !notApplicable && <li><span className="v8-tag" data-tone="slate">单元语法</span>
         <span className="v8-focus-row-text">{exerciseSummary(current.exercises)}{current.exercises.length > 60 && ' · 做满 60 题算完成'}{model && model.due > 0 && ` · 到期复习 ${model.due} 题`}</span></li>}
       {words.length > 0 && <li><span className="v8-tag" data-tone="oat">查词复访</span>
         <span className="v8-focus-row-text v8-focus-words">{words.map((entry) => <WordToken key={entry.itemId} review={entry} today={today} />)}</span></li>}
-      {tracks && task.media.map((medium) => <li key={medium.id}>
+      {tracks && !single && task.media.map((medium) => <li key={medium.id}>
         <span className="v8-focus-row-text">{medium.piste ? `音轨 ${medium.piste}` : medium.title ?? medium.id}{records && listened(records, task.sourceRef.id, medium.id) ? ' · 已听' : ''}</span>
         {blindTracks?.has(`${task.sourceRef.id}:${medium.id}`) && <Link className="btn3 small" to={textbookListeningUrl(task.sourceRef.id, medium.id, { mode: 'today', activity: task.activityId, book: task.sourceRef.id, unit: task.sourceRef.unit ?? '' })}>先盲听</Link>}
       </li>)}
-      {task.dueChunks > 0 && <li><span className="v8-tag" data-tone="mauve">语块</span><span className="v8-focus-row-text">间隔复习到期</span>
-        <Link className="btn3 small" to={DUE_CHUNKS}>到期语块 {task.dueChunks} 个</Link></li>}
+      {task.dueChunks > 0 && <li><span className="v8-tag" data-tone="mauve">语块</span><span className="v8-focus-row-text">到期 {task.dueChunks} 个</span>
+        <Link className="btn3 small" to={DUE_CHUNKS} aria-label={`到期语块 ${task.dueChunks} 个`}>复习</Link></li>}
       {pages.length > 0 && <li className="v8-focus-pages"><span className="v8-tag">{PAGES_LABEL[task.line] ?? '课本页'}</span>
         <span className="v8-focus-row-text">{pages.map((page) => {
           const seen = Boolean(records && viewed(records, current.bookId, page.page))
@@ -443,26 +435,21 @@ function Focus({ row, current, model, records, today, busy, inputUrl, blindTrack
 }
 
 /** The finished session, in the card's place: which skills were lit, what the day leaves behind, and where to go next. */
-function Settled({ plan, unit, pig, records, cahiers, showLines }: { plan: Plan; unit: Unit; pig: Pig; records: LearnRecords; cahiers?: CahiersArticleReading; showLines: () => void }) {
+function Settled({ plan, unit, pig, records, showLines }: { plan: Plan; unit: Unit; pig: Pig; records: LearnRecords; showLines: () => void }) {
   const { today, model } = plan
-  const lit = SKILLS.filter((skill) => pig.today[skill])
-  const streak = studyStreak(records, new Date(`${today}T12:00:00`))
   const evidence = evidenceOf(records, today, settlementLine(records.wordReviews, today))
   return <section className="v8-today-card v8-today-state" aria-label="今天的结算">
     <div className="v8-settle-banner" data-mood="happy" data-stage="done">
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-settle-words">
         <h2>今天这一局落印了 · <span lang="fr">Unité {unit.unit}</span></h2>
-        <p>{lit.length > 0 ? `${lit.join('、')} ${lit.length} 项已点亮` : '四条线都做完了'}{streak > 0 && ` · 连续 ${streak} 天`}</p>
       </div>
       <SkillDots pig={pig} />
     </div>
     {evidence.length > 0 ? <ul className="v8-settle-evidence">{evidence.map((entry) => <li key={entry.id}><strong>{entry.title}</strong><p>{entry.text}</p></li>)}</ul>
       : <p className="v8-meta v8-settle-none">{settlementLine(records.wordReviews, today)}</p>}
     <div className="v8-actions v8-step-actions">
-      <Link className="btn3 primary" to={cahiers ? `/library/cahiers/${encodeURIComponent(cahiers.article.id)}` : '/library/cahiers'}>读一篇电影手册</Link>
-      <Link className="btn3" to="/listening?mode=practice">听一期电台盲听</Link>
-      <Link className="btn3" to="/me">看本月进步</Link>
+      <Link className="btn3" to="/me">本月进步</Link>
       <button type="button" className="btn3 quiet" onClick={showLines}>{model?.extra ? '加练一组' : '看四条线'}</button>
     </div>
   </section>
@@ -498,7 +485,7 @@ function FirstDay({ plan, unit, skipped, showLines }: { plan: Plan; unit: Unit; 
       const step = firstStep(row.task)
       return <li key={row.task.line}><span className="v8-dot" aria-hidden="true">{at + 1}</span><strong>{step.name}</strong>{step.amount && <small>{step.amount}</small>}</li>
     })}</ol>
-    {skipped > 0 && <p className="v8-meta v8-first-skipped">起点以下的 {skipped} 个单元在课本目录里标为「已跳过」，随时可以翻看。</p>}
+    {skipped > 0 && <p className="v8-meta v8-first-skipped">起点前 {skipped} 个单元已跳过，课本目录里可翻看</p>}
     <div className="v8-actions v8-step-actions">
       {next ? <button type="button" className="btn3 primary" disabled={plan.busy || !next.task.available || !plan.model?.extra && !next.task.saved} onClick={() => start(next.task)}>开始</button>
         : <button type="button" className="btn3 primary" onClick={showLines}>开始</button>}
@@ -517,19 +504,14 @@ function Away({ plan, unit, showLines }: { plan: Plan; unit: Unit; showLines: ()
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-settle-words">
         <h2>几天没来 · 从上次停下的地方接上</h2>
-        <p>不用补账，先热个身，或者直接接着做</p>
       </div>
-      <span className="v8-tag" data-tone="oat"><span lang="fr">Unité {unit.unit}</span>{next?.progress && ` · ${next.progress}`}</span>
+      <span className="v8-tag" data-tone="oat"><span lang="fr">Unité {unit.unit}</span>{next && ` · ${next.task.name}`}{next?.progress && ` ${next.progress}`}</span>
     </div>
-    <ul className="v8-focus-rows">
-      <li><span className="v8-focus-row-text"><strong>热身 · 一轮变位速答</strong><small>几分钟，找回手感</small></span><Link className="btn3 small" to={WARM_UP}>去热身</Link></li>
-      <li><span className="v8-focus-row-text"><strong>继续上一局 · <span lang="fr">Unité {unit.unit}</span>{next && ` · ${next.task.name}`}</strong><small>做过的都留着</small></span>
-        <button type="button" className="btn3 quiet small" onClick={showLines}>看四条线</button></li>
-    </ul>
     <div className="v8-actions v8-step-actions">
       {next ? <button type="button" className="btn3 primary" disabled={plan.busy || !next.task.available || !plan.model?.extra && !next.task.saved} onClick={() => start(next.task)}>继续上一局</button>
         : <button type="button" className="btn3 primary" onClick={showLines}>继续上一局</button>}
-      <Link className="btn3" to={WARM_UP}>先热身</Link>
+      <Link className="btn3" to={WARM_UP} aria-label="先热身">先热身 · 变位速答</Link>
+      <button type="button" className="btn3 quiet" onClick={showLines}>看四条线</button>
     </div>
   </section>
 }
@@ -559,7 +541,7 @@ function After({ plan, pig, daily, cahiers, radio }: { plan: Plan; pig?: Pig; da
     <div className="v8-actions v8-step-actions">
       <Link className="btn3" to="/tasks">阶梯任务</Link>
       <Link className="btn3" to="/exams">考试样题</Link>
-      <Link className="btn3 quiet" to="/library">去书架</Link>
+      <Link className="btn3 quiet" to="/library">书架</Link>
     </div>
   </section>
 }
@@ -600,8 +582,8 @@ function Continue({ records, imported, daily, cahiers, radio }: { records: Plan[
   return <nav className="v8-continue" aria-label="今天还能做">
     <BooksItem records={records} imported={imported} />
     {daily ? <MagazineItem reading={daily} /> : <CahiersItem cahiers={cahiers} />}
-    <Item to="/listening?mode=practice" kind="今日电台 · 盲听" thumb={<Tile tone="mauve">RFI</Tile>}
-      title={radio ? <span lang="fr">{radio.episode.title}</span> : '每日盲听'}
+    <Item to="/listening?mode=practice" kind="电台盲听" thumb={<Tile tone="mauve">RFI</Tile>}
+      title={radio ? <span lang="fr">{radio.episode.title}</span> : '今天的一期'}
       meta={radio && [radio.source.name, radio.episode.duration].filter(Boolean).join(' · ')} />
   </nav>
 }
@@ -635,7 +617,7 @@ function bookBeingRead(records: Plan['records'], imported: ImportedReadingText[]
 }
 function BooksItem({ records, imported }: { records: Plan['records']; imported?: ImportedReadingText[] }) {
   const { doc, started, paragraph, to } = bookBeingRead(records, imported)
-  return <Item to={to} kind={started && paragraph > 0 ? '继续阅读 · 文学' : '读书 · 文学'} thumb={doc && <Cover id={doc.id} title={doc.title} line={doc.author} kind="book" />}
+  return <Item to={to} kind="文学" thumb={doc && <Cover id={doc.id} title={doc.title} line={doc.author} kind="book" />}
     title={doc && <span lang="fr">{doc.title}</span>} by={doc?.author}
     meta={started && paragraph > 0 ? `第 ${paragraph} / ${started.count} 段` : '还没开始读'} />
 }
@@ -643,15 +625,15 @@ function BooksItem({ records, imported }: { records: Plan['records']; imported?:
 /** The day's article from an imported magazine (书库), under that magazine's own title. */
 function MagazineItem({ reading }: { reading: ImportedMagazineDaily }) {
   const { issue, article } = reading
-  return <Item to={reading.link} kind={<>今天的一篇 · <span lang="fr">{issue.title}</span></>} thumb={<Cover id={issue.id} title={article.title} line={issue.title} kind="magazine" />}
+  return <Item to={reading.link} kind={<span lang="fr">{issue.title}</span>} thumb={<Cover id={issue.id} title={article.title} line={issue.title} kind="magazine" />}
     title={<span lang="fr">{article.title}</span>} by={article.section && <span lang="fr">{article.section}</span>}
     meta={`${article.readMinutes} 分钟 · ${article.level}`} />
 }
 
 function CahiersItem({ cahiers }: { cahiers?: CahiersArticleReading }) {
   const article = cahiers?.article
-  return <Item to={article ? `/library/cahiers/${encodeURIComponent(article.id)}` : '/library/cahiers'} kind="今天的一篇 · 电影手册"
+  return <Item to={article ? `/library/cahiers/${encodeURIComponent(article.id)}` : '/library/cahiers'} kind="电影手册"
     thumb={article && cahiers ? <Cover id={cahiers.issue.id} title={article.title} line={`N° ${cahiers.issue.number}`} kind="magazine" image={catalogApi.coverUrl(cahiers.issue.id)} /> : <Tile tone="sage">N°</Tile>}
-    title={article ? <span lang="fr">{article.title}</span> : '电影手册'} by={article?.author}
+    title={article ? <span lang="fr">{article.title}</span> : '今天的一篇'} by={article?.author}
     meta={article && `${article.readMinutes} 分钟 · ${article.level}`} />
 }

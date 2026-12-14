@@ -62,7 +62,7 @@ it('resumes at the next frozen question, hides the key, and saves quiz attributi
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
   await waitFor(() => expect(screen.getByRole('button', { name: '下一题' })).toBeEnabled())
   expect(attemptCall).toHaveBeenCalledWith(expect.objectContaining({ activityId: start.activityId, unitRef: start.sourceRef, itemId: start.itemIds[5], kind: 'first', correct: false }))
-  expect(screen.queryByText('这题会在这一组最后再出现一次。')).toBeNull()
+  expect(screen.queryByText('本组最后再做一次')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '下一题' }))
   expect(screen.getByTestId('step')).toHaveTextContent('第 7 / 20 题')
 })
@@ -123,7 +123,7 @@ it('does not finish before the final answer persists; retries save and result er
   expect(await screen.findByRole('heading', { name: '单元测验 · 未通过' })).toBeVisible()
   expect(screen.getByText('15 / 20')).toBeVisible()
   expect(document.querySelectorAll('.missed3 li')).toHaveLength(5)
-  expect(screen.getByText(/第二天起可以重测/)).toBeVisible()
+  expect(screen.getByText(/明天起可重测/)).toBeVisible()
 })
 it('recovers a closed tab after all twenty persisted answers and saves the score', async () => {
   const { finishCall } = open({ answered: 20, correct: 16 })

@@ -58,7 +58,7 @@ it('keeps synthesis writing hidden until both readings are finished and sends th
 it('shows C1 without a fake book or unit range and uses five in stage-three progress', async () => {
   const user = userEvent.setup()
   render(<MemoryRouter initialEntries={['/tasks?ladder=latelier-a1:3&rung=5']}><TasksPage /></MemoryRouter>)
-  expect(screen.getByText('A1 · 阶段 3 · 已完成 0 / 5')).toBeVisible()
+  expect(screen.getByText('阶段 3 · 已完成 0 / 5')).toBeVisible()
   view = { ...view, task: { ...view.task, level: 'C1', ladderId: 'c1:1', rung: 1, material: { kind: 'cahiers', id: 'long-fixture' }, link: '/article' } }
   await user.selectOptions(screen.getByRole('combobox', { name: '等级' }), 'C1')
   expect(await screen.findByRole('heading', { name: 'C1 · 阶段 1' })).toBeVisible()
@@ -69,7 +69,7 @@ it('includes new synthesis in the daily hint and fifth-rung/self history, with C
   overview.ladders[0].rungs[0] = { ...overview.ladders[0].rungs[0], completed: complete, days: 2 }
   overview.current = null
   render(<MemoryRouter><TasksTodayHint /><TasksHistory /><TasksPracticeLink /></MemoryRouter>)
-  expect(screen.getByText('有新的综合任务可做。', { exact: false })).toBeVisible()
+  expect(screen.getByText('有新的综合任务', { exact: false })).toBeVisible()
   expect(screen.getAllByRole('link', { name: '打开任务' })[0]).toHaveAttribute('href', '/tasks?ladder=latelier-a1:3&rung=5')
   expect(screen.getByText('第 5 级 · 综合：已完成 · 2 天 · 自评')).toBeVisible()
   expect(screen.getByText('C1 · 阶段 1 · 第 1 级')).toBeVisible()
@@ -92,7 +92,7 @@ it('shows the persisted listening reason, switches by keyboard once, and never c
   const button = screen.getByRole('button', { name: '改成读的版本' })
   for (let i = 0; i < 40 && document.activeElement !== button; i++) await user.tab()
   expect(button).toHaveFocus(); await user.keyboard('{Enter}')
-  expect(await screen.findByText('已改过版本，每个阶梯只能改一次。')).toBeVisible()
+  expect(await screen.findByText('已改过版本（每个阶梯只能改一次）')).toBeVisible()
   expect(screen.queryByRole('button', { name: /改成.*的版本/u })).toBeNull()
   expect(tasksApi.switchLine).toHaveBeenCalledWith(view.task.taskId)
   expect(requestMaterialResult).not.toHaveBeenCalled()

@@ -88,7 +88,7 @@ test('a session: a wrong first answer shows the key and comes back once, Enter c
   await answer(page, 'nous faisons', 'form')
   await expect(page.getByText('不对', { exact: true })).toBeVisible()
   await expect(page.locator('.feedback3 .key')).toContainText(items[0].answer)
-  await expect(page.getByText('这题会在这一组最后再出现一次。')).toBeVisible()
+  await expect(page.getByText('本组最后再做一次')).toBeVisible()
   await expect(toolbar(page)).toContainText(`第 1 / ${items.length + 1} 题`)
   await page.keyboard.press('Enter')
 
@@ -128,7 +128,7 @@ test('a flagged item leaves practice at once and is listed under 我的', async 
   await page.getByRole('button', { name: '这题有问题' }).click()
   await page.getByRole('textbox', { name: '哪里有问题' }).fill('测试：标记一道题')
   await page.getByRole('button', { name: '记下这题' }).click()
-  await expect(page.getByText('已记下。这题先不再出现')).toBeVisible()
+  await expect(page.getByText('已记下，这题不再出现')).toBeVisible()
   expect(state.flags).toHaveLength(1)
 
   // Flagged items are listed under 我的 › 档案 › 取舍 (the old 标记 tab).
@@ -182,7 +182,7 @@ test('the Cahiers reader opens inside the shell, and selection translation works
   await page.route('**/api/library/cahiers/article?**', (route) => route.fulfill({ json: reading }))
   await page.goto('/#/')
   // 今天 › 今天还能做 leads to the day's Cahiers article, opened in the shell.
-  await page.getByRole('navigation', { name: '今天还能做' }).getByRole('link', { name: /今天的一篇 · 电影手册/ }).click()
+  await page.getByRole('navigation', { name: '今天还能做' }).getByRole('link', { name: /电影手册/ }).click()
   await expect(page).toHaveURL(/#\/library\/cahiers\/article-00000000000000$/)
   await expect(page.getByRole('heading', { name: 'Titre de test' })).toBeVisible()
   await expect(nav(page)).toBeVisible()

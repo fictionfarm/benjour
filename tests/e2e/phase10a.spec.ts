@@ -90,7 +90,7 @@ test('阶段 10a 全键盘：四级任务、持久化、自评与考试复用', 
   await expect(page.getByRole('textbox', { name: '你的稿子', exact: true })).toBeVisible()
   expect(await page.locator('main').innerText()).not.toContain(taskFixtureText)
   await type(page, page.getByRole('textbox', { name: '你的稿子', exact: true }), taskFixtureText)
-  await expect(page.getByText(/连续 8 词与材料重合，可试着换成自己的话/u)).toBeVisible()
+  await expect(page.getByText(/处连续 8 词与材料重合$/u).first()).toBeVisible()
   await type(page, page.getByRole('textbox', { name: '你的稿子', exact: true }), taskFixtureDraft)
   await expect(page.getByText('带着微笑：已找到')).toBeVisible()
   await expect(page.getByText('就在附近：已找到')).toBeVisible()

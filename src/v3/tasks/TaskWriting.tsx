@@ -121,31 +121,31 @@ export function TaskWriting({ data, refresh, primaryAction = true, onFormSwitche
   ].filter((issue): issue is string => Boolean(issue))
   return <div className="tasks10-writing">
     {task.rung === 2 && <div className="tasks10-form">
-      <p className="note3">{spoken ? '这一级用说：录音后在本机转写，改正识别错误再交。录音不保存、不发送。' : '这一级用写：用自己的话写出要点。'}</p>
-      {task.formSwitched ? <p className="note3">已改过形式，每个阶梯的第 2 级只能改一次。</p> : !data.completed && <button type="button" className="btn3 quiet" data-motion-busy={switching} disabled={busy || active} onClick={() => void switchForm()}>{spoken ? '改成写的版本' : '改成说的版本'}</button>}
+      {spoken && <p className="note3">这一级用说：本机转写，录音不保存、不发送</p>}
+      {task.formSwitched ? <p className="note3">已改过形式（每个阶梯只能改一次）</p> : !data.completed && <button type="button" className="btn3 quiet" data-motion-busy={switching} disabled={busy || active} onClick={() => void switchForm()}>{spoken ? '改成写的版本' : '改成说的版本'}</button>}
     </div>}
     {spoken ? <>
       <RecordingTurn maximum={TASK_SPEAKING.maximum} target={TASK_SPEAKING.targets[task.level]} take={take} onTake={setTake}
         transcript={text} onTranscript={change} onActivity={setActive} disabled={busy} typed={false} onType={() => {}} inputLabel="" allowTyping={false} primaryAction={!canMark}
         beforeStart={() => { source.current = undefined; setHasSource(false); confirmed.current = false; setUnconfirmed(true) }} label="转述"
         microphoneHint={!task.formSwitched && !data.completed ? '也可以改成写的版本。' : undefined}
-        transcriptHelp="只改识别错误，不改你说的内容；批改看你确认的文字。" onTranscriptBlur={confirmSpoken}
+        transcriptHelp="只改识别错误；批改看确认后的文字" onTranscriptBlur={confirmSpoken}
         onTranscribed={(value) => { source.current = value.text.trim() ? { source: 'spoken', seconds: take!.seconds, asrText: value.text, model: value.modelId, edited: false } : undefined; setHasSource(Boolean(source.current)) }} />
-      {!take && text && <><p className="note3">最近保存的转述文字；录音已释放，可以重录一版。</p><p lang="fr" className="tasks10-saved-transcript">{text}</p></>}
-    </> : <><label htmlFor="task-draft">你的稿子</label>
+      {!take && text && <><p className="note3">上次保存的转述（录音未保留）</p><p lang="fr" className="tasks10-saved-transcript">{text}</p></>}
+    </> : <><label className="sr-only" htmlFor="task-draft">你的稿子</label>
       <textarea id="task-draft" lang="fr" value={text} maxLength={TASK_RULES.maximumDraft} rows={7} onChange={(e) => change(e.target.value)} aria-describedby="task-checks" /></>}
     {/* One line under the draft: what is asked, where the draft stands, and only the checks that are not met.
         The full list and the reminder that checks never block are behind 检查详情. */}
     <div id="task-checks" className="tasks10-checks" aria-live="polite">
       <p className="tasks10-check-line"><span>{required}{written && checks && ` · 现在 ${checks.words} 词 · ${checks.sentences} 句`}</span>
         {issues.map((issue) => <span key={issue} className="v8-tag" data-tone="oat">{issue}</span>)}
-        {written && checks && issues.length === 0 && <span className="v8-tag" data-tone="sage">检查没有发现问题</span>}</p>
+        {written && checks && issues.length === 0 && <span className="v8-tag" data-tone="sage">符合要求</span>}</p>
       {checks && written && <details className="tasks10-check-more"><summary>检查详情</summary>
         <p>{checks.words} 词 · {checks.sentences} 句 · {checks.lengthOk ? '长度符合要求' : '长度还不符合要求'} · 最多 6000 字符</p>
         <ul>{task.hints.map((h) => <li key={h.id}>{h.zh}：{checks.chunks.find((c) => c.id === h.id)?.used ? '已找到' : '还没有找到'}</li>)}</ul>
-        <p>{checks.comparisonAvailable === false ? '这份材料没有可比对的文字' : checks.overlaps.length ? `有 ${checks.overlaps.length} 处连续 8 词与材料重合，可试着换成自己的话。` : '没有发现连续 8 词与材料重合。'}</p>
+        <p>{checks.comparisonAvailable === false ? '这份材料没有可比对的文字' : checks.overlaps.length ? `${checks.overlaps.length} 处连续 8 词与材料重合` : '没有连续 8 词与材料重合'}</p>
         {checks.overlaps.map((r) => <p key={`${r.materialIndex ?? 0}:${r.start}`} lang="fr">{r.materialIndex !== undefined && <span lang="zh">材料{r.materialIndex === 0 ? '一' : '二'}：</span>}<mark>{checkText.slice(r.start, r.end)}</mark></p>)}
-        <p className="note3">检查只作提醒，可以继续交稿。</p>
+        <p className="note3">检查只作提醒，不拦交稿</p>
       </details>}
       {checkError && <p>{checkError}</p>}
     </div>
@@ -157,14 +157,14 @@ export function TaskWriting({ data, refresh, primaryAction = true, onFormSwitche
       <button className="btn3 quiet" disabled={busy} aria-expanded={self} onClick={() => setSelf(!self)}>{self ? '收起自评' : '按评分表自评'}</button>
       {busy && !switching && <button className="btn3" onClick={() => { request.current?.abort(); setStatus('已取消批改，稿子仍保留。') }}>取消批改</button>}
       <details className="tasks10-sends"><summary>会发送什么</summary>
-        <p>点击批改后会{spoken ? '发送确认后的文字，不发送录音；另发任务要求和评分表；' : '发送稿子、任务要求和评分表；'}{task.rung === 5 ? '综合另带材料一、材料二两组题的题干和正确答案。' : '转述另带第 1 级题的题干和正确答案。'}首次批改用 DeepSeek，再批改用设置里选的服务。</p>
+        <p>批改时{spoken ? '发送确认后的文字（不发录音）、任务要求和评分表，' : '发送稿子、任务要求和评分表，'}{task.rung === 5 ? '另带两份材料各组题的题干和正确答案。' : '另带第 1 级题的题干和正确答案。'}首次批改用 DeepSeek，再批改用设置里选的服务。</p>
         {service === 'codex' && <p>以前选的 Codex 不再提供。在「<SettingsLink>设置 › AI 服务</SettingsLink>」里重选一个服务后，可以再批改一遍。</p>}
       </details>
     </div>
     {self && <form className="tasks10-self" onSubmit={(e) => { e.preventDefault(); void mark('self') }}>
       <h3>逐项自评</h3>{data.criteria.map((c, i) => <label key={c.nameFr}><span lang="fr">{c.nameFr}</span>（满分 {c.maxPoints}）
         <select required value={points[i]} disabled={busy} onChange={(e) => setPoints((old) => old.map((v, index) => index === i ? e.target.value : v))}>
-          <option value="">请选择分数</option>{c.values.map((v) => <option key={v} value={v}>{v}</option>)}
+          <option value="">分数</option>{c.values.map((v) => <option key={v} value={v}>{v}</option>)}
         </select></label>)}<button className={`btn3${primaryAction && canMark ? ' primary' : ''}`} data-motion-busy={busy && !switching} disabled={busy || !canMark} type="submit">保存自评</button>
     </form>}
     <p role="status">{status}</p>{error && <p className="error3" role="alert">{error}</p>}
@@ -183,10 +183,10 @@ function TaskFeedback({ mark, text, data, refresh }: { mark: TaskMark; text: str
   }
   return <section className="tasks10-feedback" aria-label="任务批改结果">
     <h3>第 {mark.version} 版 · {mark.provider === 'self' ? '自评' : 'AI 参考批改'} · {mark.score} / {mark.total}</h3>
-    <p>{taskPassed(mark.score, mark.total) ? '达到 60%，这一级已完成。' : '还没有达到 60%，可以改了再交。'}</p>
+    <p>{taskPassed(mark.score, mark.total) ? '达到 60%，这一级已完成' : '未到 60%，改了可再交'}</p>
     <dl className="tasks10-scores">{mark.criteria.map((c) => <div key={c.nameFr}><dt><span lang="fr">{c.nameFr}</span> · {c.points}/{c.maxPoints}</dt><dd>{c.reasonZh}</dd></div>)}</dl>
     {mark.provider !== 'self' && <><h3>逐条修改</h3><MarkedWriting text={text} corrections={mark.corrections} />
-      {!mark.corrections.length && <p>这次没有列出语言修改。</p>}
+      {!mark.corrections.length && <p>没有语言修改</p>}
       <ol>{mark.corrections.map((c, i) => {
         const choice = [...data.choices].reverse().find((e) => e.markId === mark.markId && e.index === i)
         return <li key={i}><p lang="fr">{c.original} → {c.corrected}</p><p>{CORRECTION_LABELS[c.type]} · {c.explanationZh}</p>

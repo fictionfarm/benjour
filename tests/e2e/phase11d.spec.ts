@@ -153,7 +153,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1040, height: 700
       await capture(page, info, 'session-wrong')
       await activate(page, flag)
       await tabTo(page, page.getByRole('textbox', { name: '哪里有问题' })); await page.keyboard.insertText('自编回归测试')
-      await activate(page, page.getByRole('button', { name: '算了', exact: true }))
+      await activate(page, page.getByRole('button', { name: '取消', exact: true }))
       expect(state.modelCalls).toEqual([])
     })
     test('今天第四步复述一致；延迟加载不混入文学；窄栏音频可暂停', async ({ page }, info) => {

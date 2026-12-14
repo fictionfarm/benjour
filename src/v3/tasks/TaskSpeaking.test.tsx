@@ -72,7 +72,7 @@ it('requires confirmation, never autosaves raw ASR or flushes it, checks confirm
   expect(call[2]?.source === 'spoken' && call[2].seconds).toBeGreaterThan(0)
   await waitFor(() => expect(tasksApi.check).toHaveBeenLastCalledWith(base.taskId, corrected, expect.any(AbortSignal)), { timeout: 3000 })
   expect(screen.getByText(/现在 12 词 · 3 句$/u)).toBeVisible()
-  expect(screen.getByText('检查没有发现问题')).toBeVisible()
+  expect(screen.getByText('符合要求')).toBeVisible()
   await user.click(screen.getByRole('button', { name: '请 AI 批改' }))
   expect(tasksApi.mark).toHaveBeenCalledWith(base.taskId, false, expect.any(AbortSignal))
   expect(JSON.stringify(vi.mocked(tasksApi.draft).mock.calls)).not.toContain('audio')

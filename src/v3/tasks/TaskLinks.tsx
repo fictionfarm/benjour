@@ -11,14 +11,14 @@ export function TasksPracticeLink() {
 }
 export function TasksTodayHint() {
   const { overview } = useTasksOverview()
-  if (overview?.unseen.length) return <p className="note3 tasks10-hint">有新的阶段任务可做。<Link to="/tasks">打开任务</Link></p>
-  return overview?.unseenSynthesis?.length ? <p className="note3 tasks10-hint">有新的综合任务可做。<Link to={`/tasks?ladder=${overview.unseenSynthesis[0]}&rung=5`}>打开任务</Link></p> : null
+  if (overview?.unseen.length) return <p className="note3 tasks10-hint">有新的阶梯任务 · <Link to="/tasks">打开任务</Link></p>
+  return overview?.unseenSynthesis?.length ? <p className="note3 tasks10-hint">有新的综合任务 · <Link to={`/tasks?ladder=${overview.unseenSynthesis[0]}&rung=5`}>打开任务</Link></p> : null
 }
 export function TasksHistory() {
   const { overview, error, refresh } = useTasksOverview()
-  return <><h2>阶段任务</h2>{error && <p role="alert">{error} <button className="btn3" onClick={refresh}>重试</button></p>}
+  return <><h2>阶梯任务</h2>{error && <p role="alert">{error} <button className="btn3" onClick={refresh}>重试</button></p>}
     {!overview && !error && <p role="status">正在读取任务记录…</p>}
-    {overview?.ladders.length === 0 && <p>主线进入阶段后，这里会显示任务进度。</p>}
+    {overview?.ladders.length === 0 && <p>主线进入一个阶段后才有任务。</p>}
     {overview?.ladders.map((s) => <section key={s.id} className="tasks10-history"><h3><Link to={`/tasks?ladder=${s.id}`}>{s.level} · 阶段 {s.stage}</Link></h3>
       <p>做到第 {s.rungs.at(-1)?.rung ?? 1} 级 · 已完成 {s.rungs.filter((r) => r.completed).length} / {taskRungCount(s)}</p>
       <ol>{s.rungs.map((r) => <li key={r.rung}>第 {r.rung} 级 · {r.name}{r.rung === 1 ? ` · ${r.assigned?.line === 'listening' ? '听' : '读'}` : ''}

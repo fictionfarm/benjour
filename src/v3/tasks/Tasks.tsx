@@ -30,19 +30,19 @@ export function TasksPage() {
   }, [selected, rung, params, setParams])
   const levels = [...new Set(overview?.ladders.map((s) => s.level))], shownLevel = level || selected?.level
   return <div className="page3 page5-fixed rd-tool tasks10-page t7 v8-md v8-ref-page">
-    <h1 className="sr-only">任务</h1>
+    <h1 className="sr-only">阶梯任务</h1>
     <QuickLookup wide />
     <div className="rd-bar">
       {overview && selected && rung && <select className="rd-bar-select" aria-label="等级" value={shownLevel} onChange={(e) => { const s = overview.ladders.find((s) => s.level === e.target.value)!; setLevel(e.target.value); setParams({ ladder: s.id }) }}>
         {levels.map((l) => <option key={l}>{l}</option>)}
       </select>}
-      {selected && <span className="rd-bar-note page5-info">{`${selected.level} · 阶段 ${selected.stage} · 已完成 ${selected.rungs.filter((r) => r.completed).length} / ${taskRungCount(selected)}`}</span>}
+      {selected && <span className="rd-bar-note page5-info">{`阶段 ${selected.stage} · 已完成 ${selected.rungs.filter((r) => r.completed).length} / ${taskRungCount(selected)}`}</span>}
       <span className="rd-bar-space" />
       <Link className="btn3 quiet small" to={archiveAt('写')}>历史记录 ›</Link>
     </div>
     {error && <p className="t7-line" role="alert">{error} <button className="btn3" onClick={refresh}>重试</button></p>}
-    {!overview && !error && <p className="rd-empty" role="status">正在读取阶段任务…</p>}
-    {overview && !overview.ladders.length && <p className="rd-empty">主线进入一个阶段后，这里的任务会出现。<Link to="/library/textbooks">打开课本</Link></p>}
+    {!overview && !error && <p className="rd-empty" role="status">正在读取阶梯任务…</p>}
+    {overview && !overview.ladders.length && <p className="rd-empty">主线进入一个阶段后才有任务。<Link to="/library/textbooks">打开课本</Link></p>}
     {overview && selected && rung && <div className="rd-split">
       <section className="rd-index tasks10-stages" aria-label="阶段和台阶">
         {overview.ladders.filter((s) => s.level === shownLevel).map((s) => <section key={s.id}>
@@ -55,7 +55,7 @@ export function TasksPage() {
       </section>
       <TaskWorkspace key={`${selected.id}:${rung.rung}`} ladderId={selected.id} rung={rung.rung} name={rung.name} refreshOverview={refresh} />
     </div>}
-    {overview?.mismatches.length ? <p className="t7-line">有 {overview.mismatches.length} 个阶段的单元目录不完整，暂不显示。</p> : null}
+    {overview?.mismatches.length ? <p className="t7-line">{overview.mismatches.length} 个阶段的单元目录不完整，未显示</p> : null}
   </div>
 }
 function TaskWorkspace({ ladderId, rung, name, refreshOverview }: { ladderId: string; rung: number; name: string; refreshOverview: () => void }) {
@@ -96,7 +96,7 @@ function TaskWorkspace({ ladderId, rung, name, refreshOverview }: { ladderId: st
     <ScrollArea className="tasks10-scroll" label="任务说明和作答">{data && task && <>
       {rung === 1 && <>
         <p className="note3" data-testid="task-line-reason">{taskLineReason(task)}</p>
-        {task.lineSwitched ? <p className="note3">已改过版本，每个阶梯只能改一次。</p> : !data.completed && <button type="button" className="btn3 quiet" disabled={busy} onClick={() => void action(async () => {
+        {task.lineSwitched ? <p className="note3">已改过版本（每个阶梯只能改一次）</p> : !data.completed && <button type="button" className="btn3 quiet" disabled={busy} onClick={() => void action(async () => {
           const next = await tasksApi.switchLine(task.taskId)
           if ('reason' in next) setReason(next.reason)
           else { setData(next); setReason(''); refreshOverview(); heading.current?.focus() }
@@ -123,8 +123,8 @@ function TaskWorkspace({ ladderId, rung, name, refreshOverview }: { ladderId: st
             const result = await tasksApi.listening(task.taskId); setMessage(result.message); refresh()
           })}>读取听力结果</button>
         </div>
-        <p className="note3">在盲听页作答并保存后回来。大意题至少 {listeningTaskMinimum(task.material)} 道，答对 80% 完成{task.material.kind === 'listening-track' ? '（2 道时要全对）' : ''}。</p>
-        {task.reviewLink && <p><Link to={task.reviewLink}>查看这一期的盲听记录</Link>{task.material.kind === 'listening-programme' && ' · 节目每天只有一期，以第一次对应的这一期为准。'}</p>}
+        <p className="note3">大意题至少 {listeningTaskMinimum(task.material)} 道，答对 80% 完成{task.material.kind === 'listening-track' ? '（2 道时要全对）' : ''}</p>
+        {task.reviewLink && <p><Link to={task.reviewLink}>查看这一期的盲听记录</Link>{task.material.kind === 'listening-programme' && ' · 以第一次对应的这一期为准'}</p>}
       </>}
       {rung === 1 && !data.completed && <button className="btn3" disabled={busy} onClick={() => void action(async () => {
         const next = await tasksApi.replace(task.taskId)
@@ -134,10 +134,10 @@ function TaskWorkspace({ ladderId, rung, name, refreshOverview }: { ladderId: st
         await action(async () => { const next = await tasksApi.replace(task.taskId, materialIndex); if ('reason' in next) setReason(next.reason); else { setData(next); setReason('') } })
       }} busy={busy} />}
       {[2, 3].includes(rung) && <TaskWriting key={`${task.taskId}:${task.form ?? 'written'}`} data={data} refresh={refresh} onFormSwitched={(next) => { setData(next); refreshOverview(); heading.current?.focus() }} />}
-      {rung === 4 && <><p>开始后按样题时长计时。交卷后可选 AI 估分或自评，达到满分的 60% 完成。</p>
+      {rung === 4 && <><p className="note3">按样题时长计时 · AI 估分或自评达 60% 完成</p>
         <button className="btn3 primary" disabled={busy} onClick={() => void action(async () => { const next = await tasksApi.exam(task.taskId); void navigate(next.href) })}>去做这一套</button>
         {data.answered.length > 0 && !data.completed && <button className="btn3" disabled={busy} onClick={() => void action(async () => { const next = await tasksApi.exam(task.taskId, true); void navigate(next.href) })}>重新写一次</button>}
-        <p className="note3">完成估分或自评后，回到任务页读取考试结果。</p><button className="btn3 quiet" onClick={refresh}>读取考试结果</button>
+        <button className="btn3 quiet" onClick={refresh}>读取考试结果</button>
       </>}
     </>}</ScrollArea>
   </section>
@@ -155,7 +155,7 @@ function TaskSynthesis({ data, refresh, replace, busy }: { data: TaskView; refre
   return <>
     {task.materials?.map((m, i) => <section key={i} aria-label={`材料${i === 0 ? '一' : '二'}`}>
       <h3>材料{i === 0 ? '一' : '二'}</h3><MaterialReference material={m} level={task.level} link={task.links![i]} />
-      <p className="note3">{data.reading?.[i].complete ? `已答完 · 自动判分 ${data.reading[i].score} / ${data.reading[i].total}` : '尚未答完'}</p>
+      <p className="note3">{data.reading?.[i].complete ? `已答完 · ${data.reading[i].score} / ${data.reading[i].total}` : '未答完'}</p>
       <div className="row3 tasks10-actions"><button className="btn3" aria-expanded={active === i} onClick={() => setActive(active === i ? null : i)}>材料{i === 0 ? '一' : '二'} · 出题练习</button>
         {!data.completed && <button className="btn3 quiet" disabled={busy} onClick={() => void replace(i)}>换材料{i === 0 ? '一' : '二'}</button>}</div>
     </section>)}
@@ -166,7 +166,7 @@ function TaskSynthesis({ data, refresh, replace, busy }: { data: TaskView; refre
         onLocate={(position) => { void navigate(material.kind === 'textbook' && position.page ? `/library/textbooks/${material.id}/${position.page}` : task.links![active]) }}
         onRoundComplete={async (attempts) => { const result = await tasksApi.answered(taskId, attempts.at(-1)!.id, active); refresh(); return result.message }} />
     </section>}
-    <p role="status">{data.writingReady ? '两组题都已答完，可以开始综合写作。' : '两份材料的每道题都答完后，会出现写作框；答对比例不影响写作。'}</p>
+    <p role="status">{data.writingReady ? '' : '两份材料的题都答完后开始写作，对错不影响'}</p>
     {data.writingReady && <TaskWriting key={`${taskId}:${task.at}`} data={data} refresh={refresh} primaryAction={active === null} />}
   </>
 }

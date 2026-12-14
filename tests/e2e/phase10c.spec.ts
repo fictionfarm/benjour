@@ -94,7 +94,7 @@ async function openSecond(page: Page) {
   await type(page, page.getByRole('textbox', { name: '你的改写' }), 'Paul a beau travailler une heure, il ne termine pas.')
   await key(page, '看参考答案'); await key(page, '自评已掌握'); await key(page, '查看小结')
   await key(page, '第 2 级 · 转述')
-  await expect(page.getByText('这一级用说：录音后在本机转写，改正识别错误再交。录音不保存、不发送。')).toBeVisible()
+  await expect(page.getByText('这一级用说：本机转写，录音不保存、不发送')).toBeVisible()
   await expect(page.getByRole('button', { name: /直接输入/u })).toHaveCount(0)
 }
 async function record(page: Page, seconds = 10, again = false) {
@@ -140,7 +140,7 @@ test('10c spoken: 默认口述、确认版本、本机检查、AI 发送范围�
   await key(page, '任务记录', 'link')
   await expect(page.locator('.tasks10-history')).toContainText(`第 2 级 · 转述 · 说 · 最后一版录音 ${Math.round(draft.seconds!)} 秒`)
   await page.goto('/#/tasks?ladder=latelier-a1:1&rung=2')
-  await expect(page.getByText('最近保存的转述文字；录音已释放，可以重录一版。')).toBeVisible()
+  await expect(page.getByText('上次保存的转述（录音未保留）')).toBeVisible()
   await expect(page.getByRole('button', { name: '改成写的版本' })).toHaveCount(0)
   expect(await page.evaluate(() => window.__speakingMedia.snapshot())).toEqual({ contexts: 0, tracks: 0, urls: 0 })
 })

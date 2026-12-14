@@ -31,20 +31,20 @@ html:root .v8-stop[aria-selected='true'] { background: #fff; box-shadow: var(--g
 
 /* The chosen step's room. */
 .v8-focus { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.v8-focus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-html:root .main3 .v8-today .v8-focus-title { margin: 0 0 4px; color: var(--ink); font: 500 17px/1.35 var(--font-serif); }
+.v8-focus-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.v8-focus-head-text { flex: 1; min-width: 0; }
+html:root .main3 .v8-today .v8-focus-title { margin: 0; color: var(--ink); font: 500 17px/1.35 var(--font-serif); }
 .v8-focus-title:not(:has([lang='fr'])) { font-family: var(--font-sans) !important; font-weight: 600 !important; font-size: 15px !important; }
-.v8-focus-text { margin: 0; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
-.v8-focus-meter { display: flex; align-items: center; gap: 10px; }
-.v8-focus-meter .v8-bar { flex: 1; min-width: 40px; }
-.v8-focus-rows { display: flex; flex-direction: column; gap: 6px; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: none; }
+.v8-focus-text { margin: 4px 0 0; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
+.v8-focus-rows { display: flex; flex-direction: column; gap: 0; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: none; }
 .v8-focus-rows:empty { display: none; }
-.v8-focus-rows > li { display: flex; align-items: center; gap: 10px; min-height: 26px; padding: 6px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); font: 400 var(--t-meta)/1.45 var(--font-sans); }
+.v8-focus-rows > li { display: flex; align-items: center; gap: 10px; min-height: 26px; padding: 7px 0; color: var(--ink); font: 400 var(--t-meta)/1.45 var(--font-sans); }
+.v8-focus-rows > li + li { border-top: 0.5px solid var(--line); }
 .v8-focus-row-text { flex: 1; min-width: 0; }
 .v8-focus-row-text strong { display: block; font-weight: 550; }
 .v8-focus-row-text small { display: block; color: var(--muted); font-size: var(--t-micro); }
 .v8-focus-words { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 14px/1.4 var(--font-serif); }
-html:root .main3 .v8-today .v8-unit-steps { margin: 0; padding: 10px 12px; list-style: none; }
+html:root .main3 .v8-today .v8-unit-steps { margin: 0; padding: 0; list-style: none; }
 .v8-focus-foot { flex: none; display: flex; flex-direction: column; gap: 12px; margin-top: auto; padding-top: 4px; }
 .v8-focus-pages .v8-focus-row-text { display: flex; flex-wrap: wrap; gap: 5px; }
 .v8-focus-pages .v8-pill { display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px; border: 0.5px solid var(--line); border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.7); color: var(--ink-2); font: 500 var(--t-micro)/1 var(--font-sans); font-variant-numeric: tabular-nums; text-decoration: none; }
@@ -54,14 +54,20 @@ html:root .main3 .v8-today .v8-unit-steps { margin: 0; padding: 10px 12px; list-
 .v8-after-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v8-after .v8-step-actions { margin-top: 14px; }
 .v8-after-name { color: var(--ink); font: 600 15px/1.3 var(--font-sans); }
-.v8-after .v8-focus-rows > li { padding: 9px 12px; }
+.v8-after .v8-focus-rows > li { padding: 10px 0; }
 .v8-after .v8-focus-row-text strong[lang='fr'] { font: 500 14.5px/1.35 var(--font-serif); }
-.v8-unit-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 10px 12px; border: 0.5px solid var(--line); border-radius: 10px; background: var(--surface); list-style: none; }
-.v8-unit-steps li { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 var(--t-micro)/1.4 var(--font-sans); }
-.v8-unit-steps strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 550; font-size: var(--t-meta); }
-.v8-unit-steps span { color: var(--muted); }
-.v8-unit-steps li[data-status='complete'] span { color: var(--sage); }
+/* The unit's own steps: one quiet line under the session's room, no box. Done is a sage tick; the state is
+   written out only when it is something other than « not yet » (进行中, 未开放, 不适用). */
+.v8-unit-line { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.v8-unit-line-title { flex: none; color: var(--faint); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+.v8-unit-steps { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
+.v8-unit-steps li { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); white-space: nowrap; }
+.v8-unit-steps strong { color: var(--ink-2); font-weight: 450; font-size: var(--t-meta); }
+.v8-unit-steps .v8-unit-tick { color: var(--sage); font-weight: 600; }
+.v8-unit-steps li[data-status='complete'] strong { color: var(--sage); }
+.v8-unit-steps li[data-status='active'] strong { color: var(--ink); font-weight: 600; }
 .v8-unit-steps li[data-status='active'] span { color: var(--slate); font-weight: 500; }
+.v8-unit-steps li:is([data-status='locked'], [data-status='not-applicable'], [data-status='unavailable']) strong { color: var(--muted); }
 .v8-step-actions { flex: none; margin-top: auto; padding-top: 12px; border-top: 0.5px solid var(--line); }
 .v8-step-actions:empty { display: none; }
 
@@ -79,12 +85,12 @@ html:root .main3 .v8-today .v8-settle-banner h2 { margin: 0 0 3px; color: var(--
 .v8-settle-banner[data-tone='slate'] { border-color: rgba(78, 95, 110, 0.2); background: var(--slate-soft); }
 .v8-settle-banner[data-tone='slate'] p { color: var(--slate); font-family: var(--font-serif); font-size: var(--t-body); }
 .v8-first-steps { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.v8-first-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface); }
+.v8-first-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px; padding: 2px 0; }
 .v8-first-steps strong { color: var(--ink); font: 550 var(--t-body)/1.35 var(--font-sans); }
 .v8-first-steps small { grid-column: 2; overflow: hidden; color: var(--muted); font: 400 var(--t-meta)/1.4 var(--font-sans); text-overflow: ellipsis; white-space: nowrap; }
 .v8-first-skipped { flex: none; margin: 0; }
-.v8-settle-evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.v8-settle-evidence li { padding: 12px 14px; border: 0.5px solid var(--line); border-radius: 11px; background: var(--surface); }
+.v8-settle-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 24px; margin: 0; padding: 2px 4px; list-style: none; }
+.v8-settle-evidence li { min-width: 0; }
 .v8-settle-evidence strong { display: block; margin-bottom: 4px; color: var(--ink); font: 600 var(--t-meta)/1.4 var(--font-sans); }
 .v8-settle-evidence p { margin: 0; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
 .v8-settle-none { margin: 0; }
@@ -107,18 +113,18 @@ html:root .main3 .v8-today .v8-settle-banner h2 { margin: 0 0 3px; color: var(--
 .v8-days14 li[data-today][data-level] { background: var(--sage); }
 
 /* 今日复利. */
-.v8-compound { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.v8-compound { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
 .v8-compound .v8-zone-title { margin: 0; }
 .v8-compound .v8-zone-title span + span { color: var(--faint); font-weight: 500; }
-.v8-compound-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: none; }
-.v8-compound-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 5px 9px; border-radius: 9px; background: rgba(255, 255, 255, 0.62); color: var(--ink); font: 400 var(--t-meta)/1.4 var(--font-sans); }
+.v8-compound-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: none; }
+.v8-compound-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 5px 0; color: var(--ink); font: 400 var(--t-meta)/1.4 var(--font-sans); }
 .v8-compound-text { flex: 1; min-width: 0; }
 .v8-compound-row :is(.v8-token, .v8-compound-fr) { font: 500 14px/1.3 var(--font-serif); }
 .v8-compound-note { color: var(--muted); font-size: var(--t-micro); }
-.v8-compound-rest { padding: 0 9px; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
-.v8-compound-empty { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 14px 12px; border: 0.5px dashed var(--line-strong); border-radius: 10px; background: rgba(255, 255, 255, 0.55); color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
+.v8-compound-row + .v8-compound-row { border-top: 0.5px solid var(--line); }
+.v8-compound-rest { padding: 6px 0 0; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
+.v8-compound-empty { color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
 .v8-compound-empty p { margin: 0; }
-.v8-compound-empty p:first-child { color: var(--ink-2); font-size: var(--t-meta); }
 
 /* The daily sentence, at the foot of 今日复利. */
 /* 每日一句: its own small card above 今日复利, as tall as the sentence. */
@@ -127,7 +133,8 @@ html:root .main3 .v8-today .v8-settle-banner h2 { margin: 0 0 3px; color: var(--
 .v8-today-sentence .example3-daily { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 8px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .v8-today-sentence .example3-daily::before { content: '每日一句'; grid-column: 1; align-self: center; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
 .v8-today-sentence .example3-daily > :is(p, .example3-daily-translation, .example3-daily-copy) { grid-column: 1 / -1; }
-.v8-today-sentence .example3-daily-copy { max-height: 4.6em; overflow: auto; scrollbar-width: none; }
+/* Three whole lines of the sentence (16px × 1.5), the rest by scrolling: never half a line. */
+.v8-today-sentence .example3-daily-copy { max-height: 77px; overflow: auto; scrollbar-width: none; }
 .v8-today-sentence .example3-fr { margin: 3px 0 2px; color: var(--ink); font: 400 16px/1.5 var(--font-serif); text-wrap: pretty; }
 .v8-today-sentence .example3-daily-actions { grid-column: 2; grid-row: 1; display: flex; gap: 0; margin: -4px -4px 0 0; }
 .v8-today-sentence .example3-daily-actions .btn3 { width: 26px; min-height: 26px; padding: 3px; justify-content: center; }
@@ -139,31 +146,20 @@ html:root .main3 .v8-today .v8-settle-banner h2 { margin: 0 0 3px; color: var(--
 .v8-today-sentence .example3-daily-translation { max-height: 3.2em; overflow: auto; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
 .v8-today-sentence .example3-daily-translation p { margin: 0; }
 
-/* What else is open today. */
-/* The row takes what the session card leaves, up to a poster's height; each card is a container, so a tall one
-   shows a large cover and lets its title run over three lines. */
-.v8-continue { flex: 1 1 66px; min-height: 66px; max-height: 232px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
-.v8-continue-item { container: today-item / size; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 14px; border: 0.5px solid var(--line); border-radius: var(--r-panel); background: var(--surface); color: inherit; text-decoration: none; transition: background-color 150ms ease; --motion-hover: var(--surface-hover); }
-.v8-continue-item:hover { background: var(--surface-hover); }
-.v8-continue-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* What else is open today: one frameless row of three, as tall as what it holds, on the card's left line. */
+.v8-continue { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 0 8px; }
+.v8-continue-item { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 8px 12px; border-radius: 12px; color: inherit; text-decoration: none; transition: background-color 150ms ease; --motion-hover: var(--surface); }
+.v8-continue-item:hover { background: var(--surface); }
+.v8-continue-item:focus-visible { outline: none; box-shadow: var(--skin-focus-inset); }
+.v8-continue-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .v8-today-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); }
-.v8-today-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font: 500 13.5px/1.3 var(--font-serif); }
+.v8-today-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink); font: 500 14px/1.3 var(--font-serif); text-wrap: balance; }
 .v8-continue-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
-.v8-today-thumb { flex: none; display: grid; place-items: center; width: 42px; }
+.v8-today-thumb { flex: none; display: grid; place-items: center; width: 38px; }
 .v8-today-thumb .rd-cover { width: 100%; }
-.v8-today-tile { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; border-radius: 5px 8px 8px 5px; background: var(--mauve); color: rgba(255, 255, 255, 0.86); font: 500 10px/1 var(--font-mono); letter-spacing: 0.04em; }
+.v8-today-tile { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 7; border-radius: 4px 6px 6px 4px; background: var(--mauve); color: rgba(255, 255, 255, 0.86); font: 500 10px/1 var(--font-mono); letter-spacing: 0.04em; }
 .v8-today-tile[data-tone='sage'] { background: var(--sage); }
 
-@container today-item (min-height: 118px) {
-  /* As tall as the card allows at the cover's own 5:7, and never more than two fifths of the card's width. */
-  .v8-today-thumb { flex: none; width: min(40cqw, 100cqh * 5 / 7); }
-  .v8-today-thumb .rd-cover { width: 100%; }
-  .v8-today-thumb .v8-today-tile { width: 100%; aspect-ratio: 5 / 7; }
-  .v8-today-tile { font-size: 13px; }
-  .v8-continue-text { gap: 5px; }
-  .v8-today-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; font-size: 16.5px; line-height: 1.28; text-wrap: balance; }
-  .v8-continue-meta { white-space: normal; }
-}
 /* A short window: two weeks in one line, as before. */
 @media (max-height: 760px) {
   .v8-days14 { grid-template-columns: repeat(14, minmax(0, 1fr)); }
@@ -175,13 +171,13 @@ html:root .main3 .v8-today .v8-settle-banner h2 { margin: 0 0 3px; color: var(--
 @media (max-width: 1120px) {
   .v8-today-grid { grid-template-columns: minmax(0, 1fr) 288px; gap: 14px; }
   .v8-today-card { padding: 16px 16px; }
-  .v8-continue { gap: 8px; }
-  .v8-continue-item { gap: 9px; padding: 9px 10px; }
+  .v8-continue { gap: 4px; padding: 0 4px; }
+  .v8-continue-item { gap: 9px; padding: 8px 10px; }
   .v8-today-thumb { width: 34px; }
   .v8-stop { padding: 8px 8px; }
 }
 @media (max-height: 660px) {
-  .v8-unit-steps { display: none; }
+  .v8-unit-line { display: none; }
 }
 
 /* The main line could not be read: its card holds the reason and the retry, at the height of what it says. */
@@ -190,13 +186,20 @@ html:root .app3 .main3 .v8-today-stalled > .error3 { display: flex; align-items:
 html:root .app3 .main3 .v8-today-stalled > .v8-loading { margin: 0; }
 
 /* 今天做过: today's lines under 今日复利, at the card's foot; it scrolls inside when the day was long. */
-.v8-today-done { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 0.5px solid var(--line); overflow-y: auto; scrollbar-width: none; }
+.v8-today-done { flex: 0 1 auto; min-height: 0; padding-top: 10px; border-top: 0.5px solid var(--line); overflow-y: auto; scrollbar-width: none; }
+.v8-today-done > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 6px; cursor: default; list-style: none; }
+.v8-today-done > summary::-webkit-details-marker { display: none; }
+.v8-today-done > summary > span:first-child::after { content: ' ›'; display: inline-block; margin-left: 4px; color: var(--faint); transition: transform 160ms ease; }
+.v8-today-done[open] > summary > span:first-child::after { transform: rotate(90deg); }
+.v8-today-done > summary:focus-visible { outline: none; box-shadow: var(--skin-focus-inset); }
 .v8-today-done .v8-zone-title { margin: 0; }
 .v8-today-done .v8-zone-title a { color: var(--faint); font-weight: 500; text-decoration: none; }
 .v8-today-done .v8-zone-title a:hover { color: var(--slate); }
-.v8-today-done ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.v8-today-done ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .v8-today-done li { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: baseline; gap: 8px; color: var(--ink-2); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
 .v8-today-done li .v8-tag { justify-self: start; }
 .v8-today-done li a { color: inherit; text-decoration: none; }
 .v8-today-done li a:hover { color: var(--slate); }
 @media (max-height: 700px) { .v8-today-done { display: none; } }
+/* Nothing between the banner and its buttons: no rule either. */
+.v8-settle-banner + .v8-step-actions { padding-top: 0; border-top: 0; }
