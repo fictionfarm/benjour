@@ -197,11 +197,23 @@ const TODAY_REVIEW = '/session?mode=today'
 const WARM_UP = '/fluency?mode=conjugation&from=today'
 const DUE_CHUNKS = '/fluency?mode=chunks&due=1&from=today'
 
+function useWindowHeight() {
+  const [height, setHeight] = useState(() => window.innerHeight)
+  useEffect(() => {
+    const read = () => setHeight(window.innerHeight)
+    window.addEventListener('resize', read)
+    return () => window.removeEventListener('resize', read)
+  }, [])
+  return height
+}
+
 /** 今日复利, counted from the records; under it, what today's records say was done (the same lines as 我的 › 进步's day). */
 function Compound({ plan, records }: { plan: Plan; records: LearnRecords }) {
   const { today, tasks, dueReviews } = plan
   const focus = tasks.find((task) => task.line === 'focus')
-  const { shown, rest, total } = compoundOf(records, today, dueReviews)
+  // A taller window shows more of the list and opens the day's lines: the rail runs to the foot of the page.
+  const height = useWindowHeight()
+  const { shown, rest, total } = compoundOf(records, today, dueReviews, height >= 880 ? 6 : height >= 790 ? 5 : 3)
   // With nothing done yet today, the last day of study stands there instead, under its date.
   const names: DayNames = {
     reading: (docId) => { const title = readingTitle(docId, plan.importedLiterature, plan.libraryBooks); return title === docId ? '一篇文学阅读' : title },
@@ -236,7 +248,7 @@ function Compound({ plan, records }: { plan: Plan; records: LearnRecords }) {
     </ul> : <div className="v8-compound-empty">
       <p>查过两次的词、接受的批改会进这里</p>
     </div>}
-    {done.length > 0 && <details className="v8-today-done" aria-label={doneTitle}>
+    {done.length > 0 && <details className="v8-today-done" aria-label={doneTitle} open={height >= 790 || undefined} key={height >= 790 ? 'open' : 'closed'}>
       <summary className="v8-zone-title"><span>{doneTitle}</span><span>{done.length} 项</span></summary>
       <ul>{done.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{line.kind}</span>
         {line.to ? <Link to={line.to} lang={line.lang}>{line.text}</Link> : <span lang={line.lang}>{line.text}</span>}</li>)}</ul>

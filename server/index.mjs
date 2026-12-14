@@ -64,7 +64,7 @@ import { createAiChat, createAiChatRoutes, createAiModels } from './aiChat.mjs'
 import { createEditoGuard } from './editoGuard.mjs'
 import { retiredRoute } from './retiredRoutes.mjs'
 import { staticCandidate } from './staticPath.mjs'
-import { errorStatus } from './errorStatus.mjs'
+import { errorStatus, learnerMessage } from './errorStatus.mjs'
 import { localSpeakingFindings, readSpeechBody, speakingFeedback, speakingFollowUp, SpeakingError, transcribeSpeech } from './speaking.mjs'
 import { audioAnalysisRoute, AudioAnalysisError, readAnalyzeBody } from './audioAnalysis.mjs'
 import { buildPrivateLibraryCatalog, CAHIERS_ARTICLES_PATH, cahiersArticle, cahiersArticlePaths, cahiersRoots, cahiersIndex, cahiersPageImage, dailyCahiersArticle, streamPrivateDocument } from './private-library.mjs'
@@ -719,7 +719,8 @@ const server = createServer(async (request, response) => {
     await pipeToResponse(createReadStream(file), response)
   } catch (error) {
     if (response.destroyed || response.writableEnded) return
-    const message = error instanceof Error ? error.message : '服务发生未知错误。'
+    const message = learnerMessage(error)
+    if (error instanceof Error && message !== error.message) console.error(error)
     // Typed errors (the AI services' ClaudeError and GenerationProviderError included) answer with their own status.
     const status = errorStatus(error, [PruningError, PrivateMaterialError, SpeakingError, AudioAnalysisError, TranslateError, LearnError, LearnFolderError, MaterialAttemptError, WordError, DebateError, WritingCorrectionError, ReadingExplainError, ListeningError, TranscriptionNoSpeechError,
       UploadedBookError, CatalogError, EditoTranscriptError, FolderBusyError])

@@ -2,7 +2,7 @@
    soft panel of what is waiting on the right. The same two columns at every width. */
 html:root .main3 .page3.v8-page.v8-practice { gap: 14px; padding: 14px var(--v8-page-x) 16px; color: var(--ink); font: 400 var(--t-body)/1.5 var(--font-sans); }
 .v8-practice-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
-.v8-split2 { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); grid-template-rows: minmax(0, 1fr); gap: 16px; }
+.v8-split2 { container: practice-split / size; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); grid-template-rows: minmax(0, 1fr); gap: 16px; }
 
 /* The list: rows under hairlines in one white panel. */
 /* It is as tall as its rows, and scrolls inside once they pass the window. */
@@ -12,7 +12,8 @@ html:root .main3 .page3.v8-page.v8-practice { gap: 14px; padding: 14px var(--v8-
 .v8-hub > ul > li:first-child > .v8-hub-row { border-radius: var(--r-panel) var(--r-panel) 0 0; }
 .v8-hub > ul > li:last-child > .v8-hub-row { border-radius: 0 0 var(--r-panel) var(--r-panel); }
 .v8-hub > ul > li:only-child > .v8-hub-row { border-radius: var(--r-panel); }
-html:root .main3 .v8-hub-row { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; color: inherit; text-decoration: none; cursor: default; transition: background-color 140ms ease; }
+/* Rows breathe in a taller window (cqh: the split is the container). */
+html:root .main3 .v8-hub-row { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: clamp(11px, 2.1cqh, 19px) 16px; color: inherit; text-decoration: none; cursor: default; transition: background-color 140ms ease; }
 html:root .main3 a.v8-hub-row:hover { background: var(--surface); }
 .v8-hub-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--slate-ring); }
 .v8-hub-row[aria-current='true'] { background: var(--slate-soft); }
@@ -53,3 +54,14 @@ html:root .main3 .v8-practice-side > .v8-zone-title a.btn3 { color: #fff; font-w
 html:root .main3 .v8-practice-side > .v8-zone-title a.btn3:hover { text-decoration: none; }
 
 @media (max-width: 1120px) { .v8-split2 { gap: 12px; } }
+
+/* Six choices or fewer are not a list: each is a door, and together they take the column's height. */
+.v8-hub:has(> ul > li:first-child:nth-last-child(-n + 6)) { align-self: stretch; border: 0; border-radius: 0; background: none; overflow: visible; }
+.v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) { box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(84px, 148px); align-content: start; gap: 12px; height: 100%; }
+.v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) > li { border: 0; min-height: 0; }
+.v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+html:root .main3 .v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) .v8-hub-row { height: 100%; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 18px; border: 0.5px solid var(--line); border-radius: var(--r-panel) !important; background: rgba(255, 255, 255, 0.6); }
+html:root .main3 .v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) a.v8-hub-row:hover { background: #fff; box-shadow: var(--glass-edge); }
+.v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) .v8-hub-main { gap: 4px; }
+.v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) .v8-hub-main > strong { font-size: 15px; }
+.v8-hub > ul:has(> li:first-child:nth-last-child(-n + 6)) .v8-hub-main > small { font-size: var(--t-meta); }

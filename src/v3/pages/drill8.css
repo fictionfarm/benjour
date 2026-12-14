@@ -20,12 +20,14 @@ html:root .app3 .main3 .rd-drill.v8-drill[data-wide] .workspace5 { grid-template
 html:root .app3 .main3 .rd-drill.v8-drill :is(.panel5.session5-card, .workspace5 > section.page5-stack:first-child, .rd-drill > .page5-stack) { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-start; gap: 0; min-height: 0; padding: 0; border: 0.5px solid var(--line); border-image: none; border-radius: var(--r-panel); background: rgba(255, 255, 255, 0.7); box-shadow: none; overflow: hidden; }
 html:root .app3 .main3 .rd-drill.v8-drill > :is(.panel5.session5-card, .page5-stack) { flex: 1; }
 html:root .app3 .main3 .rd-drill.v8-drill .session5-card::before { content: none; }
-/* A stage is as tall as its exercise, never stretched to the window; a floor keeps room for the verdict
-   so the foot bar rarely moves between question and answer. Writing is the exception: its card is the sheet. */
-html:root .app3 .main3 .rd-drill.v8-drill:not(.writing3-editor) :is(.panel5.session5-card, .workspace5 > section.page5-stack:first-child, .rd-drill > .page5-stack) { align-self: start; max-height: 100%; min-height: min(100%, 340px); }
-/* The second :is() repeats the list above so this rule outweighs it: a stage that is the page's own child
-   takes the page's width (a summary would otherwise shrink to its longest line). */
-html:root .app3 .main3 .rd-drill.v8-drill:not(.writing3-editor) > :is(.panel5.session5-card, .page5-stack):is(.panel5.session5-card, .workspace5 > section.page5-stack:first-child, .rd-drill > .page5-stack) { flex: 0 1 auto; align-self: stretch; }
+/* The stage and the panel beside it are as tall as the page, in any window: the foot bar stays at the
+   bottom and never moves between question and answer. The exercise sits in a centred column, a little above the
+   stage's middle (cqh: the stage is the container), so a short question is in the eye's line and not in
+   a corner; one longer than the stage starts at the top and scrolls (safe). */
+html:root .app3 .main3 .rd-drill.v8-drill:not(.writing3-editor) :is(.panel5.session5-card, .workspace5 > section.page5-stack:first-child, .rd-drill > .page5-stack) { align-self: stretch; min-height: 0; container: drill-stage / size; }
+html:root .app3 .main3 .rd-drill.v8-drill:not(.writing3-editor) > :is(.panel5.session5-card, .page5-stack):is(.panel5.session5-card, .workspace5 > section.page5-stack:first-child, .rd-drill > .page5-stack) { flex: 1 1 0; align-self: stretch; }
+html:root .app3 .main3 .rd-drill.v8-drill:not(.writing3-editor) :is(.session5-card > .session5-scroll, .workspace5 > section.page5-stack:first-child > .page5-scroll, .rd-drill > .page5-stack > .page5-scroll) { justify-content: safe center; padding-bottom: clamp(20px, 14cqh - 30px, 110px); }
+html:root .app3 .main3 .rd-drill.v8-drill:not(.writing3-editor) :is(.session5-card, .page5-stack) > :is(.session5-scroll, .page5-scroll) > * { align-self: center; width: 100%; }
 html:root .app3 .main3 .rd-drill.v8-drill :is(.session5-card > .session5-scroll, .workspace5 > section.page5-stack:first-child > .page5-scroll, .rd-drill > .page5-stack > .page5-scroll) { box-sizing: border-box; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 14px; width: 100%; max-width: none; min-height: 0; padding: 20px 24px; align-self: stretch; border-radius: 0; }
 html:root .app3 .main3 .rd-drill.v8-drill :is(.session5-card, .page5-stack) > :is(.session5-scroll, .page5-scroll) > * { flex: none; max-width: 720px; }
 html:root .app3 .main3 .rd-drill.v8-drill :is(.session5-card > .session5-footer, .workspace5 > section.page5-stack:first-child > .page5-footer, .rd-drill > .page5-stack > .page5-footer) { box-sizing: border-box; flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; max-width: none; min-height: 55px; margin: 0; padding: 12px 20px; align-self: stretch; border-top: 0.5px solid var(--line); background: rgba(243, 241, 236, 0.45); box-shadow: none; }
@@ -35,7 +37,7 @@ html:root .app3 .main3 .rd-drill.v8-drill :is(.session5-footer, .page5-footer) :
 html:root .app3 .main3 .rd-drill.v8-drill :is(.session5-footer, .page5-footer) .btn3.primary { order: 9; }
 
 /* ---------- The panel beside it ---------- */
-html:root .app3 .main3 .rd-drill.v8-drill .workspace5 > .panel5 { align-self: start; max-height: 100%; margin: 0; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; padding: 16px 18px; border: 0.5px solid var(--line); border-image: none; border-radius: var(--r-panel); background: var(--surface); color: var(--ink); }
+html:root .app3 .main3 .rd-drill.v8-drill .workspace5 > .panel5 { align-self: stretch; max-height: 100%; margin: 0; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; padding: 16px 18px; border: 0.5px solid var(--line); border-image: none; border-radius: var(--r-panel); background: var(--surface); color: var(--ink); }
 html:root .app3 .main3 .rd-drill.v8-drill .workspace5 > .panel5 > .page5-scroll { display: flex; flex-direction: column; gap: 10px; }
 html:root .app3 .main3 .rd-drill.v8-drill .workspace5 > .panel5 > .page5-scroll > * { flex: none; }
 html:root .app3 .main3 .rd-drill.v8-drill .workspace5:has(> .panel5 > .page5-scroll:empty) { grid-template-columns: minmax(0, 1fr); }

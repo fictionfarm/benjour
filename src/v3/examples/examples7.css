@@ -7,7 +7,8 @@
 
 /* Index: each sentence on up to two lines, in the interface face (the index is navigation). */
 html:root .main3 .e7 .e7-row { align-items: flex-start; min-height: 30px; padding: 5px 10px; text-align: left; }
-html:root .main3 .e7 .e7-row > span { display: -webkit-box; font-family: var(--ui-font); font-size: var(--t-body); line-height: 1.5; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* The sentence clamps to two lines; its source sits under it (.w8-row-main is the column). */
+html:root .main3 .e7 .e7-row .w8-row-main > [lang='fr'] { display: -webkit-box; font-family: var(--ui-font); font-size: var(--t-body); line-height: 1.5; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 
 /* Detail: the sentence to read, its translation, where it came from, then what can be done. */
 html:root .main3 .e7 .e7-detail[data-empty] { padding: 0; border: 0; border-image: none; background: none; }

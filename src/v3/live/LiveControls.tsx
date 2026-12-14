@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import type { LiveState } from '../exams/liveSession'
 import type { LiveConversation } from './useLiveConversation'
 
@@ -22,6 +23,9 @@ export function LiveControls({ live, disabled, intro, startLabel = '开始和考
   failedHint: string
 }) {
   const { state, busy, error, pending, saved, running, part, endedBy } = live
+  // 结束对话 takes the place of the start button: a conversation the learner ended says so, with how long it ran.
+  const [byHand, setByHand] = useState<number>()
+  const began = useRef(0)
   const before = part ? part.index : 0
   return <div className="live9-controls">
     {running && <p className="live9-status" role="status" data-state={state}><span aria-hidden="true" />{STATUS[state]}</p>}
@@ -34,10 +38,11 @@ export function LiveControls({ live, disabled, intro, startLabel = '开始和考
     </div>}
     {!running && !saved && intro && <p className="live9-intro">{intro}</p>}
     {endedBy && !running && <p className="live9-meta" role="status">{ENDED[endedBy]}</p>}
+    {byHand !== undefined && !endedBy && !running && <p className="live9-meta" role="status">你结束了对话 · {clock(byHand)}</p>}
     {saved && !running && savedNote && <p className="live9-meta" role="status">{savedNote}</p>}
     {error && <p className="error3" role="alert">{error}{running && state === 'failed' && failedHint}</p>}
     <p className="row3">
-      {(running || !saved || again) && <button className={`btn3${running ? '' : ' primary'}`} type="button" disabled={disabled || busy || pending} onClick={() => void (running ? live.stop() : live.start()).catch(() => {})}>{busy ? '请稍候…' : running ? '结束对话' : startLabel}</button>}
+      {(running || !saved || again) && <button className={`btn3${running ? '' : ' primary'}`} type="button" disabled={disabled || busy || pending} onClick={() => { if (running) setByHand(Math.round((Date.now() - began.current) / 1000)); else { setByHand(undefined); began.current = Date.now() } void (running ? live.stop() : live.start()).catch(() => {}) }}>{busy ? '请稍候…' : running ? '结束对话' : startLabel}</button>}
       {running && state === 'failed' && <button className="btn3 quiet" type="button" disabled={disabled || busy} onClick={live.reconnect}>重新连接考官</button>}
       {pending && <><button type="button" className="btn3" disabled={busy} onClick={() => void live.stop().catch(() => {})}>重试保存对话</button><button type="button" className="btn3 quiet" disabled={busy} onClick={live.discard}>不保存这段对话</button></>}
     </p>

@@ -21,7 +21,22 @@ enum TrafficLightLayout {
     return TrafficLightMetrics(frames: frames, titlebarHeight: max(0, height))
   }
 
-  static func script(metrics: TrafficLightMetrics?) -> String {
+  /// The page's zoom for a window of this size (points). Up to 1280 × 800 the page is shown at its own size;
+  /// a larger window gives half of its extra room to bigger type and controls and half to more content,
+  /// so neither a small nor a full-screen window is a small block in a corner. Steps of 0.05 keep a live
+  /// resize from reflowing the text on every frame.
+  static func pageZoom(for size: CGSize) -> CGFloat {
+    let room = min(size.width / 1280, size.height / 800)
+    guard room.isFinite, room > 1 else { return 1 }
+    return min(1.3, (20 * (1 + (room - 1) / 2)).rounded() / 20)
+  }
+
+  /// `zoom`: the web view's pageZoom. AppKit measures in points; the page's CSS pixels are points ÷ zoom.
+  static func script(metrics: TrafficLightMetrics?, zoom: CGFloat = 1) -> String {
+    let metrics = metrics.map { found in
+      TrafficLightMetrics(frames: found.frames.map { CGRect(x: $0.minX / zoom, y: $0.minY / zoom, width: $0.width / zoom, height: $0.height / zoom) },
+                          titlebarHeight: found.titlebarHeight / zoom)
+    }
     // documentElement can still be absent at documentStart. Observe the document
     // instead of dropping the variables, and disconnect as soon as it exists.
     let centerY = metrics.map { "root.style.setProperty('--traffic-y', '\($0.y)px');" }
@@ -107,7 +122,9 @@ final class TrafficLightChrome: NSObject {
     guard let webView, let window else { return }
     window.contentView?.layoutSubtreeIfNeeded()
     let metrics = TrafficLightLayout.measure(window: window, in: webView)
-    webView.evaluateJavaScript(TrafficLightLayout.script(metrics: metrics))
+    let zoom = TrafficLightLayout.pageZoom(for: webView.bounds.size)
+    if abs(webView.pageZoom - zoom) > 0.001 { webView.pageZoom = zoom }
+    webView.evaluateJavaScript(TrafficLightLayout.script(metrics: metrics, zoom: zoom))
   }
 }
 

@@ -237,7 +237,9 @@ test('v6 原生测量坐标为交通灯留空，全屏清除避让', async ({ pa
   await animateSidebar(page, true)
   await clearTrafficArea(page)
   const toggle = page.getByRole('button', { name: '展开左栏' })
-  expect((await toggle.boundingBox())!.x).toBe(nativeTraffic.right + 8)
+  // 12-14: collapsed, the rail is 12px wider than the traffic lights, so they sit on the rail alone; the toggle is 8px past it.
+  expect((await page.getByRole('complementary', { name: '学习侧栏' }).boundingBox())!.width).toBe(Math.max(await cssPx(page, '--sidebar-collapsed-w'), nativeTraffic.right + 12))
+  expect((await toggle.boundingBox())!.x).toBe(Math.max(await cssPx(page, '--sidebar-collapsed-w'), nativeTraffic.right + 12) + 8)
   await page.evaluate(() => {
     const root = document.documentElement
     root.dataset.nativeTraffic = 'hidden'

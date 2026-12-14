@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { keyApis, type ClaudeKeyStatus, type KeyedService } from '@/v3/api'
 import { Row } from './settingsRows'
 
-const failure = (reason: unknown, fallback: string) => reason instanceof Error ? reason.message : fallback
+// Only a message written for the learner (in Chinese) is shown; a raw exception gives way to the row's own sentence.
+const failure = (reason: unknown, fallback: string) => reason instanceof Error && /[\u4e00-\u9fff]/u.test(reason.message) ? reason.message : fallback
 
 /* A service's API key (Claude, OpenAI, Gemini): pasted once, kept in the login Keychain by the local server, never shown again.
    Each profile (the installed app, the trial) keeps its own item; a key saved before that is shared by

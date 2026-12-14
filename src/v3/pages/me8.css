@@ -24,7 +24,8 @@ html:root .main3 .v8-me .v8-me-grid > .v8-me-col + .v8-me-col > .v8-zone + .v8-z
 .v8-cal-nav .v8-icon-btn svg { width: 13px; height: 13px; }
 .v8-cal-grid { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; font-variant-numeric: tabular-nums; }
 .v8-cal-wd { padding-bottom: 2px; color: var(--faint); font: 400 var(--t-micro)/1.4 var(--font-sans); text-align: center; }
-html:root .main3 .v8-me .v8-cal-day { display: grid; place-items: center; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 var(--t-meta)/1 var(--font-sans); box-shadow: none; }
+/* The month takes more of a taller window: its rows grow with the window's height. */
+html:root .main3 .v8-me .v8-cal-day { display: grid; place-items: center; height: clamp(28px, calc((100vh - 520px) / 6), 50px); min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 var(--t-meta)/1 var(--font-sans); box-shadow: none; }
 html:root .main3 .v8-me span.v8-cal-day { color: var(--faint); font-weight: 400; }
 html:root .main3 .v8-me button.v8-cal-day:hover { background: rgba(58, 54, 48, 0.05); }
 html:root .main3 .v8-me .v8-cal-day[data-level='studied'] { background: var(--sage-soft); color: var(--sage); font-weight: 600; }

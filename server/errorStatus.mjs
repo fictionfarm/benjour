@@ -22,3 +22,12 @@ export function errorStatus(error, types = []) {
         ? 422
         : 500
 }
+
+/**
+ * What the last catch tells the page. Errors written for the learner are in Chinese and pass through; a raw
+ * exception (« Cannot read properties of undefined… ») is a bug in this server and is never shown as is.
+ */
+export function learnerMessage(error) {
+  const message = error instanceof Error ? error.message : ''
+  return /[\u4e00-\u9fff]/u.test(message) ? message : '本机服务出错了，这一步没有完成，请重试。'
+}

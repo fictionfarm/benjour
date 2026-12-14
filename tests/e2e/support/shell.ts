@@ -13,7 +13,8 @@ export async function waitForSidebarSettled(page: Page, collapsed?: boolean) {
     const topbar = app.querySelector('.topbar')!
     // Redesign 1206 (src/v3/ui/v8.css): the widths are tokens, and the open width narrows on small windows.
     const token = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
-    const expectedWidth = (expectedCollapsed ?? app.classList.contains('is-collapsed')) ? token('--sidebar-collapsed-w') : token('--sidebar-w')
+    // Collapsed, the rail is never narrower than the window's traffic lights plus 12px (v8.css --rail-w); without them it is the token.
+    const expectedWidth = (expectedCollapsed ?? app.classList.contains('is-collapsed')) ? Math.max(token('--sidebar-collapsed-w'), (token('--traffic-right') || 0) + 12) : token('--sidebar-w')
     const idle = () => [...app.getAnimations(), ...side.getAnimations({ subtree: true }), ...topbar.getAnimations()]
       .every((animation) => animation.playState !== 'running' && !animation.pending)
     const measure = () => ({ width: side.getBoundingClientRect().width, workspaceX: workspace.getBoundingClientRect().x })
