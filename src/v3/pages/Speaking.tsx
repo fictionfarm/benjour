@@ -11,7 +11,6 @@ import { CodexRetired } from '../ai/CodexRetired'
 import { recordId } from '../learn/outbox'
 import { clockLabel, durationLabel, nextSpeakingDocument, SPEAKING_DOCUMENTS, SPEAKING_SECONDS, type SpeakingDocument } from '../learn/speaking'
 import type { AudioAnalysis, DebateResult, DebateReview, LearnRecords } from '../learn/types'
-import { AudioPlayback } from '../speaking/AudioPlayback'
 import { AudioAnalysisPanel } from '../speaking/AudioAnalysisPanel'
 import { useAudioAnalysisStatus } from '../speaking/useAudioAnalysisStatus'
 import { ExaminerQuestion } from '../speaking/ExaminerQuestion'
@@ -29,6 +28,9 @@ import type { LiveTurn } from '../exams/liveSession'
 import { liveDialogueText } from '../live/useLiveConversation'
 import { LiveDebate } from '../speaking/LiveDebate'
 import { OralResult } from '../live/OralResult'
+import { LiveStage } from '../live/LiveStage'
+import { LiveTranscript, type LiveTranscriptHandle } from '../live/LiveTranscript'
+import { RecordingPlayButton } from '../speaking/RecordingPlayButton'
 import './drills7.css'
 import './drill8.css'
 
@@ -57,7 +59,7 @@ function PreparationTimer() {
   return <div className="speaking3-preparation">
     <p className="row3"><button type="button" className="btn3 quiet" aria-expanded={visible} onClick={() => setVisible(!visible)}>{visible ? '隐藏准备计时' : '显示 1 分钟准备计时'}</button>
       {visible && <><span role="timer" aria-label="准备倒计时" className="fluency3-timer">{clockLabel(remaining)}</span><button type="button" className="btn3" onClick={() => { setRemaining(60); setStarted(performance.now()) }}>{started === undefined ? '开始准备' : '重新计时'}</button></>}</p>
-    <p className="note3" role="status">{visible && remaining === 0 ? '准备时间到了，可以开始陈述。' : ''}</p>
+    <p className="note3" role="status">{visible && remaining === 0 ? '准备时间到' : ''}</p>
   </div>
 }
 
@@ -107,7 +109,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
   const request = useRef<AbortController | undefined>(undefined)
   const examiner = useRef<{ stop: () => void } | null>(null)
   const locked = useRef(false)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null), said = useRef<LiveTranscriptHandle>(null)
   const back = materialPrompt ? materialReturnPath(materialPrompt.returnTo) : today ? '/' : '/practice/output'
   const speakingLevel = materialPrompt?.level ?? activity.level
   useEffect(() => () => request.current?.abort(), [])
@@ -162,7 +164,26 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
   }
   const summary = () => { setError(undefined); setActive(false); setStage('summary') }
   if (saved && materialPrompt) return <MaterialPromptSaved prompt={materialPrompt} />
-  if (!doc) return <div className="page3 rd-drill"><h1>口语答辩</h1><p>20 份答辩材料都练过了，可以到练习里选一份再练。</p><Link className="btn3" to="/speaking?mode=practice">选材料再练</Link></div>
+  if (!doc) return <div className="page3 rd-drill"><h1>口语答辩</h1><p>20 份答辩材料都练过了。</p><Link className="btn3" to="/speaking?mode=practice">选材料再练</Link></div>
+  const subject = <>
+    <p className="live9-kicker">{materialPrompt ? '材料口语' : '答辩材料'}<span className="v8-tag" data-tone="oat">{materialPrompt?.level ?? doc.level}</span><span lang="fr">{doc.titleFr}</span></p>
+    <p className="live9-question" lang="fr">{doc.questionFr}</p>
+    {(doc.textFr !== doc.questionFr || doc.questionZh) && <details><summary>看材料和中文</summary>
+      {doc.textFr !== doc.questionFr && <p lang="fr">{doc.textFr}</p>}
+      <p>{doc.questionZh}</p>{doc.anglesZh.length > 0 && <ul>{doc.anglesZh.map((angle) => <li key={angle}>{angle}</li>)}</ul>}
+    </details>}
+  </>
+  const done = <>{!today && !materialPrompt && !activity.context.sourceRef && <button type="button" className="btn3" disabled={pending} onClick={() => void finish(true)}>再练一题</button>}
+    <button type="button" className="btn3 primary" disabled={pending} onClick={() => void finish()}>{pending ? '正在保存…' : saveFailed ? '重试保存' : '完成'}</button></>
+  // What was said, as one conversation: the statement, then each follow-up with its answer.
+  const asked = stage === 'summary' ? result?.followUps ?? [] : []
+  const saidTurns: LiveTurn[] = [...(transcript.trim() ? [{ role: 'candidate' as const, text: transcript }] : []),
+    ...asked.flatMap((item, index): LiveTurn[] => [{ role: 'examiner', text: item.questionFr }, ...(answers[index].text.trim() ? [{ role: 'candidate' as const, text: answers[index].text }] : [])])]
+  const takes = [
+    ...(!statementTyped && statement?.audio ? [{ label: '陈述', seconds: statement.seconds as number | undefined, blob: statement.audio.playback, prompt: doc.questionFr, analysis: statementAnalysis, onAnalysis: setStatementAnalysis as (value: AudioAnalysis) => void }] : []),
+    ...asked.flatMap((item, index) => !answers[index].typed && answers[index].take?.audio ? [{ label: `追问 ${index + 1} 的回答`, seconds: undefined as number | undefined, blob: answers[index].take.audio.playback, prompt: item.questionFr, analysis: answers[index].audioAnalysis,
+      onAnalysis: (value: AudioAnalysis) => setAnswers((current) => current.map((answer, i) => i === index ? { ...answer, audioAnalysis: value } : answer)) }] : []),
+  ]
   // Until the summary the toolbar already says 口语答辩 (useLearningStep above).
   return <div className="page3 session3 speaking3 page5-fixed rd-drill v8-page v8-drill" data-wide="">
     <PageHead title={({ material: '读材料，准备陈述', statement: liveMode ? (liveTurns ? '考官评分' : '和考官对话') : '陈述与转写', structure: '结构检查', followup: `考官追问 ${question + 1} / 2`, summary: '答辩小结' })[stage]} headingRef={heading} hideTitle />
@@ -175,17 +196,27 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
 
     {liveMode && liveScene && stage === 'statement' ? <>
       <LiveDebate scene={liveScene} disabled={pending} review={liveReview} onActivity={setActive} onStart={liveStarted} onTake={liveTake} onReview={setLiveReview}
-        subject={<>
-          <p className="live9-kicker">{materialPrompt ? '材料口语' : '答辩材料'}<span className="v8-tag" data-tone="oat">{materialPrompt?.level ?? doc.level}</span><span lang="fr">{doc.titleFr}</span></p>
-          <p className="live9-question" lang="fr">{doc.questionFr}</p>
-          {(doc.textFr !== doc.questionFr || doc.questionZh) && <details><summary>看材料和中文</summary>
-            {doc.textFr !== doc.questionFr && <p lang="fr">{doc.textFr}</p>}
-            <p>{doc.questionZh}</p>{doc.anglesZh.length > 0 && <ul>{doc.anglesZh.map((angle) => <li key={angle}>{angle}</li>)}</ul>}
-          </details>}
-        </>}
-        actions={<>{!today && !materialPrompt && !activity.context.sourceRef && <button type="button" className="btn3" disabled={pending} onClick={() => void finish(true)}>再练一题</button>}
-          <button type="button" className="btn3 primary" disabled={pending} onClick={() => void finish()}>{pending ? '正在保存…' : saveFailed ? '重试保存' : '完成'}</button></>} />
+        subject={subject} actions={done} />
       {error && <p className="error3" role="alert">{error}</p>}
+    </> : (stage === 'structure' || stage === 'summary') && statement ? <>
+      {/* The statement and the follow-ups on the left as one conversation; the structure and the recordings on the right. */}
+      <LiveStage subject={subject}
+        transcript={<LiveTranscript ref={said} turns={saidTurns} empty={statementTyped ? '没有输入陈述。' : '没有转写出文字。'} />}
+        panel={<>
+          {result ? <OralResult label="结构检查结果" structure={result.structure} onQuote={(quote) => { said.current?.show(quote) }} /> : <p className="live9-meta">这次没有做结构检查。</p>}
+          {stage === 'summary' && takes.length > 0 && <section className="live9-result speak9-takes" aria-label="录音">
+            <div className="live9-section"><h3>录音</h3>
+              <ul>{takes.map((take) => <li key={take.label}>
+                <p className="retell8-round"><RecordingPlayButton blob={take.blob} label={`回放${take.label}`} /><span>{take.label}{take.seconds !== undefined && ` · ${durationLabel(take.seconds)}`}</span></p>
+                <AudioAnalysisPanel blob={take.blob} mode="speaking" prompt={take.prompt} analysis={take.analysis} onAnalysis={take.onAnalysis} label={take.label} disabled={pending} status={audioStatus} note={false} />
+              </li>)}</ul>
+            </div>
+          </section>}
+          {error && <p className="error3" role="alert">{error}</p>}
+        </>}
+        note={[result && '结构检查由 DeepSeek 生成，可能有错', stage === 'summary' && takes.length > 0 && '录音不保存，点「分析录音」才发给 Google'].filter(Boolean).join(' · ') || undefined}
+        actions={stage === 'structure' ? <><span className="live9-spacer" /><button type="button" className="btn3 quiet" onClick={summary}>跳过追问</button><button type="button" className="btn3 primary" onClick={() => setStage('followup')}>开始第一个追问</button></>
+          : <><span className="live9-spacer" />{done}</>} />
     </> : <Workspace label="口语工作区" asideLabel="材料与提示" aside={<><p className="v8-zone-title">{materialPrompt ? '材料口语' : '答辩材料'}<span className="v8-tag" data-tone="oat">{materialPrompt?.level ?? doc.level}</span></p><h2 lang="fr">{doc.titleFr}</h2>{materialPrompt && <p className="note3">主题依据 · {materialPrompt.accuracy === 'ocr' ? '识别文字，待核对' : '已核对原文'}</p>}<p className="speaking3-text" lang="fr">{doc.textFr}</p>      <details onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}>
         <summary>看中文</summary><p>{doc.questionZh}</p><ul>{doc.anglesZh.map((angle) => <li key={angle}>{angle}</li>)}</ul>
       </details>
@@ -193,12 +224,9 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
       {stage === 'material' && <><p className="row3"><button type="button" className="btn3 primary" onClick={() => setStage('statement')}>准备好了，开始陈述</button><button type="button" className="btn3 quiet" onClick={typeStatement}>直接输入陈述</button></p></>}
       {stage === 'statement' && statement && !active && <>{retired && <CodexRetired then="可以检查结构和追问" />}<p className="row3">{!retired && <button type="button" className="btn3 primary" disabled={pending || !transcript.trim()} onClick={() => void analyze()}>{pending ? '正在检查结构…' : error ? '重试结构检查' : '检查结构，开始追问'}</button>}
           <button type="button" className="btn3 quiet" disabled={pending || (statementTyped && !transcript.trim())} onClick={summary}>直接看小结</button></p></>}
-      {stage === 'structure' && result && <><p className="row3"><button type="button" className="btn3 primary" onClick={() => setStage('followup')}>开始第一个追问</button><button type="button" className="btn3 quiet" onClick={summary}>跳过追问</button></p></>}
       {stage === 'followup' && result && <>      {(answers[question].take || answers[question].text.trim()) && !active && <p className="row3"><button type="button" className="btn3 primary" onClick={() => { if (question + 1 < result.followUps.length) setQuestion(question + 1); else summary() }}>{question + 1 < result.followUps.length ? '确认回答，下一问' : '确认回答，看小结'}</button></p>}
       {!active && <p><button type="button" className="btn3 quiet" onClick={summary}>结束追问，看小结</button></p>}
 </>}
-      {stage === 'summary' && statement && <><p className="row3">{!today && !materialPrompt && !activity.context.sourceRef && <button type="button" className="btn3" disabled={pending} onClick={() => void finish(true)}>再练一题</button>}
-        <button type="button" className="btn3 primary" disabled={pending} onClick={() => void finish()}>{pending ? '正在保存…' : saveFailed ? '重试保存' : '完成'}</button></p></>}
     </>}>
     {stage === 'material' && <>
       {!materialPrompt && !today && !activity.context.sourceRef && <label className="speaking3-select">选择答辩材料<select value={doc.id} onChange={(event) => setDoc(SPEAKING_DOCUMENTS.find((item) => item.id === event.target.value))}>
@@ -216,10 +244,9 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
       {statement && !active && <>
         {!statementTyped && statement.audio && <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
           analysis={statementAnalysis} onAnalysis={setStatementAnalysis} disabled={pending} status={audioStatus} />}
-        <p className="note3">{`点「检查结构，开始追问」才会把${materialPrompt ? '上面几句主题依据' : '材料'}、问题和陈述的文字发给 DeepSeek；不点「分析录音」时，录音不离开本机。`}</p>
+        {!retired && <p className="note3">{`检查结构会把${materialPrompt ? '主题依据' : '材料'}、问题和陈述文字发给 DeepSeek`}</p>}
       </>}
     </>}
-    {stage === 'structure' && result && <OralResult label="结构检查结果" structure={result.structure}><p className="live9-note">结构检查由 DeepSeek 生成，可能有错。</p></OralResult>}
     {stage === 'followup' && result && <>
       <ExaminerQuestion ref={examiner} key={`question-${question}`} text={result.followUps[question].questionFr} recording={active} />
       <p className="note3">{result.followUps[question].whyZh}</p>
@@ -233,29 +260,6 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
         prompt={result.followUps[question].questionFr} analysis={answers[question].audioAnalysis}
         onAnalysis={(value) => setAnswers((current) => current.map((answer, index) => index === question ? { ...answer, audioAnalysis: value } : answer))}
         disabled={pending} status={audioStatus} />}
-      <p className="note3">{answers[question].typed ? '这段回答只保存在本机，不再送 AI 分析。' : '追问回答只在本机转写；不点「分析录音」时，录音不离开本机。'}</p>
-    </>}
-    {stage === 'summary' && statement && <>
-      <p>{statementTyped ? '直接输入陈述' : `陈述 ${durationLabel(statement.seconds)}`}</p>
-      {!statementTyped && statement.audio && <>
-        <AudioPlayback blob={statement.audio.playback} label="回放陈述" />
-        <AudioAnalysisPanel blob={statement.audio.playback} mode="speaking" prompt={doc.questionFr}
-          analysis={statementAnalysis} onAnalysis={setStatementAnalysis} label="陈述" disabled={pending} status={audioStatus} />
-      </>}
-      <p className="speaking3-text" lang="fr">{transcript || '—'}</p>
-      {result ? <OralResult label="结构检查结果" structure={result.structure}><p className="live9-note">结构检查由 DeepSeek 生成，可能有错。</p></OralResult> : <p className="note3">这次没有做结构检查。</p>}
-      {result?.followUps.map((item, index) => <section key={item.questionFr}><h2>追问 {index + 1}</h2><p className="speaking3-text" lang="fr">{item.questionFr}</p>
-        {!answers[index].typed && answers[index].take?.audio && <>
-          <AudioPlayback blob={answers[index].take.audio.playback} label={`回放追问 ${index + 1} 的回答`} />
-          <AudioAnalysisPanel blob={answers[index].take.audio.playback} mode="speaking" prompt={item.questionFr}
-            analysis={answers[index].audioAnalysis}
-            onAnalysis={(value) => setAnswers((current) => current.map((answer, i) => i === index ? { ...answer, audioAnalysis: value } : answer))}
-            label={`追问 ${index + 1} 的回答`} disabled={pending} status={audioStatus} />
-        </>}
-        {answers[index].text ? <p className="speaking3-text" lang="fr">{answers[index].text}</p> : <p className="note3">{answers[index].take ? '已录音，未转写出文字。' : '这次没有回答。'}</p>}
-      </section>)}
-      <p className="note3">完成后保存文字和练习记录；本次录音随离开页面释放。</p>
-
     </>}
     {error && <p className="error3" role="alert">{error}</p>}
     </Workspace>}

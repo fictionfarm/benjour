@@ -218,7 +218,7 @@ test('step5a: a second correction replaces corrections and clears decisions; pra
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeEnabled()
   // Codex is no longer offered (redesign 1206): the redo is named after the service saved in settings.
   await activate(page, page.getByRole('button', { name: '请 Claude 再批改一遍' }))
-  await expect(page.getByText('Claude 批改 · 批改由 AI 生成，可能有错。')).toBeVisible()
+  await expect(page.getByText('Claude 批改 · 可能有错')).toBeVisible()
   await expect(page.locator('.writing3-corrections li')).toHaveCount(1)
   await expect(page.getByText('已选择 0 / 1 处，逐条选择后可以保存。')).toBeVisible()
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled()

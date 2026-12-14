@@ -127,7 +127,7 @@ test('阶段 10a 全键盘：四级任务、持久化、自评与考试复用', 
   for (const field of fields) await type(page, field, taskFixtureDraft)
   await key(page, '交卷')
   await key(page, 'AI 估分')
-  await expect(page.getByText('估分已保存。逐项确认后才计入成绩。')).toBeVisible()
+  await expect(page.getByText('逐项确认后计入成绩')).toBeVisible()
   await page.goto('/#/tasks?ladder=latelier-a1:1&rung=4')
   await expect(page.getByRole('heading', { name: '第 4 级 · 独立 · 已完成', exact: true })).toBeVisible()
   expect(events().find((e) => e.type === 'completed' && e.rung === 4)).toMatchObject({ method: 'ai', score: 20, total: 25 })

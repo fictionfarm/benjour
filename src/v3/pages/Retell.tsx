@@ -91,11 +91,11 @@ function RetellRunner({ initial }: { initial: RetellSource }) {
               referenceText={source.source === 'textbook' ? undefined : source.text}
               prompt={source.title} analysis={analyses[round]}
               onAnalysis={(value) => setAnalyses((current) => ({ ...current, [round]: value }))}
-              label={`第 ${round} 轮`} disabled={pending} status={audioStatus} />
+              label={`第 ${round} 轮`} disabled={pending} status={audioStatus} note={false} />
           </>}
         </li>
       })}</ol>
-      <p>{retellSummary(rounds.map((take) => take.seconds))}</p>{rounds.some((take) => take.audio) && <p className="note3">录音不保存</p>}
+      <p>{retellSummary(rounds.map((take) => take.seconds))}</p>{rounds.some((take) => take.audio) && <p className="note3">录音不保存 · 点「分析录音」才发给 Google</p>}
       {error && <p className="error3" role="alert">{error}</p>}
 
     </>}

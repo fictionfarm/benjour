@@ -74,7 +74,7 @@ function SavedWriting({ piece }: { piece: WritingRecord }) {
   useEffect(() => { heading.current?.focus() }, [])
   return <div className="page3 writing3 page5-fixed rd-drill v8-page v8-drill">
     <PageHead title="写过的习作" headingRef={heading} subtitle={pieceTitle(piece)} info={`${localDate(piece.at)} · ${piece.words} 词 · ${piece.corrections.length} 处修改 · 接受 ${piece.corrections.filter((correction) => correction.accepted).length} 处`} actions={<Link className="btn3" to="/me">回到我的</Link>} />
-    <WritingFeedback text={piece.text} corrections={piece.corrections} structure={piece.structure} daily={piece.mode !== 'exam'} choices={piece.corrections.map((correction) => correction.accepted)} footer={<p className="note3">{generationServiceName(piece.provider)} 批改 · 批改由 AI 生成，可能有错。</p>} />
+    <WritingFeedback text={piece.text} corrections={piece.corrections} structure={piece.structure} daily={piece.mode !== 'exam'} choices={piece.corrections.map((correction) => correction.accepted)} footer={<p className="note3">{generationServiceName(piece.provider)} 批改 · 可能有错</p>} />
   </div>
 }
 
@@ -135,7 +135,7 @@ function WritingEditor({ records, exam, sujetId, back, materialPrompt }: { recor
   useEffect(() => () => request.current?.abort(), [])
 
   if (saved && materialPrompt) return <MaterialPromptSaved prompt={materialPrompt} />
-  if (!sujet) return <div className="page3 rd-drill"><h1>{exam ? '没有找到这个题目' : '每日仿写的题目都写过了'}</h1><p className="sub">可以在考试作文里选题再写。</p><p className="row3"><Link className="btn3" to="/writing?mode=exam">选择考试作文</Link><Link className="btn3 quiet" to={back}>返回</Link></p></div>
+  if (!sujet) return <div className="page3 rd-drill"><h1>{exam ? '没有找到这个题目' : '每日仿写的题目都写过了'}</h1><p className="row3"><Link className="btn3" to="/writing?mode=exam">选择考试作文</Link><Link className="btn3 quiet" to={back}>返回</Link></p></div>
 
   const correct = async (redo: boolean) => {
     if (request.current || saveLock.current || words < Math.ceil(target / 2)) return
@@ -185,12 +185,12 @@ function WritingEditor({ records, exam, sujetId, back, materialPrompt }: { recor
         </div>}</>} />
     {!result && <QuickLookup wide />}
     {!result && <SupplementalNotes placement={`writing:${sujet.level}`} />}
-    {!result ? <Workspace fitAside={!exam && !materialPrompt} label="写作工作区" asideLabel="题目与提示" footer={<>      <p id="writing-count" className="note3 v8-foot-note">{words} / {target} 词 · 写到 {Math.ceil(target / 2)} 词可以交给 AI 批改</p>
+    {!result ? <Workspace fitAside={!exam && !materialPrompt} label="写作工作区" asideLabel="题目与提示" footer={<>      <p id="writing-count" className="note3 v8-foot-note"><span className="sr-only">{words} / {target} 词</span>{words < Math.ceil(target / 2) && `再写 ${Math.ceil(target / 2) - words} 词可以批改`}</p>
       <button type="submit" form="writing-form" className="btn3 primary" data-motion-busy={Boolean(busy)} disabled={Boolean(busy) || words < Math.ceil(target / 2)}>交给 AI 批改</button></>} aside={<><h2>{materialPrompt ? '材料写作' : exam ? '作文题目' : '写作题目'}<span className="v8-tag" data-tone="oat">{sujet.level} · {materialPrompt ? '材料主题' : sujet.genre ? GENRES[sujet.genre] : '短文'} · {target} 词</span></h2>
         <p className="writing3-sujet" lang="fr">{sujet.titleFr}</p>        {!exam && <p className="writing3-requirement">{materialPrompt ? `围绕这个主题写 ${target} 词，不需要复述原文。` : beginner ? `用本单元学过的表达写 ${target} 词。` : DAILY_WRITING_REQUIREMENT}</p>}
         <p className="writing3-consigne" lang="fr">{sujet.consigneFr}</p>
         <details className="writing3-details"><summary className="btn3 quiet">看中文</summary><p>{sujet.consigneZh}</p><p>{sujet.angleZh}</p></details>
-        {materialPrompt && <details className="writing3-details"><summary>查看主题依据</summary>{materialPrompt.evidence.map((quote, i) => <p key={i} lang="fr">{quote}</p>)}<p className="note3">{materialPrompt.accuracy === 'ocr' ? '识别文字，待核对' : '已核对原文依据'}</p></details>}
+        {materialPrompt && <details className="writing3-details"><summary>主题依据</summary>{materialPrompt.evidence.map((quote, i) => <p key={i} lang="fr">{quote}</p>)}<p className="note3">{materialPrompt.accuracy === 'ocr' ? '识别文字，待核对' : '已核对原文依据'}</p></details>}
       {exam && <details className="writing3-details"><summary className="btn3 quiet">提纲（可选）</summary><div className="writing3-outline">{OUTLINE.map((label, index) => <label key={label}>{label}
           <input lang="fr" maxLength={500} value={outline[index]} onChange={(event) => setOutline((current) => current.map((value, at) => at === index ? event.target.value : value))} />
         </label>)}</div></details>}</>}>
@@ -219,18 +219,17 @@ function WritingEditor({ records, exam, sujetId, back, materialPrompt }: { recor
     </Workspace> : <>
       <WritingFeedback text={text} corrections={result.corrections} structure={result.structure} correctedText={result.correctedText} daily={!exam} history={records.writing}
         choices={choices} disabled={Boolean(busy) || saving} onChoose={(index, accepted) => setChoices((current) => current.map((value, at) => at === index ? accepted : value))} footer={<div className="writing5-result-actions">
-      <p className="note3">{generationServiceName(result.provider)} 批改 · 批改由 AI 生成，可能有错。</p>
+      <p className="note3"><span>{generationServiceName(result.provider)} 批改 · 可能有错</span>{choices.length > 0 && <> · <span>已选择 {choices.filter((choice) => choice !== undefined).length} / {choices.length} 处，逐条选择后可以保存。</span></>}</p>
       {/* Codex is no longer offered; a profile that chose it is asked to choose again rather than moved to another service. */}
-      {service === 'codex' ? <p className="note3">以前选的 Codex 不再提供。在「<SettingsLink>设置 › AI 服务</SettingsLink>」里重选一个服务后，可以再批改一遍。</p>
-        : <p className="row3"><button type="button" className="btn3 quiet" data-motion-busy={Boolean(busy)} disabled={Boolean(busy) || saving} onClick={() => void correct(true)}>请 {serviceName} 再批改一遍</button></p>}
+      {service === 'codex' && <p className="note3">以前选的 Codex 不再提供。在「<SettingsLink>设置 › AI 服务</SettingsLink>」里重选一个服务后，可以再批改一遍。</p>}
+      {saveError && <p className="error3" role="alert">{saveError}</p>}
       <div className="row3">
         <button type="button" className="btn3" disabled={Boolean(busy) || saving || !choices.length} onClick={() => setChoices(choices.map(() => true))}>全部接受</button>
         <button type="button" className="btn3" disabled={Boolean(busy) || saving || !choices.length} onClick={() => setChoices(choices.map(() => false))}>全部不接受</button>
         <button type="button" className="btn3 quiet" disabled={Boolean(busy) || saving} onClick={() => { setResult(undefined); setError(undefined) }}>继续修改</button>
-      </div>
-      <p className="note3">已选择 {choices.filter((choice) => choice !== undefined).length} / {choices.length} 处，逐条选择后可以保存。</p>
-      {saveError && <p className="error3" role="alert">{saveError}</p>}
-      <p className="row3"><button type="button" className="btn3 primary" data-motion-busy={saving} data-motion-done={saved} disabled={Boolean(busy) || saving || choices.some((choice) => choice === undefined)} onClick={() => void save()}>{saving ? '正在保存…' : saveError ? '重试保存' : '保存'}</button></p></div>} />
+        {service !== 'codex' && <button type="button" className="btn3 quiet" data-motion-busy={Boolean(busy)} disabled={Boolean(busy) || saving} onClick={() => void correct(true)}>请 {serviceName} 再批改一遍</button>}
+        <button type="button" className="btn3 primary" data-motion-busy={saving} data-motion-done={saved} disabled={Boolean(busy) || saving || choices.some((choice) => choice === undefined)} onClick={() => void save()}>{saving ? '正在保存…' : saveError ? '重试保存' : '保存'}</button>
+      </div></div>} />
     </>}
     <p className="note3" role="status">{busy === 'redo' ? `${serviceName} 正在批改…` : busy ? 'DeepSeek 正在批改…' : ''}</p>
     {error && <div className="error3" role="alert"><p>{error}</p><button type="button" className="btn3" disabled={Boolean(busy)} onClick={() => void correct(lastRedo)}>重试批改</button></div>}

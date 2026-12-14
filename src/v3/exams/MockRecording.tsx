@@ -46,11 +46,12 @@ export const MockRecording = forwardRef<MockRecordingHandle, { mockId?: string; 
     } catch (reason) { if (alive.current) setError(reason instanceof Error ? reason.message : '麦克风不可用，可以不录音完成。') }
     finally { window.clearTimeout(timeout); if (pending.current === controller) pending.current = undefined; if (alive.current) setBusy(false) }
   }
-  return <div>
-    <p className="note3">录音可选。麦克风不可用时，也可以完成口语考试。</p>
-    <button className="btn3" type="button" disabled={disabled || busy || unsaved} onClick={() => void (running ? stop() : start()).catch(() => {})}>{busy ? '正在保存或打开麦克风…' : running ? '停止录音并保存' : '开始录音'}</button>
+  return <div className="exam9-recorder">
+    {running && <p className="live9-status" data-state="live" role="status"><span aria-hidden="true" />正在录音</p>}
+    <p className="row3"><button className={`btn3${running || recordings.length ? '' : ' primary'}`} type="button" disabled={disabled || busy || unsaved} onClick={() => void (running ? stop() : start()).catch(() => {})}>{busy ? '请稍候…' : running ? '停止录音并保存' : recordings.length ? '再录一段' : '开始录音'}</button></p>
+    {!running && !recordings.length && <p className="live9-meta">录音可选，不录也能交卷。</p>}
     {error && <p className="error3" role="alert">{error}</p>}
     {unsaved && <p className="row3"><button type="button" className="btn3" disabled={busy} onClick={() => void stop().catch(() => {})}>重试保存录音</button><button type="button" className="btn3 quiet" disabled={busy} onClick={() => { upload.current = undefined; setUnsaved(false); setError('') }}>不保存这段录音</button></p>}
-    {recordings.map((recording, i) => <p key={recording}><button type="button" className="btn3 quiet" disabled={disabled || running || busy} onClick={() => void player.play({ key: `mock-recording:${recording}`, src: `/api/learn/exams/recordings/${recording}`, title: `口语录音 ${i + 1}` })}>回放口语录音 {i + 1}</button></p>)}
+    {recordings.length > 0 && <p className="row3">{recordings.map((recording, i) => <button key={recording} type="button" className="btn3 quiet" disabled={disabled || running || busy} onClick={() => void player.play({ key: `mock-recording:${recording}`, src: `/api/learn/exams/recordings/${recording}`, title: `口语录音 ${i + 1}` })}>回放口语录音 {i + 1}</button>)}</p>}
   </div>
 })

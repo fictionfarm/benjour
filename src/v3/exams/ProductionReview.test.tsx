@@ -18,7 +18,7 @@ it('只点击时估分，改项后明确确认，换来源不会自动记分', a
   const request = vi.spyOn(examsApi, 'writingEstimate').mockResolvedValue(estimate), onGrade = vi.fn(async () => {})
   const user = userEvent.setup()
   render(<ProductionReview result={result()} section={section} onGrade={onGrade} />)
-  expect(request).not.toHaveBeenCalled(); expect(screen.getByText('会发送：题目、评分表、你的作文')).toBeVisible()
+  expect(request).not.toHaveBeenCalled(); expect(screen.getByText('发送题目、评分表和你的作文 · 首次用 DeepSeek')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'AI 估分' }))
   expect(await screen.findByText('AI 估分 · 仅供参考')).toBeVisible(); expect(onGrade).not.toHaveBeenCalled()
   await user.selectOptions(screen.getByRole('combobox', { name: '练习 1 清晰度 确认分数' }), '3.5')
@@ -28,7 +28,7 @@ it('只点击时估分，改项后明确确认，换来源不会自动记分', a
   expect(screen.getByRole('button', { name: '请 DeepSeek 再估一次' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: '请 DeepSeek 再估一次' }))
   expect(request).toHaveBeenLastCalledWith('writing-invented', true); expect(onGrade).toHaveBeenCalledTimes(1)
-  expect(screen.getByText('首次用 DeepSeek，再估一次用设置里选的服务。')).toBeVisible()
+  expect(screen.getByText('发送题目、评分表和你的作文 · 首次用 DeepSeek')).toBeVisible()
 })
 const withService = (generationService: 'codex' | 'deepseek' | 'claude', node: ReactNode) =>
   <RecordsContext.Provider value={{ records: { settings: { generationService } } } as RecordsState}>{node}</RecordsContext.Provider>
@@ -121,16 +121,16 @@ it('和实时考官对话的口语：交卷后只发一次请求，评分、结�
   expect(within(panel).getByRole('region', { name: '评分项' })).toHaveTextContent('面谈Entretien inventé6 / 10')
   expect(within(panel).getByRole('region', { name: '结构' })).toHaveTextContent('最该补加一个结尾。')
   expect(within(panel).getByRole('region', { name: '发音与流利度' })).toHaveTextContent('96 词/分')
-  expect(within(scored).getByText(/按这套题的口语评分表评分.*你这一侧的录音（评分后即从 Google 删除）/u)).toBeVisible()
+  expect(screen.getByText(/按这套题的口语评分表评分.*你这一侧的录音（评分后即从 Google 删除）/u)).toBeVisible()
   // The conversation is shown as it was held; a quotation in a reason marks where it was said.
-  const log = within(scored).getByRole('log', { name: '考官对话' })
+  const log = screen.getByRole('log', { name: '考官对话' })
   expect(within(log).getByText('Bonjour inventé.')).toHaveAttribute('data-role', 'candidate')
   await userEvent.click(within(within(panel).getByRole('region', { name: '评分项' })).getByRole('button', { name: 'Bonjour inventé' }))
   expect(log.querySelector('[data-marked] mark')).toHaveTextContent('Bonjour inventé')
   // No step in between: nothing to rate, nothing sent to another service, nothing confirmed in the learner's name.
   expect(screen.queryByRole('textbox', { name: /转写稿/ })).not.toBeInTheDocument(); expect(screen.queryByRole('button', { name: '获取结构建议' })).not.toBeInTheDocument()
   expect(feedback).not.toHaveBeenCalled(); expect(onGrade).not.toHaveBeenCalled()
-  await userEvent.click(within(scored).getByRole('button', { name: '请考官重新评分' }))
+  await userEvent.click(screen.getByRole('button', { name: '请考官重新评分' }))
   expect(scoring).toHaveBeenLastCalledWith('oral-invented', true)
 })
 it('考官的分是初始成绩：可以逐项改分并确认，改过的记为自己的', async () => {
@@ -142,6 +142,8 @@ it('考官的分是初始成绩：可以逐项改分并确认，改过的记为�
   expect(examsApi.oralScore).not.toHaveBeenCalled()
   const item = screen.getByRole('region', { name: '练习 1 自评' })
   expect(within(item).getByRole('heading', { name: '练习 1 · 25 分 · 考官评分 14.5 分' })).toBeVisible()
+  // Changing a mark is one click away, not in the way of reading the examiner's.
+  await userEvent.click(within(item).getByText('改分'))
   expect(within(item).getByText(/考官 给分 6\/10/u)).toBeVisible()
   await userEvent.selectOptions(within(item).getByRole('combobox', { name: '练习 1 面谈 确认分数' }), '8')
   expect(within(item).getByText('待确认合计：16.5/25')).toBeVisible()

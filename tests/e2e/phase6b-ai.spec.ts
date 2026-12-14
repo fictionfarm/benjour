@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
 test('阶段 6b-2 写作：提交、估分、改项确认、换来源、重开和成绩', async ({ page }) => {
   test.setTimeout(120_000)
   const activity = await write(page)
-  await expect(page.getByText('会发送：题目、评分表、你的作文')).toBeVisible()
+  await expect(page.getByText('发送题目、评分表和你的作文 · 首次用 DeepSeek')).toBeVisible()
   expect(await result(page, activity)).toMatchObject({ score: 0, estimate: null })
   await key(page, 'AI 估分')
   await expect(page.getByRole('heading', { name: 'AI 估分 · 仅供参考' })).toHaveCount(2)
@@ -65,7 +65,7 @@ test('阶段 6b-2 写作：提交、估分、改项确认、换来源、重开�
   await second.getByRole('button', { name: '确认这一练习' }).focus(); await page.keyboard.press('Enter')
   await expect.poll(async () => (await result(page, activity) as { score: number }).score).toBe(7.5)
   await captures(page, 'writing-estimate')
-  await page.reload(); await expect(page.getByText('得分 7.5/25', { exact: true })).toBeVisible()
+  await page.reload(); await expect(page.locator('.exam9-total')).toHaveText(/^7\.5 \/ 25/u)
   const catalogue = await page.request.get('/api/exams').then((r) => r.json() as Promise<ExamCatalogue>)
   expect(catalogue.levels?.A1.bestSections.pe).toMatchObject({ source: 'practice' })
 })
@@ -87,7 +87,7 @@ test('阶段 6b-2 口语：合成录音、本机转写、改稿、双来源建�
   await key(page, '请 Codex 再给建议')
   await expect(page.getByText(/^Codex · /).first()).toBeVisible()
   for (const n of ['1', '2']) await page.getByRole('combobox', { name: `练习 ${n} 手动自评分` }).selectOption('5')
-  await expect(page.getByText('得分 10/25', { exact: true })).toBeVisible()
+  await expect(page.locator('.exam9-total')).toHaveText(/^10 \/ 25/u)
   const activity = new URLSearchParams(page.url().split('?')[1]).get('activity')!
   expect(await result(page, activity)).toMatchObject({ score: 10, transcription: { edited: true }, oralFeedback: { provider: 'codex' } })
   await captures(page, 'oral-feedback')

@@ -63,14 +63,14 @@ it('考试段只显示选定的情景，考试开始后不能改选', async () =
 it('材料已更新、题号对不上时如实说明', async () => {
   vi.spyOn(oralDrawApi, 'state').mockResolvedValue({ ...ready, stale: true })
   render(<OralDraw activityId="oral-one" phase="preparation" rubricPages={4} onShowRubric={vi.fn()} />)
-  expect(await screen.findByText(/抽题材料已更新/u)).toHaveAttribute('role', 'status')
+  expect(await screen.findByText(/抽题材料更新过/u)).toHaveAttribute('role', 'status')
   expect(screen.queryByRole('button', { name: '抽题' })).toBeNull()
 })
 it('没有整理好的材料：说明题卡在评分表栏，不显示抽题', async () => {
   vi.spyOn(oralDrawApi, 'state').mockResolvedValue({ available: false, drawn: null })
   const show = vi.fn()
   const { unmount } = render(<OralDraw activityId="oral-one" phase="preparation" rubricPages={7} onShowRubric={show} />)
-  expect(await screen.findByText(/在「评分表」栏（共 7 页）/u)).toBeVisible()
+  expect(await screen.findByText(/在评分表里（7 页）/u)).toBeVisible()
   expect(screen.queryByRole('button', { name: '抽题' })).toBeNull()
   await userEvent.setup().click(screen.getByRole('button', { name: '看评分表' }))
   expect(show).toHaveBeenCalledOnce()

@@ -32,14 +32,14 @@ export function OralDraw({ activityId, phase, disabled = false, rubricPages, onS
   }
   if (!state) return <section className="oral8" aria-label="抽题">{error ? <p className="error3" role="alert">{error} <button type="button" className="btn3 small" onClick={() => setRetry((n) => n + 1)}>重试</button></p> : <p className="note3" role="status">正在读取抽题…</p>}</section>
   if (!state.available) return <section className="oral8" aria-label="抽题">
-    <p className="note3">{rubricPages ? `这套没有整理好的题卡。考官的题卡和情景在「评分表」栏（共 ${rubricPages} 页），可以在那里自己挑题准备。` : '这套没有考官材料，按考生册的题目准备。'}</p>
+    <p className="note3">{rubricPages ? `这套不能抽题：题卡和情景在评分表里（${rubricPages} 页），自己挑一题准备。` : '这套没有考官材料，按考生册的题目准备。'}</p>
     {rubricPages > 0 && <button type="button" className="btn3 small" onClick={onShowRubric}>看评分表</button>}
   </section>
   const off = disabled || busy
   const drawn = state.drawn
   return <section className="oral8" aria-label="抽题">
     {error && <p className="error3" role="alert">{error}</p>}
-    {state.stale && <p className="note3" role="status">抽题材料已更新，这次抽到的题对不上，无法显示。重新开始一次练习可以再抽。</p>}
+    {state.stale && <p className="note3" role="status">抽题材料更新过，这次抽到的题显示不了；重新开始一次练习可以再抽。</p>}
     {!drawn && !state.stale && <>
       <ol className="oral8-outline">{state.parts.map((part) => <li key={part.id}><span>{part.number} · {part.titleFr}</span><span>{drawRuleLabel(part)}</span></li>)}</ol>
       {state.locked ? <p className="note3">本项已交卷，没有抽题。</p>

@@ -71,6 +71,8 @@ html:root .app3 .main3 .page3 .live9-result .live9-total { color: var(--muted); 
 html:root .app3 .main3 .page3 .live9-result .live9-total > strong { color: var(--ink); font: 600 44px/1 var(--font-sans); letter-spacing: -0.02em; }
 html:root .app3 .main3 .page3 .live9-result .live9-summary { margin-top: -4px; color: var(--ink-2); font: 400 var(--t-body)/1.65 var(--font-sans); }
 html:root .app3 .main3 .page3 .live9-result .live9-section { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 0.5px solid var(--line); }
+/* Nothing above the first section: no line. */
+html:root .app3 .main3 .page3 .live9-result > .live9-section:first-child { padding-top: 0; border-top: 0; }
 html:root .app3 .main3 .page3 .live9-result .live9-section > h3 { color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.04em; }
 html:root .app3 .main3 .page3 .live9-result .live9-group { display: flex; flex-direction: column; gap: 4px; }
 html:root .app3 .main3 .page3 .live9-result .live9-group + .live9-group { margin-top: 8px; }

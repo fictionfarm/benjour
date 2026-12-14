@@ -69,7 +69,7 @@ test('阶段 6c：备考书听力、多选、键盘交卷与自评、原页原�
   await expect(multiple.getByRole('button', { name: 'B', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await activate(page, page.getByRole('group', { name: '活动 8 第 2 题', exact: true }).getByRole('button', { name: 'On ne sait pas', exact: true }))
   await tabTo(page, page.getByRole('textbox', { name: '理由', exact: true })); await page.keyboard.type('Une raison inventee.')
-  await expect(page.getByText('判断与理由按官方规则一起自评', { exact: true })).toBeVisible()
+  await expect(page.getByText('判断与理由一起自评', { exact: true })).toBeVisible()
   await tabTo(page, page.getByRole('textbox', { name: '活动 8 第 3 题', exact: true })); await page.keyboard.type('Un ballon invente.')
   await activate(page, page.getByRole('button', { name: '活动 9 · 1 分', exact: true }))
   await expect(page.getByRole('img', { name: /考生册.*第 2 页/ })).toBeVisible()
