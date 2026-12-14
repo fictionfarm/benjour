@@ -81,7 +81,7 @@ for (const [kind, path] of [['literature', '/library/literature/daudet-chevre'],
     expect(calls()).toBe(beforeCalls)
     await key(page, '开始出题')
     await expect(page.getByRole('list', { name: '出题进度' })).toBeVisible()
-    await expect(page.getByText('AI 出题 · 已核对原文依据')).toBeVisible()
+    await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
     expect(stages().slice(beforeStages)).toEqual(expect.arrayContaining(['preparing', 'drafting', 'checking', 'filtering']))
     expect(calls() - beforeCalls).toBe(3)
     for (let index = 0; index < 5; index++) {
@@ -116,7 +116,7 @@ for (const [kind, path] of [['literature', '/library/literature/daudet-chevre'],
     expect(after.mainline).toEqual(before.mainline)
     const count = calls()
     await page.reload(); await key(page, '出题练习')
-    await expect(page.getByText('已读取本机缓存。')).toBeVisible()
+    await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
     expect(calls()).toBe(count)
   })
 }
@@ -127,7 +127,7 @@ test('阶段 8a OCR 自评、取消、拒绝客户端正文', async ({ page }) =
   await key(page, '出题练习')
   await expect(page.getByText('识别文字，待核对 · 不自动判分')).toBeVisible()
   await key(page, '开始出题'); await key(page, '取消出题')
-  await expect(page.getByText('已取消，可以继续阅读或重新出题。')).toBeVisible()
+  await expect(page.getByText('已取消', { exact: true })).toBeVisible()
   await key(page, '开始出题')
   await tabTo(page, page.getByRole('radio').first()); await page.keyboard.press('Space')
   await key(page, '看参考答案')

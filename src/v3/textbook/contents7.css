@@ -13,32 +13,35 @@ html:root .main3 .c7 .textbook3-warning .btn3 { min-height: 24px; margin-inline-
 html:root .main3 .c7 .rd-index .rd-row { text-align: left; }
 html:root .main3 .c7 .rd-index .rd-row > span { font-family: var(--ui-font); font-size: var(--t-body); }
 
-/* Detail: what the unit holds, then what can be opened. */
-.c7 .rd-detail p { margin: var(--s-1) 0 0; }
-html:root .main3 .c7 .rd-detail .note3 { color: var(--ui-muted); font: var(--type-small); }
+/* Detail (2026-12-14): on the page's own ground, no surface. Title, one line of facts, the one filled button. */
+html:root .main3 .c7 .rd-detail { padding: var(--s-1) var(--s-5) var(--s-5); background: none; box-shadow: none; }
+html:root .main3 .c7 .rd-index .rd-row small { color: var(--ui-muted); font: var(--type-caption); font-variant-numeric: tabular-nums; }
+html:root .main3 .c7 .c7-facts { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-1) 0 0; color: var(--ui-muted); font: var(--type-small); font-variant-numeric: tabular-nums; }
 .c7 .c7-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: var(--s-3) 0 0; }
-html:root .main3 .c7 .rd-detail .btn3 { min-height: 24px; padding: 0 10px; }
-.c7 .rd-detail a:not(.btn3) { color: var(--ui-ink); text-decoration-color: var(--ui-faint); text-underline-offset: 3px; }
 
-/* The six steps of a unit, in order. */
-html:root .main3 .c7 .textbook3-unit-steps { margin-top: var(--s-4); padding: 0; }
-.c7 .textbook3-unit-steps ol { margin: 0; padding-left: 1.6em; }
-.c7 .textbook3-unit-steps li { padding: var(--s-1) 0; font: var(--type-body); }
-.c7 .textbook3-unit-steps li::marker { color: var(--ui-muted); font: var(--type-small); }
-.c7 .textbook3-unit-steps small { color: var(--ui-muted); font: var(--type-small); }
-html:root .main3 .c7 .textbook3-unit-steps .note3 { margin: 2px 0 0; }
-html:root .main3 .c7 .textbook3-unit-steps .btn3 { min-height: 20px; margin-inline-start: var(--s-1); padding: 0 6px; font: var(--type-small); }
+/* The six steps: status rows. ✓ for a done step, words only where there is something to say. */
+html:root .main3 .c7 .textbook3-unit-steps { max-width: 560px; margin: var(--s-5) 0 0; padding: 0; list-style: none; }
+.c7 .textbook3-unit-steps li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); min-height: 30px; box-sizing: border-box; padding: 6px 0; font: var(--type-body); }
+.c7 .textbook3-unit-steps li + li { box-shadow: 0 -.5px 0 var(--ui-line); }
+.c7 .c7-step-mark { flex: none; width: 14px; color: var(--ui-good); font: var(--type-small); }
+html:root .main3 .c7 .textbook3-unit-steps .c7-step-name { color: var(--ui-ink); text-decoration: none; }
+html:root .main3 .c7 .textbook3-unit-steps a.c7-step-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.c7 .textbook3-unit-steps li[data-status='complete'] .c7-step-name, .c7 .textbook3-unit-steps span.c7-step-name { color: var(--ui-muted); }
+.c7 .textbook3-unit-steps li[data-status='active'] .c7-step-name { font-weight: 600; }
+.c7 .c7-step-said, .c7 .textbook3-unit-steps small { color: var(--ui-muted); font: var(--type-small); font-variant-numeric: tabular-nums; }
+html:root .main3 .c7 .textbook3-unit-steps .btn3 { min-height: 20px; padding: 0 6px; font: var(--type-small); }
 
-/* Sections of the unit: one link a row, the French title in the reading serif. */
-.c7 .textbook3-sections { margin: var(--s-4) 0 0; padding: 0; list-style: none; }
-.c7 .textbook3-sections li { margin: 0; padding: var(--s-1) 0; }
-html:root .main3 .c7 .textbook3-sections [lang="fr"] { font: 400 var(--t-read)/1.4 var(--ui-serif); }
-.c7 .textbook3-sections li { color: var(--ui-muted); font: var(--type-small); }
-
-/* Media without a page: a row of filled buttons. */
-.c7 .textbook3-media-list { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-4) 0 0; padding: 0; list-style: none; }
-.c7 .textbook3-media-list:empty { display: none; }
-.c7 .rd-detail > .textbook3-media-list:first-of-type { margin-top: 0; }
+/* Texts and media: one kind of row. Icon, title, page or kind. */
+html:root .main3 .c7 .c7-rows { max-width: 560px; margin: var(--s-5) 0 0; padding: 0; list-style: none; }
+html:root .main3 .c7 .rd-detail > h2 + .c7-rows { margin-top: var(--s-3); }
+.c7 .c7-rows li + li { box-shadow: 0 -.5px 0 var(--ui-line); }
+html:root .main3 .c7 .c7-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 32px; padding: 5px 8px; margin-inline: -8px; border-radius: var(--r-control); color: var(--ui-ink); font: var(--type-body); cursor: default; }
+html:root .main3 .c7 :is(a, button).c7-row:hover { background: var(--skin-row-hover); }
+html:root .main3 .c7 .c7-row:focus-visible { box-shadow: var(--skin-focus-inset); }
+.c7 .c7-row > svg { flex: none; color: var(--ui-muted); }
+.c7 .c7-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root .main3 .c7 .c7-row-title[lang='fr'] { font: 400 var(--t-read)/1.4 var(--ui-serif); }
+.c7 .c7-row-meta { flex: none; color: var(--ui-muted); font: var(--type-small); font-variant-numeric: tabular-nums; }
 
 /* The picture and video overlay: a surface over the reading area, no ruled border. */
 html:root .textbook3-overlay { padding: var(--s-4); border: 0; border-radius: var(--r-surface); background: var(--ui-bg); color: var(--ui-ink); box-shadow: 0 0 0 .5px rgb(0 0 0 / .1), 0 12px 40px rgb(0 0 0 / .12); font: var(--type-body); }

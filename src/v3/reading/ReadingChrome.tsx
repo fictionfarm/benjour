@@ -197,10 +197,13 @@ export function ReadingChrome({ children }: { children: ReactNode }) {
   </div>
 }
 
+/** « 查过 2 次 » is what every queued word says (two lookups queue it), so only what differs is kept:
+    a higher count, and where the word stands in review. */
 function NoteItem({ note }: { note: Note }) {
+  const review = note.review?.replace(/^查过 2 次(?: · )?/u, '').replace(/^查过 (\d+ 次)/u, '$1')
   return <li>
     <b lang="fr">{note.lemma}</b> {note.meaning}
-    {note.review && <small>{note.review}</small>}
+    {review && <small>{review}</small>}
   </li>
 }
 

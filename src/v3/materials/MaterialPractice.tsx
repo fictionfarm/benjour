@@ -43,7 +43,7 @@ export function MaterialPractice({ input, onClose, onLocate }: {
   const prompts = input.kind !== 'textbook'
   const tabs = prompts || bank.length > 0
   return <section className="material5-practice" aria-label="出题练习">
-    <header className="material5-head"><h2 ref={heading} tabIndex={-1}>出题练习</h2><button type="button" className="btn3 quiet" onClick={onClose}>收起练习</button></header>
+    <header className="material5-head"><h2 ref={heading} tabIndex={-1}>出题练习</h2><button type="button" className="btn3 quiet" onClick={onClose}>收起</button></header>
     {tabs && <div className="material5-tabs" role="group" aria-label="材料题目种类">
       {bank.length > 0 && <button type="button" aria-pressed={mode === 'bank'} onClick={() => setMode('bank')}>题库</button>}
       {input.kind === 'rfi' && <button type="button" aria-pressed={mode === 'delf'} onClick={() => setMode('delf')}>DELF 题型</button>}
@@ -103,11 +103,11 @@ export function MaterialExercises({ input, onLocate, requestQuestions = requestM
   const pages = (from: number, to: number) => `${imported ? 'PDF ' : ''}第 ${from === to ? from : `${from}–${to}`} 页`
   return <div className="material5-scroll" tabIndex={0} aria-label="材料练习内容">
       <p className="note3">{range ? range.unit === 'page' ? pages(range.from, range.to) : range.unit === 'paragraph' ? `第 ${range.from}–${range.to} 段` : `${input.kind === 'rfi' ? '文稿' : '文章'}第 1–${range.to} 字符` : input.range ? `第 ${input.range.from}–${input.range.to} 段` : input.kind === 'textbook' ? imported ? pages(input.pages[0], input.pages.at(-1)!) : `第 ${input.pages.join('、')} 页` : input.kind === 'rfi' ? '本期官方文稿' : '当前文章'}{result?.material.truncated ? ' · 长文节选，仅使用上述范围' : ''}</p>
-      {ready ? <p className="note3">AI 出题 · 已核对原文依据</p> : !retired && <p className="note3">原文会发给 {drafter} 出题并核对</p>}
+      {ready ? <p className="note3">AI 出题 · 已核对</p> : !retired && <p className="note3">原文会发给 {drafter} 出题并核对</p>}
       {retired && <CodexRetired then={ready ? '可以换一组' : '可以出题'} />}
       {result?.accuracy === 'ocr' && <p className="note3">{input.kind === 'textbook' && !imported ? '课本识别文字 · 依据行置信度均达到 0.9 的题自动判分，其余自评' : '识别文字，待核对 · 不自动判分'}</p>}
       {taskMode && ready && result.questions!.filter((q) => q.grading === 'auto').length < 3 && <p role="status">自动判分题不足 3 道，请换一份材料。</p>}
-      <p role="status">{checkingCache ? '正在读取本机题组…' : stage ? `${stages[stage]}…` : cancelled ? '已取消，可以继续阅读或重新出题。' : result?.cached ? '已读取本机缓存。' : ''}</p>
+      <p role="status">{checkingCache ? '正在读取本机题组…' : stage ? `${stages[stage]}…` : cancelled ? '已取消' : ''}</p>
       {(checkingCache || stage) && <button type="button" className="btn3" onClick={cancel}>取消出题</button>}
       {stage && <ol className="material5-stages" aria-label="出题进度">{Object.entries(stages).map(([key, label]) => <li key={key} aria-current={stage === key ? 'step' : undefined}>{label}</li>)}</ol>}
       {error && <div className="error3" role="alert">{error}{failureAction}</div>}

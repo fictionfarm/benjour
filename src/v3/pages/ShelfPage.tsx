@@ -188,7 +188,8 @@ function Shelf({ kind, items, query, lead, selected, choose, tag, leadTitle, lea
       {shown.length === 0 ? <Empty title="没有符合的书" /> : <ul className="v8-covers" aria-label={`全部${NAMES[kind]}`}>{shown.map((item) => <li key={item.id} data-shelf-id={item.id}>
         <button type="button" className="v8-cover-pick" aria-pressed={item === selected} onClick={() => choose(item.id)} onDoubleClick={() => { void navigate(item.to) }}>
           <Cover id={item.id} title={item.title} line={item.line} kind={item.kind} image={item.image} />
-          <span className="v8-cover-title" lang="fr">{item.coverCaption ?? item.caption ?? item.title}</span>
+          {item.coverCaption === '' ? <span className="sr-only" lang="fr">{item.caption ?? item.title}</span>
+            : <span className="v8-cover-title" lang="fr">{item.coverCaption ?? item.caption ?? item.title}</span>}
           <span className="v8-meta">{[tagOf?.(item), item.meta].filter(Boolean).join(' · ')}</span>
         </button>
       </li>)}</ul>}
@@ -217,6 +218,14 @@ function Cahiers({ query }: { query: string }) {
   const issues = index?.issues.filter((entry) => !materialWithdrawn(records?.pruning, 'magazine', entry.id)) ?? []
   const readable = (entry: Issue) => entry.articles.filter((piece) => !materialWithdrawn(records?.pruning, 'magazine', piece.id))
   const line = (entry: Issue) => entry.number ? `N° ${entry.number}` : entry.title
+  // The magazine's name: what every issue's title starts with, up to its first separator.
+  const SEPARATOR = /\s+[·—–-]\s+/u
+  const names = new Set(issues.map((entry) => entry.title.split(SEPARATOR)[0]))
+  const shared = issues.length > 1 && names.size === 1 ? [...names][0] : undefined
+  const own = (title: string) => {
+    const rest = title.replace(/^Cahiers du cin[ée]ma(\s*[·—–-]\s*|$)/iu, '')
+    return shared && rest.startsWith(shared) ? rest.slice(shared.length).replace(/^\s*[·—–-]\s*/u, '') : rest
+  }
   // When each article was last read: the issue read last leads, and the article left last is where it goes on.
   const readAt = new Map<string, string>()
   for (const entry of records?.reading ?? []) if (entry.to > 0 && entry.at > (readAt.get(entry.docId) ?? '')) readAt.set(entry.docId, entry.at)
@@ -225,8 +234,9 @@ function Cahiers({ query }: { query: string }) {
     const last = [...read].sort((a, b) => readAt.get(b.id)!.localeCompare(readAt.get(a.id)!))[0]
     const next = last ?? pieces[0]
     return { issue: entry, id: entry.id, kind: 'magazine', image: catalogApi.coverUrl(entry.id), title: pieces[0]?.title ?? entry.title, line: line(entry), caption: entry.number ? `${entry.title} · N° ${entry.number}` : entry.title,
-      // Every cover here is the same magazine: its name pushed the month and number out of the two lines (2026-12-10).
-      coverCaption: [entry.title.replace(/^Cahiers du cin[ée]ma\s*[·—–-]\s*/iu, ''), entry.number && `N° ${entry.number}`].filter(Boolean).join(' · '),
+      // Every cover here is the same magazine, and the cover, the strip and the right side already name it:
+      // under a cover only what tells the issues apart, its month or theme; the number goes in the line below (2026-12-14).
+      coverCaption: own(entry.title),
       meta: `${pieces.length} 篇${read.length ? ` · 读过 ${read.length} 篇` : ''}`, to: next ? `/library/cahiers/${encodeURIComponent(next.id)}` : '/library/cahiers',
       done: pieces.length ? read.length / pieces.length : 0, at: last ? readAt.get(last.id) : undefined }
   })
@@ -257,6 +267,7 @@ function Cahiers({ query }: { query: string }) {
     </Link></li>)
   }
   return <div ref={root} className="v8-shelf-host"><Shelf kind="cahiers" items={items} query={query} lead={lead} selected={selected} choose={setChosen}
+    tagOf={(item) => (item as typeof items[number]).issue.number ? item.line : item.coverCaption ? undefined : item.caption}
     tag={lead.at ? { text: `本期在读 · ${lead.line}`, tone: 'sage' } : { text: lead.line ?? '最新一期', tone: 'sage' }} leadTitle={lead.title}
     leadAction={lead.at ? '继续读' : '从第一篇读'}>
     <header className="v8-shelf-preview-head">

@@ -73,7 +73,7 @@ test('阶段 10a 全键盘：四级任务、持久化、自评与考试复用', 
   expect(calls()).toBe(initial)
   await capture(page, 'reading-before')
   await key(page, '开始出题')
-  await expect(page.getByText('AI 出题 · 已核对原文依据')).toBeVisible()
+  await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
   expect(calls() - initial).toBe(3)
   for (let i = 0; i < 5; i++) {
     await tabTo(page, page.getByRole('radio').first()); await page.keyboard.press('Space')

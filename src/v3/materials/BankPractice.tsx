@@ -1,3 +1,4 @@
+import { AudioStrip } from './AudioStrip'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CodexRetired } from '../ai/CodexRetired'
 import { generationServiceName, useGenerationService } from '../learn/generationService'
@@ -20,7 +21,7 @@ export function BankPractice({ sets }: { sets: BankSetSummary[] }) {
   return <div className="material5-scroll" tabIndex={0} aria-label="题库练习内容">
     {sets.length > 1 && <label className="note3">题组 <select value={summary.id} onChange={(event) => setChosen(event.target.value)}>
       {sets.map((entry) => <option key={entry.id} value={entry.id}>{entry.titleZh ?? entry.id} · {entry.level}</option>)}</select></label>}
-    <p className="note3">参照 DELF/DALF {summary.level} · {describe(summary)} · 共 {points(summary.points)}</p>
+    <p className="note3">DELF/DALF {summary.level} · {describe(summary)} · 共 {points(summary.points)}</p>
     <BankLoader key={`${summary.material.kind}/${summary.material.id}/${summary.id}`} summary={summary} />
   </div>
 }
@@ -55,8 +56,7 @@ function BankRound({ set }: { set: BankSet }) {
   }
   const question = set.questions[index]
   return <>
-    {set.modality === 'listening' && set.audio && <div className="bank5-listen"><p className="note3">先听整段录音再答题，可以重听。答题时看不到文稿。</p>
-      <audio className="bank5-audio" controls preload="none" src={set.audio.src} aria-label="整段录音" /></div>}
+    {set.modality === 'listening' && set.audio && <div className="bank5-listen"><AudioStrip src={set.audio.src} label="整段录音" /></div>}
     <BankTurn key={`${sessionId}:${question.id}`} set={set} question={question} index={index} sessionId={sessionId}
     onNext={(result) => { setDone([...done, result]); setIndex(index + 1) }} />
   </>
@@ -102,7 +102,7 @@ function BankTurn({ set, question, index, sessionId, onNext }: { set: BankSet; q
         <label>抄出原文里的依据<textarea lang="fr" maxLength={1200} value={text} disabled={locked} onChange={(event) => setText(event.target.value)} required /></label></>}
       {open && <label>{question.length === 'long' ? '用自己的话回答' : '你的回答'}<textarea lang="fr" maxLength={6000} className={question.length === 'long' ? 'bank5-long' : undefined} value={text} disabled={locked} onChange={(event) => setText(event.target.value)} required /></label>}
       {question.type === 'dictation' && <>
-        {audio ? <audio className="bank5-audio" controls preload="none" src={audio} aria-label="听写录音" /> : <p className="note3">在上方播放这段录音，再写下听到的内容。</p>}
+        {audio && <AudioStrip src={audio} label="听写录音" />}
         <label>写下你听到的内容<textarea lang="fr" maxLength={6000} className="bank5-long" spellCheck={false} autoCorrect="off" autoCapitalize="off" value={text} disabled={locked} onChange={(event) => setText(event.target.value)} required /></label></>}
       {open && !result && (retired ? <CodexRetired then="可以批改开放题" /> : <p className="note3">提交后，这道题的题目、得分要点和你的回答会发给 {generationServiceName(service)} 批改。</p>)}
       {!result && <button className="btn3 primary" type="submit" data-motion-busy={busy} disabled={busy || open && retired}>{busy ? open ? '正在批改…' : '正在保存…' : open ? '提交批改' : '确认答案'}</button>}

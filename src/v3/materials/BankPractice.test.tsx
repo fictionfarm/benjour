@@ -47,7 +47,7 @@ const show = (service?: string) => { render(<RecordsContext.Provider value={cont
 
 it('walks the four question types: local checks, model grading on submission only, and a scored summary', async () => {
   const user = show()
-  expect(await screen.findByText(/^参照 DELF\/DALF B1 · 选择 1 · 判断 1 · 开放 1 · 听写 1 · 共 9.5 分/u)).toBeVisible()
+  expect(await screen.findByText(/^DELF\/DALF B1 · 选择 1 · 判断 1 · 开放 1 · 听写 1 · 共 9.5 分/u)).toBeVisible()
   // 选择题
   expect(await screen.findByRole('heading', { name: 'Pourquoi Maëlle est-elle venue ?' })).toBeVisible()
   await user.click(screen.getByRole('radio', { name: 'Pour écrire.' }))
@@ -80,7 +80,7 @@ it('walks the four question types: local checks, model grading on submission onl
   expect(screen.getByText('Les pêcheurs transportent les touristes.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: '下一题' }))
   // 听写：只放这一段录音，逐词对照
-  expect(screen.getByLabelText('听写录音')).toHaveAttribute('src', '/fixtures/phare.mp3#t=3,9')
+  expect(screen.getByRole('group', { name: '听写录音' }).querySelector('audio')).toHaveAttribute('src', '/fixtures/phare.mp3#t=3,9')
   await user.type(screen.getByRole('textbox', { name: '写下你听到的内容' }), 'Elle etait calme')
   await user.click(screen.getByRole('button', { name: '确认答案' }))
   expect(await screen.findByText('写对 2 / 4 词 · 重音有误 1 · 漏写 1')).toBeVisible()

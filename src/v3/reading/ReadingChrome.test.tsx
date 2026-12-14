@@ -44,10 +44,10 @@ it('marks a word as in review only once the queue has it, and says when a deferr
   const margin = await screen.findByRole('list', { name: '第 1 段' })
   const line = (lemma: string) => within(margin).getByText(lemma).closest('li')!
   expect(line('once').querySelector('small')).toBeNull()
-  expect(line('queued')).toHaveTextContent('查过 2 次 · 已进复习')
-  expect(line('deferred')).toHaveTextContent('查过 2 次 · 明天进复习')
-  expect(line('pending')).toHaveTextContent('查过 2 次')
-  expect(line('pending')).not.toHaveTextContent('复习')
+  expect(line('queued').querySelector('small')).toHaveTextContent(/^已进复习$/u)
+  expect(line('deferred').querySelector('small')).toHaveTextContent(/^明天进复习$/u)
+  // Two lookups and not queued yet: nothing to add to the word.
+  expect(line('pending').querySelector('small')).toBeNull()
 })
 
 it('moves between the paragraphs on the page shown in focus mode, also on page 2 of a paged book', async () => {

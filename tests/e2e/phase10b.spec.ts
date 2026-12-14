@@ -57,7 +57,7 @@ async function capture(page: Page, name: string, focus?: Locator) {
 async function answerRound(page: Page, scope: Locator) {
   const button = (name: string) => scope.getByRole('button', { name, exact: true })
   await press(page, button('开始出题'))
-  await expect(scope.getByText('AI 出题 · 已核对原文依据')).toBeVisible()
+  await expect(scope.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
   // All wrong is deliberate: synthesis requires every answer, not 80%.
   for (let i = 0; i < 5; i++) {
     await tabTo(page, scope.getByRole('radio').first()); await page.keyboard.press('Space'); await page.keyboard.press('ArrowDown')
@@ -130,7 +130,7 @@ test('阶段 10b 全键盘：两份材料全部作答、综合批改、记录和
   expect(calls()).toBe(count)
   await capture(page, 'c1-stage-one')
   await key(page, '开始出题')
-  await expect(page.getByText('AI 出题 · 已核对原文依据')).toBeVisible()
+  await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
   expect(calls() - count).toBe(3)
   await capture(page, 'c1-questions')
 })

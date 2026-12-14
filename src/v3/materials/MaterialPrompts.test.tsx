@@ -92,8 +92,7 @@ it('shows cached, partial, insufficient and retry states and ignores a cancelled
   expect(screen.queryByRole('link', { name: '去写这题' })).not.toBeInTheDocument()
   vi.mocked(requestMaterialPrompts).mockResolvedValueOnce({ ...result, cached: true, message: '只保留了这一道。' })
   await user.click(screen.getByRole('button', { name: '重试出写作题和口语题' }))
-  expect(await screen.findByText('已读取本机缓存。')).toBeVisible()
-  expect(screen.getByText('只保留了这一道。')).toBeVisible()
+  expect(await screen.findByText('只保留了这一道。')).toBeVisible()
 })
 it('opens items only from local cache and provides a safe return when missing', async () => {
   vi.spyOn(materialApi, 'prompt').mockRejectedValue(new Error('这道题的本机缓存不在了，请回到材料重新出题。'))

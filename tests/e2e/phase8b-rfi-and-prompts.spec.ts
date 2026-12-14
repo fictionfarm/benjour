@@ -117,7 +117,7 @@ test('阶段 8b RFI 键盘交卷、原文出题、判分、自评、定位、小
   await expect(page.getByRole('button', { name: '开始出题', exact: true })).toBeVisible()
   expect(modelCalls()).toBe(beforeCalls)
   await key(page, '开始出题')
-  await expect(page.getByText('AI 出题 · 已核对原文依据')).toBeVisible()
+  await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
   expect(modelCalls() - beforeCalls).toBe(3)
   for (let i = 0; i < 5; i++) {
     await tabTo(page, page.getByRole('radio').first()); await page.keyboard.press('Space')
@@ -146,8 +146,8 @@ test('阶段 8b RFI 键盘交卷、原文出题、判分、自评、定位、小
   expect(after.materialAttempts?.slice(-6).every((attempt) => attempt.material.kind === 'rfi')).toBe(true)
   expect(after.attempts).toEqual(before.attempts); expect(after.mainline).toEqual(before.mainline)
   const calls = modelCalls()
-  await key(page, '收起练习'); await key(page, '对原文出题')
-  await expect(page.getByText('已读取本机缓存。')).toBeVisible()
+  await key(page, '收起'); await key(page, '对原文出题')
+  await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
   expect(modelCalls()).toBe(calls)
 })
 for (const [kind, route] of [['literature', '/library/literature/daudet-chevre'], ['cahiers', '/library/cahiers/article-aaaaaaaaaaaaaa'], ['rfi', rfiRoute]]) {

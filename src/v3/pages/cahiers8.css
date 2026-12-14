@@ -79,10 +79,14 @@ html:root .main3 .rd-read .cahiers8 .cahiers8-list > button { all: unset; box-si
 .cahiers8-list > :is(a, button)[aria-current] .t { font-weight: 500; }
 .cahiers8-list .s { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
 
-/* 查过的词: the chrome's notes, here a list in paragraph order rather than cards pinned beside the text. */
-html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] { position: static; display: flex; flex-direction: column; gap: 6px; width: auto; }
-html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note { position: static; opacity: 1; margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 0.5px var(--line); }
-html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note::before { content: attr(aria-label); color: var(--faint); font: 400 var(--t-micro)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
+/* 查过的词: the chrome's notes as a plain list in paragraph order: the paragraph as a small grey
+   heading, each word a row under a hairline, its review state a small word at the row's end. */
+html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] { position: static; display: flex; flex-direction: column; gap: 14px; width: auto; padding: 4px 2px 0; }
+html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note { position: static; display: block; opacity: 1; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note::before { content: attr(aria-label); display: block; margin: 0 0 2px; color: var(--faint); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 6px 0; border-top: 0.5px solid var(--line); }
+html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note li b { margin: 0; }
+html:root .main3 .rd-read .cahiers8 .rd-margin[data-rd-notes] .rd-note li small { margin: 0 0 0 auto; color: var(--faint); white-space: nowrap; }
 
 /* 出题练习: the shared panel without its own frame; the tab already names it. */
 .cahiers8-practice { display: flex; flex-direction: column; overflow: hidden; }

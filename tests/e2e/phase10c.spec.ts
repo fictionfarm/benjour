@@ -85,7 +85,7 @@ test.afterEach(async ({ page }) => {
 async function openSecond(page: Page) {
   await page.goto('/#/tasks?ladder=latelier-a1:1&rung=1')
   await key(page, '开始出题')
-  await expect(page.getByText('AI 出题 · 已核对原文依据')).toBeVisible()
+  await expect(page.getByText('AI 出题 · 已核对', { exact: true })).toBeVisible()
   for (let i = 0; i < 5; i++) {
     await tabTo(page, page.getByRole('radio').first()); await page.keyboard.press('Space')
     if (i === 1) await page.keyboard.press('ArrowDown')

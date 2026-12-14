@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { PencilSimpleLine, SpeakerHigh } from '@phosphor-icons/react'
 import { ReadingTools } from '../reading/ReadingTools'
 import { ReadingChrome } from '../reading/ReadingChrome'
 import { MaterialPractice } from '../materials/MaterialPractice'
 import { locateMaterialEvidence } from '../materials/locate'
-import { PageHead } from '../ui/PageHead'
 import { ToolbarLead } from '../shell/toolbarSlots'
 import { ReaderAside, ReaderNotes, ReaderSize } from '../reading/ReaderAside'
 import { useHeadingAway, useNoteCount, useReaderSize } from '../reading/readerAsideState'
@@ -12,6 +12,8 @@ import { uploadedBooksApi, type ImportedTextbook, type ImportedTextbookPages } f
 import '@/features/seance/reader.css'
 import './pages7.css'
 import './library7.css'
+import './tools7.css'
+import '../textbook/contents7.css'
 import './cahiers8.css'
 import { DottedText, DottedWords } from '../reading/DottedWords'
 
@@ -54,29 +56,41 @@ export function ImportedTextbookContentsPage() {
   return <TextbookContents id={id} />
 }
 
+/* The same page as a bundled textbook's contents (textbook/Textbooks.tsx, contents7.css): the sections on
+   the left; on the right the chosen one's title, its pages, the one filled button, and its exercise and
+   listening pages as rows. */
 function TextbookContents({ id }: { id: string }) {
   const textbook = useLoad<ImportedTextbook>(id, (signal) => uploadedBooksApi.textbook(id, signal))
+  const [chosen, setChosen] = useState(0)
   if (textbook.loading) return <div className="page3"><p className="note3">正在读取目录…</p></div>
   if (!textbook.value) return <Failed text={textbook.error ?? '目录没有读出来。'} />
   const book = textbook.value
-  return <div className="page3 page5-fixed rd-books">
-    <PageHead titleLang="fr" title={book.title} info={`${book.level} · ${book.pageCount} 页${book.textSource === 'ocr' ? ' · 扫描版' : ''}`} />
-    <div className="rd-imported-contents" tabIndex={-1}>
-      <ul className="rd-books-rows" aria-label="各节">{book.sections.map((section) => {
-        const exercises = within(book.exercisePages, section.pages.from, section.pages.to), listening = within(book.listeningPages, section.pages.from, section.pages.to)
-        return <li key={`${section.pages.from}-${section.title}`}>
-          <Link className="rd-books-row" to={pageUrl(book.id, section.pages.from)}>
-            <span className="rd-books-main">
-              <span className="rd-books-title" lang="fr">{section.title}</span>
-              <span className="rd-books-meta">{pageSpan(section.pages.from, section.pages.to)}</span>
-            </span>
-            <span className="rd-imported-tags">
-              {exercises.length > 0 && <span>练习 {exercises.map((page) => `p. ${page}`).join('、')}</span>}
-              {listening.length > 0 && <span>听力 {listening.map((page) => `p. ${page}`).join('、')}</span>}
-            </span>
-          </Link>
-        </li>
-      })}</ul>
+  const section = book.sections[chosen] ?? book.sections[0]
+  const rows = section ? [...within(book.exercisePages, section.pages.from, section.pages.to).map((page) => ({ page, kind: '练习' as const })),
+    ...within(book.listeningPages, section.pages.from, section.pages.to).map((page) => ({ page, kind: '听力' as const }))].sort((x, y) => x.page - y.page) : []
+  return <div className="page3 page5-fixed rd-tool c7">
+    <div className="rd-bar">
+      <h1 lang="fr" className="c7-title">{book.title}</h1>
+      <span className="rd-bar-space" />
+      <span className="rd-bar-note">{book.level} · {book.pageCount} 页{book.textSource === 'ocr' ? ' · 扫描版' : ''}</span>
+    </div>
+    <div className="rd-split">
+      <section className="rd-index" aria-label="目录"><ul aria-label="各节">{book.sections.map((entry, index) => <li key={`${entry.pages.from}-${entry.title}`}>
+        <button type="button" className="rd-row" aria-pressed={entry === section} aria-label={entry.title} onClick={() => setChosen(index)}><span lang="fr">{entry.title}</span><small aria-hidden="true">{pageSpan(entry.pages.from, entry.pages.to)}</small></button>
+      </li>)}</ul></section>
+      <section className="rd-detail" aria-label="这一节">
+        {section ? <>
+          <h2 lang="fr">{section.title}</h2>
+          <p className="c7-facts">{pageSpan(section.pages.from, section.pages.to)}</p>
+          <p className="c7-actions"><Link className="btn3 primary" to={pageUrl(book.id, section.pages.from)} aria-label={`打开 ${section.title}`}>打开这一节</Link></p>
+          {rows.length > 0 && <ul className="c7-rows" aria-label="练习与听力页">{rows.map((row) => <li key={`${row.kind}-${row.page}`}>
+            <Link className="c7-row" to={pageUrl(book.id, row.page)}>
+              {row.kind === '听力' ? <SpeakerHigh size={15} aria-hidden="true" /> : <PencilSimpleLine size={15} aria-hidden="true" />}
+              <span className="c7-row-title">{row.kind}</span><span className="c7-row-meta">p. {row.page}</span>
+            </Link>
+          </li>)}</ul>}
+        </> : <p className="c7-actions"><Link className="btn3 primary" to={pageUrl(book.id, 1)}>打开第一页</Link></p>}
+      </section>
     </div>
   </div>
 }
