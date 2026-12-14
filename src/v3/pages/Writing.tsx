@@ -231,7 +231,7 @@ function WritingEditor({ records, exam, sujetId, back, materialPrompt }: { recor
         <button type="button" className="btn3 primary" data-motion-busy={saving} data-motion-done={saved} disabled={Boolean(busy) || saving || choices.some((choice) => choice === undefined)} onClick={() => void save()}>{saving ? '正在保存…' : saveError ? '重试保存' : '保存'}</button>
       </div></div>} />
     </>}
-    <p className="note3" role="status">{busy === 'redo' ? `${serviceName} 正在批改…` : busy ? 'DeepSeek 正在批改…' : ''}</p>
+    <p className="note3" role="status">{busy ? `${service === 'codex' && busy !== 'redo' ? 'DeepSeek' : serviceName} 正在批改…` : ''}</p>
     {error && <div className="error3" role="alert"><p>{error}</p><button type="button" className="btn3" disabled={Boolean(busy)} onClick={() => void correct(lastRedo)}>重试批改</button></div>}
   </div>
 }

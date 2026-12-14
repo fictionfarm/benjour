@@ -140,6 +140,27 @@ describe('writing service', () => {
     expect(JSON.parse(await readFile(join(dir, 'writing-corrections', `${writingKey({ ...input, provider: 'claude-redo:claude-opus-5-5:high' })}.json`), 'utf8'))).toMatchObject({ correctedText: 'Claude' })
     expect(createCodexConnection).not.toHaveBeenCalled(); expect(createReadingConnection).not.toHaveBeenCalled()
   })
+  it('the first correction follows the service chosen in 设置, under its own cache key, and never touches flash', async () => {
+    const dir = await directory()
+    await createLearnStore(dir).saveSettings({ generationService: 'claude', reasoningEffort: 'high' })
+    const sent = []
+    const client = { messages: { stream: (params) => { sent.push(params)
+      return { finalMessage: async () => ({ model: params.model, stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ ...valid, correctedText: `Claude ${sent.length}` }) }] }) } } } }
+    const generationDeps = { claude: { readKey: async () => 'test-key-not-real', createClient: () => client } }
+    expect(await correctWriting(input, { directory: dir, generationDeps })).toMatchObject({ provider: 'claude', correctedText: 'Claude 1' })
+    expect(sent[0]).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'high' } })
+    expect(JSON.parse(await readFile(join(dir, 'writing-corrections', `${writingKey({ ...input, provider: 'claude-first:claude-opus-5-5:high' })}.json`), 'utf8'))).toMatchObject({ correctedText: 'Claude 1' })
+    // The first correction is read back from its cache; a redo is a second request.
+    expect(await correctWriting(input, { directory: dir, generationDeps })).toMatchObject({ correctedText: 'Claude 1' })
+    expect(await correctWriting({ ...input, redo: true }, { directory: dir, generationDeps })).toMatchObject({ provider: 'claude', correctedText: 'Claude 2' })
+    expect(sent).toHaveLength(2); expect(createReadingConnection).not.toHaveBeenCalled(); expect(createCodexConnection).not.toHaveBeenCalled()
+  })
+  it('a first correction with Claude chosen and no Claude key sends nothing and does not fall back to DeepSeek', async () => {
+    const dir = await directory()
+    await createLearnStore(dir).saveSettings({ generationService: 'claude' })
+    await expect(correctWriting(input, { directory: dir, generationDeps: { claude: { readKey: async () => null } } })).rejects.toThrow('还没有 Claude 密钥')
+    expect(createReadingConnection).not.toHaveBeenCalled()
+  })
   it('a DeepSeek redo without a drafting model fails instead of falling back to flash or Codex', async () => {
     const dir = await directory()
     await createLearnStore(dir).saveSettings({ generationService: 'deepseek' })
