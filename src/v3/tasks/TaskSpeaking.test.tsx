@@ -149,6 +149,6 @@ it('switches legacy written to spoken, preserves the written version and require
 it.each([['A1', '1:00'], ['A2', '1:00'], ['B1', '1:30'], ['B2', '2:00'], ['C1', '2:00']] as const)('uses the %s speaking target and four-minute maximum', (level, target) => {
   const data = fixture(); data.task.level = level
   setup(data)
-  expect(screen.getByText(`目标 ${target} · 最长 4:00 · 录音不保存`)).toBeVisible()
+  expect(screen.getByText(`目标 ${target} · 最长 4:00 · 录音离开本页即删`)).toBeVisible()
   expect(document.querySelectorAll('.btn3.primary')).toHaveLength(1)
 })

@@ -214,7 +214,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
           </section>}
           {error && <p className="error3" role="alert">{error}</p>}
         </>}
-        note={[result && '结构检查由 DeepSeek 生成，可能有错', stage === 'summary' && takes.length > 0 && '录音不保存，点「分析录音」才发给 Google'].filter(Boolean).join(' · ') || undefined}
+        note={[result && '结构检查由 DeepSeek 生成，可能有错', stage === 'summary' && takes.length > 0 && '录音离开本页即删，点「分析录音」才发给 Google'].filter(Boolean).join(' · ') || undefined}
         actions={stage === 'structure' ? <><span className="live9-spacer" /><button type="button" className="btn3 quiet" onClick={summary}>跳过追问</button><button type="button" className="btn3 primary" onClick={() => setStage('followup')}>开始第一个追问</button></>
           : <><span className="live9-spacer" />{done}</>} />
     </> : <Workspace label="口语工作区" asideLabel="材料与提示" aside={<><p className="v8-zone-title">{materialPrompt ? '材料口语' : '答辩材料'}<span className="v8-tag" data-tone="oat">{materialPrompt?.level ?? doc.level}</span></p><h2 lang="fr">{doc.titleFr}</h2>{materialPrompt && <p className="note3">主题依据 · {materialPrompt.accuracy === 'ocr' ? '识别文字，待核对' : '已核对原文'}</p>}<p className="speaking3-text" lang="fr">{doc.textFr}</p>      <details onKeyDown={(event) => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}>

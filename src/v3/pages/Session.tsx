@@ -169,7 +169,7 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
   const options = useRef<HTMLDivElement>(null)
 
   const turn = queue[index]
-  useLearningStep(turn ? { title: quiz ? '单元测验' : '语法与变位', progress: `第 ${answeredBefore + index + 1} / ${quiz?.itemIds.length ?? queue.length} 题`, ratio: (answeredBefore + index + (result ? 1 : 0)) / Math.max(1, quiz?.itemIds.length ?? queue.length), skill: '语法与变位', combat: true } : undefined)
+  useLearningStep(turn ? { title: quiz ? '单元测验' : '语言聚焦', progress: `第 ${answeredBefore + index + 1} / ${quiz?.itemIds.length ?? queue.length} 题`, ratio: (answeredBefore + index + (result ? 1 : 0)) / Math.max(1, quiz?.itemIds.length ?? queue.length), skill: '语法与变位', combat: true } : undefined)
   useEffect(() => {
     shownAt.current = performance.now()
     if (input.current) input.current.focus()

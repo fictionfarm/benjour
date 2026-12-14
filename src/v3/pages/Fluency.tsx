@@ -443,7 +443,7 @@ function ShadowRecorder({ index, take, onTake }: { index: number; take?: TimedTa
       {timer.running ? <button type="button" className="btn3" data-recording="" onClick={() => void timer.stop()}>停止录音</button>
         : <button type="button" className="btn3" disabled={timer.busy} onClick={() => void timer.start(true)}>{timer.busy ? '正在打开麦克风…' : take ? '重录本句' : '录音跟读'}</button>}
       {timer.running && <span className="note3 fluency8-live" role="status">录音中 · {clockLabel(Math.floor(timer.seconds))}</span>}
-      {!timer.running && !take && <span className="note3">录音不保存</span>}
+      {!timer.running && !take && <span className="note3">录音离开本页即删</span>}
     </div>
     {timer.error && <p className="error3" role="alert">{timer.error}</p>}
   </div>

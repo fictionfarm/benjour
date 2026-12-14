@@ -62,7 +62,7 @@ function RecordedTurn({ maximum, target, take, onTake, transcript, onTranscript,
     return () => controller.abort()
   }, [take, attempt])
   return <div className="speaking3-turn">
-    <p className="note3">{target ? `目标 ${clockLabel(target)} · ` : ''}最长 {clockLabel(maximum)} · 录音不保存</p>
+    <p className="note3">{target ? `目标 ${clockLabel(target)} · ` : ''}最长 {clockLabel(maximum)} · 录音离开本页即删</p>
     {timer.running && <p role="timer" aria-label={`${label}录音用时`} className="speaking3-clock">{clockLabel(Math.floor(timer.seconds))}</p>}
     <p className="row3">
       {timer.running ? <button ref={stopButton} type="button" className={`btn3${primaryAction ? ' primary' : ''}`} onClick={() => void timer.stop()}>停止</button>

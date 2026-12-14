@@ -177,7 +177,7 @@ for (const viewport of [{ width: 1040, height: 700 }, { width: 1440, height: 960
     await page.keyboard.press('Escape')
     // 我的 counts the kept words in its toolbar; the word library is its 词汇 tab.
     await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '我的', exact: true }).click()
-    await expect(page.getByRole('banner', { name: '学习工具栏' })).toContainText('· 1 词')
+    await expect(page.getByRole('banner', { name: '学习工具栏' })).toContainText('1 词')
     const wordsTab = page.getByRole('navigation', { name: '本区页签' }).getByRole('link', { name: '词汇', exact: true })
     await tabTo(page, wordsTab)
     await page.keyboard.press('Enter')
