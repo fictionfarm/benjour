@@ -187,14 +187,19 @@ function useReloading(load: () => Promise<void>, busy: boolean, pollMs: number) 
   }, [busy, load, pollMs])
 }
 
-/** 书库's list: every item of every segment. */
+// The list as last read in this window: coming back to 书库 shows it at once while it is read again (12-14).
+let lastList: CatalogItem[] | undefined
+/** Tests: start without a list read before. */
+export const forgetCatalogList = () => { lastList = undefined }
+
+/** 书库's list: every item of every segment. The last list read is shown until the new one arrives. */
 export function useCatalog(pollMs = 2000) {
-  const [items, setItems] = useState<CatalogItem[]>()
+  const [items, setItems] = useState<CatalogItem[] | undefined>(lastList)
   const [error, setError] = useState<string>()
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
   const load = useCallback(() => catalogApi.list()
-    .then((list) => { if (live.current) { setItems(list); setError(undefined) } })
+    .then((list) => { lastList = list; if (live.current) { setItems(list); setError(undefined) } })
     .catch((reason: unknown) => { if (live.current) setError(reason instanceof Error ? reason.message : '书库暂时读不到。') }), [])
   useEffect(() => { void load() }, [load])
   const busy = items?.some(catalogBusy) ?? false

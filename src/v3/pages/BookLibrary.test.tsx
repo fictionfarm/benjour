@@ -4,7 +4,7 @@ import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api'
 import { LIBRARY_CHANGED } from '../learn/reading'
-import { catalogApi, statusText, SEGMENT_KEY, type AuthorEvent, type CatalogItem } from '../learn/catalog'
+import { catalogApi, forgetCatalogList, statusText, SEGMENT_KEY, type AuthorEvent, type CatalogItem } from '../learn/catalog'
 import { uploadedBooksApi, useLibraryFocusRefresh, type ProcessEvent, type UploadedBookSummary } from '../learn/uploadedBooks'
 import { BookLibraryPage } from './BookLibrary'
 import { RecordsContext, type RecordsState } from '../learn/recordsContext'
@@ -28,7 +28,7 @@ function memoryStorage(): Storage {
   return { get length() { return values.size }, clear: () => values.clear(), getItem: (key) => values.get(key) ?? null, key: (index) => [...values.keys()][index] ?? null,
     removeItem: (key) => { values.delete(key) }, setItem: (key, value) => { values.set(key, String(value)) } }
 }
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); forgetCatalogList() })
 beforeEach(() => { vi.stubGlobal('localStorage', memoryStorage()); vi.spyOn(uploadedBooksApi, 'deleted').mockResolvedValue([]) })
 const show = (pollMs?: number) => render(<MemoryRouter><BookLibraryPage pollMs={pollMs} /></MemoryRouter>)
 const row = (title: string) => screen.getByRole('listitem', { name: title })
@@ -46,6 +46,17 @@ describe('书库 list', () => {
     await screen.findByRole('list', { name: '文学' })
     expect(row('Le Départ').querySelector('.lib-cover[data-size="row"] .rd-cover-monogram')).toHaveTextContent(/^D$/u)
     expect(row('Un conte inventé').querySelector('.rd-cover-monogram')).toHaveTextContent(/^CI$/u)
+  })
+  it('shows the list read last at once when the page opens again, then the new one (12-14)', async () => {
+    vi.spyOn(catalogApi, 'list').mockResolvedValueOnce([novel]).mockReturnValueOnce(new Promise(() => {}))
+    localStorage.setItem(SEGMENT_KEY, 'literature')
+    const first = show()
+    await screen.findByRole('listitem', { name: 'Le Départ' })
+    first.unmount()
+    show()
+    // The second read never answers here: the row is the one kept from the first.
+    expect(screen.getByRole('listitem', { name: 'Le Départ' })).toBeVisible()
+    expect(screen.queryByText('正在读取书库…')).toBeNull()
   })
   it('shows one segment at a time, sorted by its key, remembers the segment, and links rows only to the item page', async () => {
     vi.spyOn(catalogApi, 'list').mockResolvedValue([issue(7), importedIssue, issue(9), novel, tale, method])

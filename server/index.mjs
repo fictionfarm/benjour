@@ -745,6 +745,8 @@ server.listen(port, host, () => {
   // New magazine issues appear in Apple Books over iCloud; index them in the background.
   // Only inside the Mac app: a plain `node server/index.mjs` (e2e, previews) must not write the learner's real index.
   if (!dev && process.env.PARCOURS_MAC_APP === '1') {
+    // The first reading of 书库 reads every issue's masthead from its PDF (about 2 s): done now, not when the shelf opens (12-14).
+    void libraryCatalog.list().catch(() => {})
     // No Google Drive sync at startup: Drive is not built (its routes answer 410).
     void refreshCahiersIndexInWorker(cahiersRefreshTarget()).catch(() => undefined)
   }
