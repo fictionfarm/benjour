@@ -19,6 +19,7 @@ import { useExamples } from '../examples/hooks'
 import { useWords } from '../words/hooks'
 import { ToolbarActions } from '../shell/toolbarSlots'
 import { Segmented } from '../ui/Segmented'
+import { dayTag, monthDay } from './meLabels'
 import './me8.css'
 
 /* 我的 › 进步 (Neon's me.html): the month as a calendar whose days open what was done that day,
@@ -61,7 +62,7 @@ const ROWS: { key: Exclude<keyof Measures, 'lookupCount' | 'readWords'>; name: s
 ]
 
 const DATED = (records: LearnRecords) => [records.attempts, records.fluency, records.reading, records.listening, records.writing, records.speaking].flat().filter((record) => Number.isFinite(Date.parse(record.at)))
-const monthDay = (day: string) => `${Number(day.slice(5, 7))} 月 ${Number(day.slice(8))} 日`
+
 
 /** 进步: the month and its days, the measures, and writing or speaking then and now. */
 export function MeProgress() {
@@ -136,7 +137,7 @@ function Month({ records }: { records: LearnRecords }) {
       {skills.size === 0 ? <p className="v8-day-none">学过一次之后，这里按天记下做了什么。</p>
         : lines.length === 0 ? <p className="v8-day-none">{monthDay(day)}没有学习记录</p>
         : <><p className="v8-day-date"><strong>{monthDay(day)}</strong>{day === today && <span className="v8-tag" data-tone="slate">今天</span>}</p>
-          <ul>{lines.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{line.kind}</span>
+          <ul>{lines.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{dayTag(line.kind)}</span>
             {line.to ? <Link to={line.to} lang={line.lang}>{line.text}</Link> : <span lang={line.lang}>{line.text}</span>}</li>)}</ul></>}
     </div>
   </section>
@@ -151,9 +152,9 @@ function FourSkills({ records }: { records: LearnRecords }) {
   const counts = new Map<string, number>()
   for (const [day, skills] of skillDays(records)) if (day >= since && day <= today) for (const skill of skills) counts.set(skill, (counts.get(skill) ?? 0) + 1)
   return <section className="v8-zone v8-me-skills" aria-label="听说读写">
-    <header className="v8-kicker"><h2>听说读写</h2><span>近 {SKILL_WEEKS} 周各学了几天</span></header>
+    <header className="v8-kicker"><h2>听说读写</h2><span>近 {total} 天里学了几天</span></header>
     <ul>{SKILLS.map((skill) => { const days = counts.get(skill) ?? 0
-      return <li key={skill}><span>{skill}</span><i aria-hidden="true"><b style={{ width: `${days / total * 100}%` }} data-none={days === 0 || undefined} /></i><span>{days} 天</span></li> })}</ul>
+      return <li key={skill}><span>{skill}</span><i aria-hidden="true"><b style={{ width: `${days / total * 100}%` }} data-none={days === 0 || undefined} /></i><span>{days} / {total}</span></li> })}</ul>
   </section>
 }
 

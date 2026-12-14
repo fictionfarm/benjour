@@ -171,15 +171,62 @@ export function SettingsPage() {
           <Row name="语音转写" note={listener === 'google' ? `${GOOGLE_TRANSCRIBE_MODEL} · 你自己的录音发给 Google` : LOCAL_TRANSCRIPTION_LABEL} error={listener === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="语音转写" items={[['local', '本机'], ['google', 'Google']]} value={listener}
               muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ transcriptionService: value })} /></Row>
+          <TranscriptionSettings quiet={listener === 'google'} />
           <Row name="法语朗读" note={reader === 'google' ? `${GOOGLE_SPEECH_MODEL} · 点朗读时文字发给 Google` : LOCAL_SPEECH_LABEL} error={reader === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="法语朗读" items={[['local', '本机'], ['google', 'Google']]} value={reader}
               muted={geminiMissing ? ['google'] : undefined} onChange={chooseReader} /></Row>
+          <SpeechSettings quiet={reader === 'google'} />
           {/* The oral of an exam and 口语答辩: a recording on this Mac as before, or a live examiner (server/liveExaminer.mjs). */}
           <Row name="口语考官" note={examiner === 'google' ? `${LIVE_EXAMINER_MODEL} · 实时对话，结束后评分；语音、题目与材料、整场录音发给 Google` : '考试口语和口语答辩只在本机录音'} error={examiner === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="口语考官" items={[['local', '只录音'], ['google', 'Google']]} value={examiner}
               muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ oralExaminerService: value })} /></Row>
-          <TranscriptionSettings /><SpeechSettings />
-          <Row name="朗读默认速度" note="录音和朗读的起始速度"><Segmented label="朗读默认速度" items={[[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×']]} value={rate} onChange={chooseRate} /></Row>
+          <Row name="播放速度" note="录音和朗读的起始速度"><Segmented label="播放速度" items={[[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×']]} value={rate} onChange={chooseRate} /></Row>
+        </Group>
+        <Group name="学习记录与备份">
+          <Row name="保存位置" error={folderError} warn={records.damagedFiles?.length ? `有 ${records.damagedFiles.length} 个文件读不懂，原内容已另存为 ${records.damagedFiles.map((file) => file.name).join('、')}` : undefined}><span className="rd-settings-value rd-settings-path">{records.directory}</span>
+            <button type="button" className="btn3 quiet" onClick={() => reveal('records', setFolderError)}>在访达中显示</button></Row>
+          <Row name="备份" note={backup ? `已导出 ${backup.name}` : '存到「下载」文件夹'} error={backupError}>
+            <span className="rd-settings-actions">
+              {backup && !backingUp && <button type="button" className="btn3 quiet" onClick={() => reveal('backup', setBackupError)}>在访达中显示</button>}
+              <button type="button" className="btn3 quiet" aria-busy={backingUp} data-motion-done={Boolean(backup) && !backingUp} disabled={backingUp || restoring} onClick={() => void exportBackup()}>导出一份备份</button>
+            </span>
+          </Row>
+          <Row name="从备份恢复" note={restore.phase === 'checking' ? '正在检查备份…' : '替换前会先把现在的记录导出到「下载」'} error={restore.preview ? undefined : restore.error}>
+            <button type="button" className="btn3 quiet" aria-busy={restore.phase === 'checking'} disabled={restoring || backingUp} onClick={() => restoreInput.current?.click()}>选择备份</button>
+            <input ref={restoreInput} type="file" accept=".zip,application/zip" aria-label="选择备份文件" hidden onChange={(event) => void chooseRestore(event.target.files?.[0])} />
+          </Row>
+          {restore.preview && (() => {
+            const { preview } = restore, shown = COUNT_NAMES.map(([key]) => key).filter((key) => preview.counts[key] || preview.current?.[key])
+            return <div className="rd-settings-restore" role="group" aria-label="备份内容">
+              <p>{backupTime(preview)}{preview.backupAtFrom === 'files' ? '（按文件时间）' : ''}：{countLine(preview.counts, shown)}</p>
+              <small>现在：{countLine(preview.current, shown)}</small>
+              <small>原文件夹会改名留在旁边，不会删除。</small>
+              <span className="rd-settings-actions">
+                <button type="button" className="btn3" aria-busy={restore.phase === 'replacing'} disabled={restore.phase === 'replacing'} onClick={() => void confirmRestore()}>用这份备份替换当前学习记录</button>
+                <button type="button" className="btn3 quiet" disabled={restore.phase === 'replacing'} onClick={cancelRestore}>取消</button>
+              </span>
+            </div>
+          })()}
+          <Row name="从零开始" note="清空学习记录，先自动导出备份" error={wipe.phase === 'idle' ? wipe.error : undefined}>
+            {wipe.phase === 'idle' && <button type="button" className="btn3 quiet" disabled={restoring || backingUp} onClick={() => setWipe({ phase: 'asking', typed: [] })}>抹掉重来</button>}
+          </Row>
+          {(wipe.phase === 'asking' || wipe.phase === 'wiping') && <form className="rd-settings-restore rd-settings-wipe" aria-label="确认抹掉学习记录" onSubmit={(event) => { event.preventDefault(); void confirmWipe() }}>
+            <p>学习进度、做题记录、生词和设置都会清空。书库里的书、密钥和内置教材不动。</p>
+            <small>抹掉前会先导出一份备份到「下载」；原文件夹改名留在旁边，不会删除。</small>
+            <small>确认请输入三次 <span lang="fr">{RESET_PHRASE}</span>，每次按回车</small>
+            <span className="rd-settings-wipe-fields">
+              <input type="text" lang="fr" aria-label={`第 ${Math.min(wipe.typed.length + 1, RESET_PHRASE_TIMES)} 次输入，共 ${RESET_PHRASE_TIMES} 次`} placeholder={RESET_PHRASE} autoComplete="off" autoCapitalize="off" spellCheck={false} autoFocus
+                value={wipeEntry} data-ok={wipeReady || undefined} disabled={wiping} onChange={(event) => setWipe((now) => ({ ...now, now: event.target.value }))} />
+              <small aria-live="polite">已输入 {wipe.typed.length} / {RESET_PHRASE_TIMES} 次</small>
+            </span>
+            {wipe.error && <small className="error3" role="alert">{wipe.error}</small>}
+            <span className="rd-settings-actions">
+              <button type="submit" className="btn3" aria-busy={wipe.phase === 'wiping'} disabled={!wipeReady || wiping}>{wipe.typed.length < RESET_PHRASE_TIMES - 1 && !wiping ? `确认 ${wipe.typed.length + 1} / ${RESET_PHRASE_TIMES}` : '抹掉并重新开始'}</button>
+              <button type="button" className="btn3 quiet" disabled={wiping} onClick={() => setWipe({ phase: 'idle', typed: [] })}>取消</button>
+            </span>
+          </form>}
+          {wipe.phase === 'done' && wipe.result && <p className="rd-settings-restore" role="status">已抹掉{wipe.result.safetyBackup ? `，原记录已导出为 ${wipe.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
+          {restore.phase === 'done' && restore.result && <p className="rd-settings-restore" role="status">已恢复{restore.result.safetyBackup ? `，原记录已导出为 ${restore.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
         </Group>
       </div>
       <div>
@@ -233,52 +280,6 @@ export function SettingsPage() {
             <p>流利度和口语的录音分析用 Gemini，录音只在点「分析录音」时发送，连同必要的参考文本。</p>
           </Send>
           <p className="rd-sends-never">Édito 和私有教材的音频不会发送。密钥存在本机钥匙串，状态只在本机检查。服务出错时只报错，不换别的服务。</p>
-        </Group>
-        <Group name="学习记录与备份">
-          <Row name="保存位置" error={folderError} warn={records.damagedFiles?.length ? `有 ${records.damagedFiles.length} 个文件读不懂，原内容已另存为 ${records.damagedFiles.map((file) => file.name).join('、')}` : undefined}><span className="rd-settings-value rd-settings-path">{records.directory}</span>
-            <button type="button" className="btn3 quiet" onClick={() => reveal('records', setFolderError)}>在访达中显示</button></Row>
-          <Row name="备份" note={backup ? `已导出 ${backup.name}` : '存到「下载」文件夹'} error={backupError}>
-            <span className="rd-settings-actions">
-              {backup && !backingUp && <button type="button" className="btn3 quiet" onClick={() => reveal('backup', setBackupError)}>在访达中显示</button>}
-              <button type="button" className="btn3 quiet" aria-busy={backingUp} data-motion-done={Boolean(backup) && !backingUp} disabled={backingUp || restoring} onClick={() => void exportBackup()}>导出一份备份</button>
-            </span>
-          </Row>
-          <Row name="从备份恢复" note={restore.phase === 'checking' ? '正在检查备份…' : '替换前会先把现在的记录导出到「下载」'} error={restore.preview ? undefined : restore.error}>
-            <button type="button" className="btn3 quiet" aria-busy={restore.phase === 'checking'} disabled={restoring || backingUp} onClick={() => restoreInput.current?.click()}>选择备份</button>
-            <input ref={restoreInput} type="file" accept=".zip,application/zip" aria-label="选择备份文件" hidden onChange={(event) => void chooseRestore(event.target.files?.[0])} />
-          </Row>
-          {restore.preview && (() => {
-            const { preview } = restore, shown = COUNT_NAMES.map(([key]) => key).filter((key) => preview.counts[key] || preview.current?.[key])
-            return <div className="rd-settings-restore" role="group" aria-label="备份内容">
-              <p>{backupTime(preview)}{preview.backupAtFrom === 'files' ? '（按文件时间）' : ''}：{countLine(preview.counts, shown)}</p>
-              <small>现在：{countLine(preview.current, shown)}</small>
-              <small>原文件夹会改名留在旁边，不会删除。</small>
-              <span className="rd-settings-actions">
-                <button type="button" className="btn3" aria-busy={restore.phase === 'replacing'} disabled={restore.phase === 'replacing'} onClick={() => void confirmRestore()}>用这份备份替换当前学习记录</button>
-                <button type="button" className="btn3 quiet" disabled={restore.phase === 'replacing'} onClick={cancelRestore}>取消</button>
-              </span>
-            </div>
-          })()}
-          <Row name="从零开始" note="清空学习记录，先自动导出备份" error={wipe.phase === 'idle' ? wipe.error : undefined}>
-            {wipe.phase === 'idle' && <button type="button" className="btn3 quiet" disabled={restoring || backingUp} onClick={() => setWipe({ phase: 'asking', typed: [] })}>抹掉重来</button>}
-          </Row>
-          {(wipe.phase === 'asking' || wipe.phase === 'wiping') && <form className="rd-settings-restore rd-settings-wipe" aria-label="确认抹掉学习记录" onSubmit={(event) => { event.preventDefault(); void confirmWipe() }}>
-            <p>学习进度、做题记录、生词和设置都会清空。书库里的书、密钥和内置教材不动。</p>
-            <small>抹掉前会先导出一份备份到「下载」；原文件夹改名留在旁边，不会删除。</small>
-            <small>确认请输入三次 <span lang="fr">{RESET_PHRASE}</span>，每次按回车</small>
-            <span className="rd-settings-wipe-fields">
-              <input type="text" lang="fr" aria-label={`第 ${Math.min(wipe.typed.length + 1, RESET_PHRASE_TIMES)} 次输入，共 ${RESET_PHRASE_TIMES} 次`} placeholder={RESET_PHRASE} autoComplete="off" autoCapitalize="off" spellCheck={false} autoFocus
-                value={wipeEntry} data-ok={wipeReady || undefined} disabled={wiping} onChange={(event) => setWipe((now) => ({ ...now, now: event.target.value }))} />
-              <small aria-live="polite">已输入 {wipe.typed.length} / {RESET_PHRASE_TIMES} 次</small>
-            </span>
-            {wipe.error && <small className="error3" role="alert">{wipe.error}</small>}
-            <span className="rd-settings-actions">
-              <button type="submit" className="btn3" aria-busy={wipe.phase === 'wiping'} disabled={!wipeReady || wiping}>{wipe.typed.length < RESET_PHRASE_TIMES - 1 && !wiping ? `确认 ${wipe.typed.length + 1} / ${RESET_PHRASE_TIMES}` : '抹掉并重新开始'}</button>
-              <button type="button" className="btn3 quiet" disabled={wiping} onClick={() => setWipe({ phase: 'idle', typed: [] })}>取消</button>
-            </span>
-          </form>}
-          {wipe.phase === 'done' && wipe.result && <p className="rd-settings-restore" role="status">已抹掉{wipe.result.safetyBackup ? `，原记录已导出为 ${wipe.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
-          {restore.phase === 'done' && restore.result && <p className="rd-settings-restore" role="status">已恢复{restore.result.safetyBackup ? `，原记录已导出为 ${restore.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
         </Group>
         <Group name="资料与版本"><CahiersRow /><Row name="Parcours 版本"><span className="rd-settings-value">{__APP_VERSION__}</span></Row></Group>
       </div>

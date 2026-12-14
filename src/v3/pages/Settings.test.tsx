@@ -150,7 +150,7 @@ describe('settings added in v7', () => {
     await user.click(within(motion).getByRole('radio', { name: '减少' }))
     expect(localStorage.getItem(MOTION_KEY)).toBe('reduce')
     expect(document.documentElement.dataset.reducedMotion).toBe('on')
-    await user.click(within(screen.getByRole('radiogroup', { name: '朗读默认速度' })).getByRole('radio', { name: '0.75×' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: '播放速度' })).getByRole('radio', { name: '0.75×' }))
     expect(localStorage.getItem(PLAYBACK_RATE_KEY)).toBe('0.75')
     expect(setRate).toHaveBeenCalledWith(0.75)
     expect(screen.getByText(__APP_VERSION__)).toBeInTheDocument()

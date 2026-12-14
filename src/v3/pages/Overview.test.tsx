@@ -89,9 +89,9 @@ describe('my fluency records', () => {
     fireEvent.click(screen.getByRole('tab', { name: '说' }))
     const list = screen.getByRole('heading', { name: '变位速答 · 近 14 天' }).nextElementSibling as HTMLElement
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-    expect(list).toHaveTextContent('2026-10-20')
-    expect(list).toHaveTextContent('2026-10-07')
-    expect(list).not.toHaveTextContent('2026-10-06')
+    expect(list).toHaveTextContent('10 月 20 日')
+    expect(list).toHaveTextContent('10 月 7 日')
+    expect(list).not.toHaveTextContent('10 月 6 日')
     expect(list).not.toHaveTextContent('0 题')
   })
 

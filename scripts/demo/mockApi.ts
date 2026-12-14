@@ -477,6 +477,15 @@ const editoFeed = { available: true, documents: { student: true, workbook: true,
   { id: 'edito-workbook', title: 'Édito B2 · 练习册', description: '演示', transcriptMode: 'unavailable', episodes: editoEpisodes('workbook', 5) },
 ] }
 const editoWorkbookTranscripts = new Map<string, string>()
+type DemoKeyService = 'deepseek' | 'claude' | 'openai' | 'gemini'
+const DEMO_KEY_NAMES: Record<DemoKeyService, string> = { deepseek: 'DeepSeek', claude: 'Claude', openai: 'OpenAI', gemini: 'Gemini' }
+const demoKeyService = (url: URL) => url.pathname.split('/')[3] as DemoKeyService
+const demoKeys: Record<DemoKeyService, { configured: boolean; message?: string; scope?: 'profile' | 'shared'; profile?: string }> = {
+  deepseek: { configured: true, message: '已找到密钥 · 起草和核对用两个不同模型', scope: 'profile', profile: '演示档案' },
+  claude: { configured: true, message: '已找到密钥', scope: 'shared' },
+  openai: { configured: false, message: '还没有 OpenAI 密钥' },
+  gemini: { configured: false, message: '还没有 Gemini 密钥' },
+}
 const routes: Route[] = [
   ['GET', /^\/api\/listening\/edito\/feed$/u, () => json(editoFeed)],
   ['POST', /^\/api\/listening\/edito\/transcript$/u, (body) => {
@@ -609,6 +618,11 @@ const routes: Route[] = [
   ['GET', /^\/api\/ai\/codex\/status$/u, () => json({ reachable: true, reasoningEfforts: ['low', 'medium', 'high'] })],
   ['GET', /^\/api\/ai\/reading\/status$/u, () => json({ configured: false, model: 'deepseek-flash', message: '演示模式不连接 AI 服务。' })],
   ['GET', /^\/api\/transcription\/status$/u, () => json(transcription())],
+  // 设置 › AI 服务: each key row in one of its states (this profile's own key, the shared key, none). No key is read or kept.
+  ['GET', /^\/api\/ai\/generation\/status$/u, () => json(demoKeys)],
+  ['POST', /^\/api\/ai\/(deepseek|claude|openai|gemini)\/key$/u, (_body, url) => json(demoKeys[demoKeyService(url)] = { configured: true, message: '已找到密钥（演示，没有保存）', scope: 'profile', profile: '演示档案' })],
+  ['DELETE', /^\/api\/ai\/(deepseek|claude|openai|gemini)\/key$/u, (_body, url) => { const service = demoKeyService(url); return json(demoKeys[service] = { configured: false, message: `还没有 ${DEMO_KEY_NAMES[service]} 密钥` }) }],
+  ['POST', /^\/api\/ai\/(deepseek|claude|openai|gemini)\/check$/u, () => json({ ok: false, message: '演示模式不连接 AI 服务。' })],
   ['GET', /^\/api\/audio\/status$/u, () => json({ configured: false, provider: 'gemini', model: 'gemini-4-carbon', maxSeconds: 420, maxBytes: 14 * 1024 * 1024, message: '演示模式不连接 Google Gemini。' })],
   ['POST', /^\/api\/transcription\/models\/download$/u, (body) => { modelDownload = { modelId: String((body as { modelId?: string } | null)?.modelId ?? 'demo-large'), startedAt: Date.now() }; return json({ ok: true }) }],
   ['DELETE', /^\/api\/transcription\/models\/download$/u, () => { modelDownload = undefined; return json({ ok: true }) }],

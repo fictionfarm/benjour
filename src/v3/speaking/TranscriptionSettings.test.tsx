@@ -17,6 +17,14 @@ describe('local transcription settings', () => {
     expect(download).toHaveBeenCalledExactlyOnceWith('test-model')
     expect(status).toHaveBeenCalledTimes(2)
   })
+  it('is left out once the model is installed when transcription is set to Google, and stays while it is missing', async () => {
+    const status = vi.spyOn(speakingApi, 'status').mockResolvedValue({ ...missing, models: [{ ...missing.models[0], installed: true }] })
+    const view = render(<TranscriptionSettings quiet />)
+    await vi.waitFor(() => expect(status).toHaveBeenCalled())
+    await vi.waitFor(() => expect(view.container).toBeEmptyDOMElement())
+    status.mockResolvedValue(missing); view.unmount(); render(<TranscriptionSettings quiet />)
+    expect(await screen.findByRole('button', { name: '下载模型' })).toBeVisible()
+  })
   it('keeps status errors and download errors retryable', async () => {
     vi.spyOn(speakingApi, 'status').mockRejectedValueOnce(new Error('本机服务没有响应。')).mockResolvedValue(missing)
     vi.spyOn(speakingApi, 'download').mockRejectedValue(new Error('模型下载失败，请检查网络。'))
