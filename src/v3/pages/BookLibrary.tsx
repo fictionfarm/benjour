@@ -100,7 +100,7 @@ export function BookLibraryPage({ pollMs, selected, pane }: { pollMs?: number; s
     <div className="v8-books-split">
     <div className="v8-books-side">
     <div className="v8-books-filter"><Segmented label="书库分类" items={SEGMENTS} value={segment} onChange={choose} />
-      {catalog.items && <span className="v8-meta">{segmentName} {shown.filter((item) => !gone.has(item.id)).length} 项</span>}</div>
+      {catalog.items && <span className="v8-meta">{shown.filter((item) => !gone.has(item.id)).length} 项</span>}</div>
     <p className={notice?.kind === 'failed' ? 'rd-books-notice is-failed' : 'rd-books-notice'} role={notice?.kind === 'failed' ? 'alert' : 'status'}>{notice?.text}</p>
     <div className="rd-books-list lib-list" tabIndex={shown.length ? 0 : -1} aria-label={`${segmentName}列表`}>
       {!catalog.items && !catalog.error && <p className="rd-books-empty">正在读取书库…</p>}

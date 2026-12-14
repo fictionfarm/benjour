@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ReadingTools } from '../reading/ReadingTools'
 import { ReadingChrome } from '../reading/ReadingChrome'
 import { MaterialPractice } from '../materials/MaterialPractice'
 import { locateMaterialEvidence } from '../materials/locate'
 import { PageHead } from '../ui/PageHead'
+import { ToolbarLead } from '../shell/toolbarSlots'
+import { ReaderAside, ReaderNotes, ReaderSize } from '../reading/ReaderAside'
+import { useHeadingAway, useNoteCount, useReaderSize } from '../reading/readerAsideState'
 import { uploadedBooksApi, type ImportedTextbook, type ImportedTextbookPages } from '../learn/uploadedBooks'
 import '@/features/seance/reader.css'
 import './pages7.css'
 import './library7.css'
+import './cahiers8.css'
 import { DottedText, DottedWords } from '../reading/DottedWords'
 
 /* 课本 › a textbook imported in 书库 and organised: its sections (/library/textbooks/imported/:id) and its
@@ -56,7 +60,7 @@ function TextbookContents({ id }: { id: string }) {
   if (!textbook.value) return <Failed text={textbook.error ?? '目录没有读出来。'} />
   const book = textbook.value
   return <div className="page3 page5-fixed rd-books">
-    <PageHead titleLang="fr" title={book.title} info={`教材 · ${book.level} · ${book.pageCount} 页${book.textSource === 'ocr' ? ' · 识别文字' : ''}`} />
+    <PageHead titleLang="fr" title={book.title} info={`${book.level} · ${book.pageCount} 页${book.textSource === 'ocr' ? ' · 扫描版' : ''}`} />
     <div className="rd-imported-contents" tabIndex={-1}>
       <ul className="rd-books-rows" aria-label="各节">{book.sections.map((section) => {
         const exercises = within(book.exercisePages, section.pages.from, section.pages.to), listening = within(book.listeningPages, section.pages.from, section.pages.to)
@@ -83,6 +87,10 @@ export function ImportedTextbookPage() {
   return <ReadingChrome key={`${id}:${page}`}><ImportedTextbookReader /></ReadingChrome>
 }
 
+type Panel = 'contents' | 'notes' | 'practice'
+
+/* On the page first drawn for 电影手册's articles (Reader.tsx, cahiers8.css): the reading column, and the
+   side panel with the book's 目录, 查过的词 and 出题练习; the page turn and the type size at its foot. */
 function ImportedTextbookReader() {
   const { id = '', page: pageParam = '' } = useParams()
   const navigate = useNavigate()
@@ -92,39 +100,72 @@ function ImportedTextbookReader() {
   const valid = Number.isInteger(first) && first >= 1 && (!total || first <= total)
   const shown = total && valid ? (first + 1 <= total ? [first, first + 1] : [first]) : undefined
   const pages = useLoad<ImportedTextbookPages>(shown ? `${id}:${shown.join(',')}` : undefined, (signal) => uploadedBooksApi.textbookPages(id, shown!, signal))
-  const article = useRef<HTMLElement>(null), practiceTrigger = useRef<HTMLButtonElement>(null)
-  const [practice, setPractice] = useState(false)
+  const article = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null), notes = useRef<HTMLDivElement>(null)
+  const tabs = useRef(new Map<Panel, HTMLButtonElement>())
+  const [panel, setPanel] = useState<Panel>('contents'), [practiceOpened, setPracticeOpened] = useState(false)
+  const [size, setSize] = useReaderSize()
+  const reading = pages.value
+  const noteCount = useNoteCount(notes, Boolean(reading))
+  const headingAway = useHeadingAway(heading, Boolean(reading))
   if (textbook.loading) return <div className="page3"><p className="note3">正在打开教材…</p></div>
   if (!textbook.value) return <Failed text={textbook.error ?? '教材没有打开。'} />
   const book = textbook.value
   if (!valid) return <Failed text={`页码需要在 1–${book.pageCount} 之间。`} />
-  const go = (next: number) => { setPractice(false); void navigate(pageUrl(id, next)) }
-  const reading = pages.value
+  const go = (next: number) => { void navigate(pageUrl(id, next)) }
   const ocr = reading?.accuracy === 'ocr'
+  const last = shown!.at(-1)!
   const span = shown!.length > 1 ? `PDF 第 ${shown![0]}–${shown![1]} 页` : `PDF 第 ${shown![0]} 页`
-  return <div className="page3 page5-fixed reader5">
+  const canPractise = Boolean(reading) && book.organised !== false
+  const view: Panel = panel === 'practice' && !canPractise ? 'contents' : panel
+  const choose = (next: Panel) => { setPanel(next); if (next === 'practice') setPracticeOpened(true) }
+  return <div className="page3 page5-fixed reader5 cahiers8">
     <ReadingTools root={article} />
-    <PageHead toolbar titleLang="fr" title={book.title} info={`${span} / ${book.pageCount}${reading?.section ? ` · ${reading.section}` : ''}`} actions={<>
-      <button ref={practiceTrigger} type="button" className="btn3" disabled={!reading || book.organised === false} title={book.organised === false ? '整理后才能出题' : undefined} aria-expanded={practice} onClick={() => setPractice(!practice)}>出题练习</button>
-      <Link className="btn3 quiet" to={contentsUrl(id)}>目录</Link>
-      <button type="button" className="btn3 quiet" disabled={first <= 1} onClick={() => go(Math.max(1, first - 2))}>上一页</button>
-      <button type="button" className="btn3 quiet" disabled={shown!.at(-1)! >= book.pageCount} onClick={() => go(shown!.at(-1)! + 1)}>下一页</button>
-    </>} />
-    <div className={practice ? 'reader5-body material5-layout' : 'reader5-body'}>
+    <ToolbarLead><span className="v8-toolbar-title cahiers8-toolbar-title" lang="fr" aria-hidden="true" data-shown={headingAway || undefined}>{book.title}</span></ToolbarLead>
+    <div className="reader5-body cahiers8-body" data-aside="">
       <div className="reader-main page5-scroll" tabIndex={0} aria-label="教材阅读区">
-        {pages.error && <p className="error3" role="alert">{pages.error}</p>}
-        {pages.loading && <p className="note3">正在读取这几页…</p>}
-        {reading && <DottedWords><article tabIndex={-1} ref={article} className="reader-article" lang="fr" data-reading-source={book.title} data-source-kind="textbook" data-source-id={book.id}
-          data-source-label={book.title} data-accuracy={ocr ? 'ocr' : 'original'}>
-          {ocr && <p className="reader-scan-note" lang="zh">识别文字，待核对。这本教材是扫描版，文字由这台 Mac 识别，可能有串栏和错字。</p>}
-          {reading.pages.map((entry) => <section key={entry.page} className="reader-page rd-imported-page" data-material-page={entry.page} data-page={entry.page} tabIndex={-1} aria-label={`PDF 第 ${entry.page} 页`}>
-            <span className="reader-folio" aria-hidden="true">p. {entry.page}</span>
-            {entry.text.split('\n').filter((line) => line.trim()).map((line, index) => <p key={index}><DottedText text={line} /></p>)}
-          </section>)}
-        </article></DottedWords>}
+        <div className="cahiers8-column" style={{ '--cahiers8-size': `${size}px` } as CSSProperties}>
+          <header className="cahiers8-head">
+            <h1 ref={heading} lang="fr" tabIndex={-1}>{book.title}</h1>
+            <p className="reader-meta" lang="zh">{`${span} / ${book.pageCount}${reading?.section ? ` · ${reading.section}` : ''}`}</p>
+            {ocr && <p className="reader-scan-note" lang="zh">本机识别的文字，可能串栏或有错字</p>}
+          </header>
+          {pages.error && <p className="error3" role="alert">{pages.error}</p>}
+          {pages.loading && <p className="note3 cahiers8-opening">正在读取这几页…</p>}
+          {reading && <DottedWords><article tabIndex={-1} ref={article} className="reader-article" lang="fr" data-reading-source={book.title} data-source-kind="textbook" data-source-id={book.id}
+            data-source-label={book.title} data-accuracy={ocr ? 'ocr' : 'original'} style={{ fontSize: `${size}px` }}>
+            {reading.pages.map((entry) => <section key={entry.page} className="reader-page rd-imported-page" data-material-page={entry.page} data-page={entry.page} tabIndex={-1} aria-label={`PDF 第 ${entry.page} 页`}>
+              <span className="reader-folio" aria-hidden="true">p. {entry.page}</span>
+              {entry.text.split('\n').filter((line) => line.trim()).map((line, index) => <p key={index}><DottedText text={line} /></p>)}
+            </section>)}
+          </article></DottedWords>}
+        </div>
       </div>
-      {practice && reading && <MaterialPractice key={shown!.join(',')} input={{ kind: 'textbook', id: book.id, pages: shown! }}
-        onClose={() => { setPractice(false); practiceTrigger.current?.focus() }} onLocate={(position, evidence) => locateMaterialEvidence(article.current, position, evidence)} />}
+      <ReaderAside label="教材辅助栏" shown={view} onChoose={choose}
+        tabs={[{ id: 'contents', label: '目录' }, { id: 'notes', label: '查过的词', count: noteCount, disabled: !reading }, { id: 'practice', label: '出题练习', disabled: !canPractise }]}
+        tabRef={(tab, element) => { if (element) tabs.current.set(tab, element); else tabs.current.delete(tab) }}
+        foot={<>
+          <span className="cahiers8-turn">
+            <button type="button" className="btn3 small" aria-label="上一页" disabled={first <= 1} onClick={() => go(Math.max(1, first - 2))}><span aria-hidden="true">‹</span></button>
+            <button type="button" className="btn3 small" aria-label="下一页" disabled={last >= book.pageCount} onClick={() => go(last + 1)}><span aria-hidden="true">›</span></button>
+          </span>
+          <ReaderSize size={size} onChange={setSize} />
+        </>}>
+        <nav className="cahiers8-panel cahiers8-contents" aria-label="目录" hidden={view !== 'contents'}>
+          <div className="cahiers8-list">
+            {book.sections.map((section) => <Link key={`${section.pages.from}-${section.title}`} to={pageUrl(book.id, section.pages.from)}
+              aria-current={shown![0] >= section.pages.from && shown![0] <= section.pages.to ? 'page' : undefined}>
+              <span className="t" lang="fr">{section.title}</span>
+              <span className="s">{pageSpan(section.pages.from, section.pages.to)}</span>
+            </Link>)}
+          </div>
+          {book.organised === false && <p className="note3">整理后才能出题</p>}
+        </nav>
+        <ReaderNotes host={notes} count={noteCount} hidden={view !== 'notes'} />
+        {practiceOpened && reading && canPractise && <div className="cahiers8-panel cahiers8-practice" hidden={view !== 'practice'}>
+          <MaterialPractice key={shown!.join(',')} input={{ kind: 'textbook', id: book.id, pages: shown! }}
+            onClose={() => { setPanel('contents'); tabs.current.get('practice')?.focus() }} onLocate={(position, evidence) => locateMaterialEvidence(article.current, position, evidence)} />
+        </div>}
+      </ReaderAside>
     </div>
   </div>
 }

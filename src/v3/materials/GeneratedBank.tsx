@@ -47,8 +47,8 @@ export function GeneratedBank({ pageUrl }: { pageUrl: string }) {
   if (looking) return <p role="status">正在查看有没有出好的题…</p>
   return <div>
     {!sets && !stage && <>
-      <p>按 DELF/DALF 的题型出一组题：选择、判断并抄原句、开放题。</p>
-      {retired ? <CodexRetired then="可以出题" /> : <p className="note3">点「出题」后，这一期的文稿会发给 {generationServiceName(service)} 出题和核对。</p>}
+      <p>DELF/DALF 题型：选择、判断并抄原句、开放题</p>
+      {retired ? <CodexRetired then="可以出题" /> : <p className="note3">这一期的文稿会发给 {generationServiceName(service)} 出题和核对</p>}
       <button type="button" className="btn3 primary" disabled={retired} onClick={() => void generate(false)}>出题</button>
     </>}
     {stage && <p role="status">正在{stages[stage]}… <button type="button" className="btn3 small" onClick={() => running.current?.abort()}>取消</button></p>}

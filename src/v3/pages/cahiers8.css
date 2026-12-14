@@ -1,8 +1,9 @@
 /* 电影手册 › 文章 (2026-12-14). Two columns under the toolbar: the reading column, about 66
    characters wide, with the article's heading on the text's own left edge; and a fixed side panel
    (本期目录 / 查过的词 / 出题练习, with 对照原刊页 and the type size at its foot). No cards: the
-   panel is set apart by one hairline. Scoped to `.cahiers8` (Reader.tsx); the imported-magazine
-   reader keeps `.cahiers5` alone. The selectors outweigh pages7.css and reader8.css. */
+   panel is set apart by one hairline. Scoped to `.cahiers8`: Reader.tsx first, and since the same day
+   the imported magazine's article, the literature reader and the imported textbook's pages, whose
+   panels differ (reading/ReaderAside.tsx). The selectors outweigh pages7.css and reader8.css. */
 
 html:root .main3 .rd-read .page3.cahiers8 { padding: 0; }
 html:root .main3 .rd-read .cahiers8 .cahiers8-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); margin: 0; }
@@ -21,7 +22,7 @@ html:root .main3 .rd-read .cahiers8 .cahiers8-opening { color: var(--muted); }
 .cahiers8-head { margin: 0 0 22px; padding-bottom: 18px; border-bottom: 0.5px solid var(--line); }
 html:root .main3 .rd-read .cahiers8 .cahiers8-issue { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font: 400 var(--t-meta)/20px var(--font-sans); font-variant-numeric: tabular-nums; }
 html:root .main3 .rd-read .cahiers8 .cahiers8-head h1 { margin: 6px 0 10px; color: var(--ink); font: 500 26px/1.2 var(--font-serif); letter-spacing: -0.012em; text-wrap: balance; }
-html:root .main3 .rd-read .cahiers8 .cahiers8-head h1:focus { outline: none; }
+html:root .main3 .rd-read .cahiers8 .cahiers8-head h1:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 html:root .main3 .rd-read .cahiers8 .reader-meta { margin: 0; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
 html:root .main3 .rd-read .cahiers8 .reader-byline { margin: 0; color: var(--ink-2); font: italic 400 13.5px/1.4 var(--font-serif); }
 html:root .main3 .rd-read .cahiers8 .reader-scan-note { margin: 4px 0 0; padding: 0; border: 0; background: none; color: var(--faint); font: 400 var(--t-micro)/1.5 var(--font-sans); }
@@ -69,12 +70,13 @@ html:root .main3 .rd-read .cahiers8 .cahiers8-panel .note3 { margin: 6px 2px; co
 html:root .app3 .main3 .rd-read .cahiers8 .cahiers8-contents select { display: block; width: 100%; height: 28px; margin: 0 0 8px; padding: 0 26px 0 10px; border: 0; border-radius: 8px; background-color: rgba(58, 54, 48, 0.06); color: var(--ink); font: 500 var(--t-meta)/1 var(--font-sans); }
 html:root .main3 .rd-read .cahiers8 .cahiers8-contents h3 { margin: 4px 10px 8px; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.02em; }
 .cahiers8-list { display: flex; flex-direction: column; gap: 1px; }
-.cahiers8-list > a { display: grid; gap: 2px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
-.cahiers8-list > a:hover { background: rgba(58, 54, 48, 0.05); }
-.cahiers8-list > a[aria-current='page'] { background: rgba(58, 54, 48, 0.08); }
-.cahiers8-list > a:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--slate-ring); }
+html:root .main3 .rd-read .cahiers8 .cahiers8-list > button { all: unset; box-sizing: border-box; display: grid; gap: 2px; padding: 7px 10px; border-radius: 8px; color: var(--ink); cursor: default; }
+.cahiers8-list > :is(a, button) { display: grid; gap: 2px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.cahiers8-list > :is(a, button):hover { background: rgba(58, 54, 48, 0.05); }
+.cahiers8-list > :is(a, button)[aria-current] { background: rgba(58, 54, 48, 0.08); }
+.cahiers8-list > :is(a, button):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--slate-ring); }
 .cahiers8-list .t { font: 400 14px/1.35 var(--font-serif); text-wrap: pretty; }
-.cahiers8-list > a[aria-current='page'] .t { font-weight: 500; }
+.cahiers8-list > :is(a, button)[aria-current] .t { font-weight: 500; }
 .cahiers8-list .s { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* 查过的词: the chrome's notes, here a list in paragraph order rather than cards pinned beside the text. */
@@ -89,6 +91,18 @@ html:root .main3 .rd-read .cahiers8 .cahiers8-practice .material5-head { display
 html:root .main3 .rd-read .cahiers8 .cahiers8-practice .material5-tabs { margin-block: 0 10px; }
 html:root .main3 .rd-read .cahiers8 .cahiers8-practice .material5-turn h3 { font: 500 15px/1.45 var(--font-serif); }
 html:root .main3 .rd-read .cahiers8 .cahiers8-practice .material5-option { font-size: 14px; }
+
+/* The other readers on this page (2026-12-14): 文学, the imported textbook's pages. */
+html:root .main3 .rd-read .cahiers8 .cahiers8-column > .pager5 { max-width: none; margin: 28px 0 0; }
+html:root .main3 .rd-read .cahiers8 .reading3-section-note { margin: 0 0 18px; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .main3 .rd-read .cahiers8 .literature3-reader h1 { margin: 0; }
+html:root .main3 .rd-read .cahiers8 .cahiers8-range { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 2px 4px; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .main3 .rd-read .cahiers8 .cahiers8-solo { flex: none; margin: 14px 24px 8px; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.02em; }
+html:root .main3 .rd-read .cahiers8 .cahiers8-turn { display: flex; align-items: center; gap: 6px; }
+html:root .main3 .rd-read .cahiers8 .cahiers8-turn .btn3 { width: 30px; padding: 0; }
+html:root .main3 .rd-read .cahiers8 .cahiers8-scan { padding: 0 0 0 var(--cahiers8-gutter, 0); }
+html:root .main3 .rd-read .cahiers8 .rd-imported-page { white-space: pre-line; }
+html:root .main3 .rd-read .cahiers8 .rd-imported-page + .rd-imported-page { margin-top: 28px; padding-top: 20px; border-top: 0.5px solid var(--line); }
 
 /* The foot: the two settings of the text itself. */
 .cahiers8-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; border-top: 0.5px solid var(--line); }

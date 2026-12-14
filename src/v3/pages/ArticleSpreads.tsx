@@ -38,7 +38,7 @@ export function ArticleSpreads({ spreads, pageImage, foldFurniture = false }: { 
         : <>
             {spread.standfirst && <ReadingParagraph text={spread.standfirst} number={before(index) + 1} className="reader-standfirst" />}
             {fold > 0 && <details className="reader-furniture">
-              <summary lang="zh">刊头与编辑部名单 · {fold} 段，已折叠</summary>
+              <summary lang="zh">刊头与编辑部名单 · {fold} 段</summary>
               {body.slice(0, fold)}
             </details>}
             {body.slice(fold)}

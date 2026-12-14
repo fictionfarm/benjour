@@ -3,9 +3,11 @@ import { materialWithdrawn } from '@/learn/pruning.mjs'
 import { MaterialPractice } from '../materials/MaterialPractice'
 import { locateMaterialEvidence } from '../materials/locate'
 import { QUANTITIES } from '../learn/quantities'
-import { PageHead } from '../ui/PageHead'
+import { ToolbarLead } from '../shell/toolbarSlots'
+import { ReaderAside, ReaderNotes, ReaderSize, type AsideTab } from '../reading/ReaderAside'
+import { useHeadingAway, useNoteCount, useReaderSize } from '../reading/readerAsideState'
 import { SupplementalNotes } from '../notes/SupplementalNotes'
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ReadingChrome } from '../reading/ReadingChrome'
 import '@/features/seance/reader.css'
@@ -20,8 +22,16 @@ import { ParagraphExplanations, ReadingParagraph } from '../reading/Paragraph'
 import { useFreeReading } from '../reading/useFreeReading'
 import { useActivity } from '../learn/activity'
 import { wordCount } from '../learn/fluency'
+import './cahiers8.css'
 
-/** The literature reader inside the v7 reading chrome (margin notes, focus mode). */
+/* The literature reader (2026-12-14) on the page first drawn for 电影手册's articles (Reader.tsx,
+   cahiers8.css): the reading column with the heading on the text's own left edge, and the side panel
+   (reading/ReaderAside.tsx) holding what used to be toolbar controls and margin cards: 章节, 查过的词,
+   出题练习, and at its foot 从头读 and the type size. The toolbar keeps the way back, 专注 and 速查. */
+
+type Panel = 'chapters' | 'notes' | 'practice'
+
+/** The literature reader inside the reading chrome (looked-up words, focus mode). */
 export function LiteratureReaderPage() {
   const { id } = useParams()
   return <ReadingChrome key={id}><LiteratureLoader /></ReadingChrome>
@@ -105,7 +115,7 @@ function LiteratureReader({ doc, records, today, imported }: { doc: LiteratureTe
   })
   const turned = useRef(false)
   const offset = page * PAGE_PARAGRAPHS
-  const shown = paged ? doc.paragraphs.slice(offset, offset + PAGE_PARAGRAPHS) : doc.paragraphs
+  const visible = paged ? doc.paragraphs.slice(offset, offset + PAGE_PARAGRAPHS) : doc.paragraphs
   const cancelInitialAlignment = useRef(false)
   // The chapter chosen in the 章节 menu; turning the page (or 从头读) goes back to the page's own chapter.
   const [chosenChapter, setChosenChapter] = useState<number>()
@@ -122,11 +132,13 @@ function LiteratureReader({ doc, records, today, imported }: { doc: LiteratureTe
   const startParagraph = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const article = useRef<HTMLElement>(null)
-  const practiceTrigger = useRef<HTMLButtonElement>(null)
+  const notes = useRef<HTMLDivElement>(null)
+  const tabs = useRef(new Map<Panel, HTMLButtonElement>())
+  const [size, setSize] = useReaderSize()
   useFreeReading(doc, !today, article, page)
   const [practiceRange, setPracticeRange] = useState<{ from: number; to: number }>()
-  const openPractice = () => {
-    if (practiceRange) { setPracticeRange(undefined); return }
+  /** The questions are on today's section, or on the few paragraphs from the first one on screen. */
+  const rangeHere = () => {
     if (section) { setPracticeRange({ from: section.from, to: section.to }); return }
     const viewport = article.current?.closest('.reader-main')?.getBoundingClientRect()
     const visible = [...(article.current?.querySelectorAll<HTMLElement>('[data-reading-number]') ?? [])]
@@ -198,25 +210,39 @@ function LiteratureReader({ doc, records, today, imported }: { doc: LiteratureTe
     target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true })
   }
   const chapters = imported?.chapters ?? []
-  // Several chapters can start on one page (a book under 300 paragraphs is all one page), so the menu
+  // Several chapters can start on one page (a book under 300 paragraphs is all one page), so the list
   // keeps the one chosen instead of snapping back to the chapter the page starts in.
   const chapter = chapters.find((entry) => entry.from === chosenChapter) ?? [...chapters].reverse().find((entry) => entry.from <= offset + 1) ?? chapters[0]
-  return <div className="page3 page5-fixed reader5">
+  const free = !today && !section
+  const withChapters = chapters.length > 1 && free
+  const [panel, setPanel] = useState<Panel>()
+  const shown: Panel = panel === 'practice' && practiceOpen ? 'practice' : panel === 'chapters' && withChapters ? 'chapters' : panel === 'notes' ? 'notes' : withChapters ? 'chapters' : 'notes'
+  const choose = (next: Panel) => { setPanel(next); if (next === 'practice' && !practiceRange) rangeHere() }
+  const noteCount = useNoteCount(notes, true)
+  const headingAway = useHeadingAway(title, true)
+  const author = doc.uploaded ? uploadedAuthor(doc.author) : doc.author
+  const facts = (doc.uploaded && !imported?.processed ? [`${doc.paragraphs.length} 段`, `${words} 词`] : [doc.level, `${words} 词`]).join(' · ')
+  const asideTabs: AsideTab<Panel>[] = [...(withChapters ? [{ id: 'chapters' as const, label: '章节' }] : []), { id: 'notes', label: '查过的词', count: noteCount },
+    ...(practiceOpen ? [{ id: 'practice' as const, label: '出题练习' }] : [])]
+  return <div className="page3 page5-fixed reader5 cahiers8 literature8">
     <ReadingTools root={article} />
-    <PageHead toolbar titleLang="fr" title={doc.title} headingRef={title} info={doc.uploaded && !imported?.processed ? `${uploadedAuthor(doc.author)} · ${doc.paragraphs.length} 段 · ${words} 词` : `${doc.uploaded ? uploadedAuthor(doc.author) : doc.author} · ${doc.level} · ${words} 词`} actions={<>{chapters.length > 1 && !today && !section && <select aria-label="章节" value={chapter ? String(chapter.from) : ''}
-      onChange={(event) => { const from = Number(event.target.value); jump(from, `跳到第 ${from} 段`); setChosenChapter(from) }}>
-      {chapters.map((entry) => <option key={entry.from} value={entry.from} lang="fr">{entry.title}</option>)}
-    </select>}{!today && !section && <button type="button" className="btn3 quiet" onClick={() => { jump(1, '从第 1 段开始读'); setChosenChapter(undefined) }}>从头读</button>}{practiceOpen && <button ref={practiceTrigger} type="button" className="btn3" aria-expanded={Boolean(practiceRange)} onClick={openPractice}>出题练习</button>}</>} />
+    <ToolbarLead><span className="v8-toolbar-title cahiers8-toolbar-title" lang="fr" aria-hidden="true" data-shown={headingAway || undefined}>{doc.title}</span></ToolbarLead>
     <span className="sr-only" role="status">{positionMessage}</span>
-    <SupplementalNotes placement="literature" />
-    <div className={practiceRange ? "material5-layout" : "reader5-body"}>
+    <div className="reader5-body cahiers8-body" data-aside="">
     <div className="reader-main page5-scroll" tabIndex={0} aria-label="文学阅读区">
-      <article tabIndex={-1} data-reading-source={doc.title} data-source-kind="literature" data-source-id={doc.id} data-source-label={doc.title} ref={article} className="reader-article literature3-reader" lang="fr">
+      <div className="cahiers8-column" style={{ '--cahiers8-size': `${size}px` } as CSSProperties}>
+      <header className="cahiers8-head">
+        <p className="cahiers8-issue"><span lang={doc.uploaded && !doc.author ? undefined : 'fr'}>{author}</span></p>
+        <h1 ref={title} lang="fr" tabIndex={-1}>{doc.title}</h1>
+        <p className="reader-meta" lang="zh">{facts}</p>
+      </header>
+      <SupplementalNotes placement="literature" />
+      <article tabIndex={-1} data-reading-source={doc.title} data-source-kind="literature" data-source-id={doc.id} data-source-label={doc.title} ref={article} className="reader-article literature3-reader" lang="fr" style={{ fontSize: `${size}px` }}>
 
-        {section && <p className="reader-note reading3-section-note" lang="zh">今天这一节：第 {section.from}–{section.to} 段 · 约 {section.words} 词</p>}
+        {section && <p className="reader-note reading3-section-note" lang="zh">今天读第 {section.from}–{section.to} 段 · 约 {section.words} 词</p>}
         <ParagraphExplanations title={doc.title} sourceRef={{ kind: 'literature', id: doc.id, label: doc.title }}>
           <div className="reader-page">
-            {shown.map((text, index) => {
+            {visible.map((text, index) => {
               const number = offset + index + 1
               const inSection = section && number >= section.from && number <= section.to
               return <div key={number} className={`reading3-range${inSection ? ' is-today' : ''}`} ref={number === section?.from ? startParagraph : undefined}
@@ -224,7 +250,7 @@ function LiteratureReader({ doc, records, today, imported }: { doc: LiteratureTe
                 <ReadingParagraph text={text} number={number} />
                 {number === section?.to && <div className="reading3-finish" lang="zh">
                   {error && <p className="error3" role="alert">{error}</p>}
-                  <button type="button" className="btn3 primary" disabled={saving} onClick={() => void finish()}>{saving ? '正在保存…' : error ? '重试保存阅读记录' : '今天读完了'}</button>
+                  <button type="button" className="btn3 primary" disabled={saving} onClick={() => void finish()}>{saving ? '正在保存…' : error ? '重试保存' : '今天读完了'}</button>
                 </div>}
               </div>
             })}
@@ -232,9 +258,30 @@ function LiteratureReader({ doc, records, today, imported }: { doc: LiteratureTe
         </ParagraphExplanations>
       </article>
       {paged && <Pager page={page + 1} pages={pages} label="翻页" onChange={(next) => turn(next - 1)} />}
+      </div>
     </div>
-    {practiceRange && <MaterialPractice key={`${practiceRange.from}-${practiceRange.to}`} input={{ kind: 'literature', id: doc.id, range: practiceRange }}
-      onClose={() => { setPracticeRange(undefined); practiceTrigger.current?.focus() }} onLocate={(position, evidence) => locateMaterialEvidence(article.current, position, evidence)} />}
+    <ReaderAside label="阅读辅助栏" tabs={asideTabs} shown={shown} onChoose={choose}
+      tabRef={(id, element) => { if (element) tabs.current.set(id, element); else tabs.current.delete(id) }}
+      foot={<>
+        {free ? <button type="button" className="btn3 small" onClick={() => { jump(1, '从第 1 段开始读'); setChosenChapter(undefined) }}>从头读</button> : <span />}
+        <ReaderSize size={size} onChange={setSize} />
+      </>}>
+      {withChapters && <nav className="cahiers8-panel cahiers8-contents" aria-label="章节" hidden={shown !== 'chapters'}>
+        <div className="cahiers8-list">
+          {chapters.map((entry) => <button key={entry.from} type="button" aria-current={entry.from === chapter?.from ? 'true' : undefined}
+            onClick={() => { jump(entry.from, `跳到第 ${entry.from} 段`); setChosenChapter(entry.from) }}>
+            <span className="t" lang="fr">{entry.title}</span>
+            <span className="s">第 {entry.from}–{entry.to} 段</span>
+          </button>)}
+        </div>
+      </nav>}
+      <ReaderNotes host={notes} count={noteCount} hidden={shown !== 'notes'} />
+      {practiceOpen && practiceRange && <div className="cahiers8-panel cahiers8-practice" hidden={shown !== 'practice'}>
+        {free && <p className="cahiers8-range"><button type="button" className="btn3 quiet small" onClick={rangeHere}>换到当前段落</button></p>}
+        <MaterialPractice key={`${practiceRange.from}-${practiceRange.to}`} input={{ kind: 'literature', id: doc.id, range: practiceRange }}
+          onClose={() => { setPanel(undefined); tabs.current.get('practice')?.focus() }} onLocate={(position, evidence) => locateMaterialEvidence(article.current, position, evidence)} />
+      </div>}
+    </ReaderAside>
     </div>
   </div>
 }

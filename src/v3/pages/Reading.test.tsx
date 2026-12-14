@@ -156,7 +156,7 @@ describe('literature reading session', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('磁盘暂时不可写')
     expect(screen.queryByRole('heading', { name: '今天' })).not.toBeInTheDocument()
     expect(save.mock.calls[0][0]).toMatchObject({ kind: 'section', source: 'literature', docId: section.doc.id, from: section.from, to: section.to, words: section.words, lookups: 2 })
-    await user.click(screen.getByRole('button', { name: '重试保存阅读记录' }))
+    await user.click(screen.getByRole('button', { name: '重试保存' }))
     expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0])
     expect(await screen.findByRole('heading', { name: '今天' })).toBeInTheDocument()
   })

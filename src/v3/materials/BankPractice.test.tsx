@@ -47,7 +47,7 @@ const show = (service?: string) => { render(<RecordsContext.Provider value={cont
 
 it('walks the four question types: local checks, model grading on submission only, and a scored summary', async () => {
   const user = show()
-  expect(await screen.findByText(/预先出好的题 · 题型和题量参照 DELF\/DALF B1 · 选择 1 · 判断 1 · 开放 1 · 听写 1 · 共 9.5 分/u)).toBeVisible()
+  expect(await screen.findByText(/^参照 DELF\/DALF B1 · 选择 1 · 判断 1 · 开放 1 · 听写 1 · 共 9.5 分/u)).toBeVisible()
   // 选择题
   expect(await screen.findByRole('heading', { name: 'Pourquoi Maëlle est-elle venue ?' })).toBeVisible()
   await user.click(screen.getByRole('radio', { name: 'Pour écrire.' }))

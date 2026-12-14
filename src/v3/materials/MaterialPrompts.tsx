@@ -50,7 +50,7 @@ export function MaterialPromptsPanel({ input, onLocate }: {
   return <div ref={content} className="material5-scroll" tabIndex={0} aria-label="写作和口语题内容">
     <p className="note3">{range?.unit === 'paragraph' ? `第 ${range.from}–${range.to} 段` : input.kind === 'rfi' ? '本期官方文稿' : '当前文章'}{result?.material.truncated ? ' · 长文节选' : ''}</p>
     {retired ? <CodexRetired then={result?.status === 'ready' ? '可以换一组' : '可以出题'} />
-      : <p className="note3">点击出题才会把这份材料发给 {drafter}。各出一道题，核对原文依据后保存在本机；没有标准答案。</p>}
+      : <p className="note3">这份材料会发给 {drafter} · 写作、口语各一题，没有标准答案</p>}
     {result?.accuracy === 'ocr' && <p className="note3">识别文字，待核对 · 主题依据来自识别稿。</p>}
     <p role="status">{loading ? '正在读取本机题目…' : stage ? `${stages[stage]}…` : cancelled ? '已取消，可以重新出题。' : result?.cached ? '已读取本机缓存。' : ''}</p>
     {(loading || stage) && <button type="button" className="btn3" onClick={() => { request.current?.abort(); request.current = undefined; setLoading(false); setStage(undefined); setCancelled(true) }}>取消出题</button>}

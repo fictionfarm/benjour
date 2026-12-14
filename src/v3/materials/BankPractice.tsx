@@ -20,7 +20,7 @@ export function BankPractice({ sets }: { sets: BankSetSummary[] }) {
   return <div className="material5-scroll" tabIndex={0} aria-label="题库练习内容">
     {sets.length > 1 && <label className="note3">题组 <select value={summary.id} onChange={(event) => setChosen(event.target.value)}>
       {sets.map((entry) => <option key={entry.id} value={entry.id}>{entry.titleZh ?? entry.id} · {entry.level}</option>)}</select></label>}
-    <p className="note3">预先出好的题 · 题型和题量参照 DELF/DALF {summary.level} · {describe(summary)} · 共 {points(summary.points)}</p>
+    <p className="note3">参照 DELF/DALF {summary.level} · {describe(summary)} · 共 {points(summary.points)}</p>
     <BankLoader key={`${summary.material.kind}/${summary.material.id}/${summary.id}`} summary={summary} />
   </div>
 }
@@ -88,7 +88,7 @@ function BankTurn({ set, question, index, sessionId, onNext }: { set: BankSet; q
   const audio = question.type === 'dictation' && set.audio ? `${set.audio.src}${question.audio ? `#t=${question.audio.start},${question.audio.end}` : ''}` : undefined
   return <div className="material5-turn">
     <p className="note3">{index + 1} / {set.questions.length} · {typeLabels[question.type]}{open ? question.length === 'long' ? '（长答）' : '（短答）' : ''} · {points(question.points)}</p>
-    {question.type === 'trueFalse' && <p className="note3">Vrai ou faux ? 判断后抄出原文里支持你判断的句子，两样都对才得分。（DELF 2020 年改版前的题型）</p>}
+    {question.type === 'trueFalse' && <p className="note3">判断和原文依据都对才得分（DELF 2020 年改版前的题型）</p>}
     <h3 ref={title} tabIndex={-1} lang="fr">{question.promptFr}</h3>
     <form onSubmit={(event) => void submit(event)}>
       {question.type === 'choice' && <fieldset disabled={locked} aria-label="选择答案">{question.options.map((option, order) =>

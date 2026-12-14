@@ -69,12 +69,13 @@ function Textbooks({ query }: { query: string }) {
     tag={lead === mainline ? { text: '当前主线', tone: 'slate' } : lead.done > 0 ? { text: '正在读', tone: 'oat' } : undefined}
     leadTitle={lead === mainline && plan?.position.current ? `${lead.title} · Unité ${plan.position.current.unit}` : lead.title}
     tagOf={(item) => item === mainline ? '主线中' : belowStart(item.id) ? '起点以下 · 已跳过' : undefined}>
-    <TextbookPreview key={selected.id} item={selected} />
+    <TextbookPreview key={selected.id} item={selected} lead={selected === lead} />
   </Shelf>
 }
 
-/** A bundled textbook's units, each with its steps; an import or Édito has no unit list here and just opens. */
-function TextbookPreview({ item }: { item: ShelfItem }) {
+/** A bundled textbook's units, each with its steps; an import or Édito has no unit list here and just opens.
+    The one in the strip above is opened from there: its preview repeats no button (one way in per screen). */
+function TextbookPreview({ item, lead }: { item: ShelfItem; lead: boolean }) {
   const bundled = /^\/library\/textbooks\/(?!imported\/)[^/]+(\/[^/]+)?$/u.test(item.to)
   const [book, setBook] = useState<Textbook>()
   useEffect(() => {
@@ -85,10 +86,10 @@ function TextbookPreview({ item }: { item: ShelfItem }) {
   }, [bundled, item.id])
   const units = book?.id === item.id ? book.units : []
   return <>
-    <PreviewHead item={item} action={<Link className="btn3 small" to={item.to} aria-label={`${openLabel(item)} ${item.title}`}>{openLabel(item)}</Link>} />
+    <PreviewHead item={item} action={lead ? undefined : <Link className="btn3 small" to={item.to} aria-label={`${openLabel(item)} ${item.title}`}>{openLabel(item)}</Link>} />
     {units.length > 0 ? <ul className="v8-unit-list" aria-label="单元">{units.map((unit) => <UnitCard key={unit.unit} book={book!} unit={unit} />)}</ul>
-      : <p className="v8-meta v8-shelf-note">{bundled ? book ? '这本没有单元目录。' : '正在读取目录…' : item.to.includes('/imported/') ? '导入的课本从目录页进入。' : '在本机的 PDF 里读。'}</p>}
-    {bundled && <Link className="btn3 quiet small v8-shelf-more" to={`/library/textbooks/${encodeURIComponent(item.id)}`}>完整目录与音频</Link>}
+      : bundled ? <p className="v8-meta v8-shelf-note">{book ? '没有单元目录' : '正在读取目录…'}</p> : null}
+    {bundled && <Link className="btn3 quiet small v8-shelf-more" to={`/library/textbooks/${encodeURIComponent(item.id)}`}>目录与音频</Link>}
   </>
 }
 const STEP_SHORT: Record<string, string> = { input: '输入', focus: '聚焦', vocabulary: '词汇', output: '输出', fluency: '流利', quiz: '测验' }
@@ -140,8 +141,8 @@ function Literature({ query }: { query: string }) {
         <span className="v8-meta">第 {chapter.from}–{chapter.to} 段{state && ` · ${state}`}</span>
       </Link></li>
     })}</ul> : excerpt && excerpt.length > 0 ? <div className="v8-shelf-excerpt" lang="fr" aria-label={at >= 0 ? '读到这里' : '开头'}>{excerpt.map((text, index) => <p key={index}>{text}</p>)}</div>
-      : <p className="v8-meta v8-shelf-note">还没有章节目录。</p>}
-    <Link className="btn3 primary v8-shelf-enter" to={selected.to} aria-label={`${openLabel(selected)} ${selected.title}`}>{selected.done > 0 && selected.done < 1 ? '继续读' : '进入阅读'}</Link>
+      : null}
+    {selected !== lead && <Link className="btn3 v8-shelf-enter" to={selected.to} aria-label={`${openLabel(selected)} ${selected.title}`}>{openLabel(selected)}</Link>}
   </Shelf>
 }
 
@@ -182,7 +183,7 @@ function Shelf({ kind, items, query, lead, selected, choose, tag, leadTitle, lea
           <p className="v8-meta">{lead.meta}</p>
           {lead.done > 0 && <p className="v8-ribbon-progress"><span className="v8-bar" data-tone={kind === 'literature' ? 'oat' : undefined} style={{ '--share': lead.done } as CSSProperties} aria-hidden="true"><span /></span><span className="v8-meta">{Math.round(lead.done * 100)}%</span></p>}
         </div>
-        <Link className="btn3 primary" to={lead.to} aria-label={`${openLabel(lead)} ${lead.title}`}>{leadAction ?? (lead.done > 0 && lead.done < 1 ? '继续阅读' : '打开')}</Link>
+        <Link className="btn3 primary" to={lead.to} aria-label={`${openLabel(lead)} ${lead.title}`}>{leadAction ?? openLabel(lead)}</Link>
       </section>
       {shown.length === 0 ? <Empty title="没有符合的书" /> : <ul className="v8-covers" aria-label={`全部${NAMES[kind]}`}>{shown.map((item) => <li key={item.id} data-shelf-id={item.id}>
         <button type="button" className="v8-cover-pick" aria-pressed={item === selected} onClick={() => choose(item.id)} onDoubleClick={() => { void navigate(item.to) }}>
@@ -257,11 +258,11 @@ function Cahiers({ query }: { query: string }) {
   }
   return <div ref={root} className="v8-shelf-host"><Shelf kind="cahiers" items={items} query={query} lead={lead} selected={selected} choose={setChosen}
     tag={lead.at ? { text: `本期在读 · ${lead.line}`, tone: 'sage' } : { text: lead.line ?? '最新一期', tone: 'sage' }} leadTitle={lead.title}
-    leadAction={lead.at ? '继续精读' : '从第一篇读'}>
+    leadAction={lead.at ? '继续读' : '从第一篇读'}>
     <header className="v8-shelf-preview-head">
       <div><h2 lang="fr">{selected.caption}</h2><p className="v8-meta">{articles.length} 篇 · {articles.reduce((sum, piece) => sum + piece.readMinutes, 0)} 分钟</p></div>
     </header>
     <ul className="v8-unit-list" aria-label="本期文章">{rows}</ul>
-    {first && <Link className="btn3 primary v8-shelf-enter" to={`/library/cahiers/${encodeURIComponent(first.id)}`}>从第一篇读</Link>}
+    {first && selected !== lead && <Link className="btn3 v8-shelf-enter" to={`/library/cahiers/${encodeURIComponent(first.id)}`}>从第一篇读</Link>}
   </Shelf></div>
 }
