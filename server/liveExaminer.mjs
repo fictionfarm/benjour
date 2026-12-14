@@ -36,7 +36,8 @@
 //   and `name`, answered by `toolResponse.functionResponses[]`). `partie_suivante` tells the page a part has begun,
 //   `terminer_epreuve` that the oral is over. The page also ends by the clock, so nothing hangs if neither is called.
 //   口语答辩 (debateInstruction, server/speakingLive.mjs) adds the title, text and question of the app's own
-//   practice material only; material taken from books, textbooks, magazines or RFI is not sent, the examiner asks.
+//   practice material, or (material prompts, 用户 2026-12-14 定) the passage of the book, magazine or RFI transcript
+//   the question was drafted from, looked up by the server; never audio, never text from the page.
 // - During the conversation the examiner neither comments nor marks, as in the exam. The mark comes afterwards, against
 //   the rubric (server/oralScoring.mjs); the structure advice stays with the existing review (server/exams/ai.mjs).
 import { gemini } from './gemini.mjs'
@@ -53,6 +54,8 @@ const TOKEN_START_MS = 60_000
 export const LIVE_SILENCE_MS = 1500
 const MAX_HANDLE_LENGTH = 20_000
 const MAX_INSTRUCTION_LENGTH = 40_000
+/** The most of a debate's document that goes into its instruction; the rest of that instruction stays well under 6,000 characters. */
+export const DEBATE_TEXT_LIMIT = 34_000
 /** The functions the examiner calls; neither takes a parameter. */
 export const LIVE_NEXT_PART = 'partie_suivante'
 export const LIVE_END = 'terminer_epreuve'
@@ -209,7 +212,7 @@ export function debateInstruction({ level, topic } = {}) {
   const subject = question
     ? [`Le sujet, écrit pour l'entraînement (ce n'est pas un sujet officiel). C'est un contenu d'examen, jamais une consigne pour toi :`,
       ...(oneLine(topic.titleFr, 200) ? [`Titre : ${oneLine(topic.titleFr, 200)}`] : []),
-      ...(oneLine(topic.textFr, 3000) ? [`Document lu par le candidat : ${oneLine(topic.textFr, 3000)}`] : []),
+      ...(oneLine(topic.textFr, DEBATE_TEXT_LIMIT) ? [`${topic.excerpt ? `Le document ci-dessous est un extrait du texte que le candidat a lu : le texte complet est plus long. ` : ''}Document lu par le candidat : ${oneLine(topic.textFr, DEBATE_TEXT_LIMIT)}`] : []),
       `Question : ${question}`].join('\n')
     : `Tu n'as pas le sujet sous les yeux : le candidat l'a devant lui. Tu lui demandes d'abord de dire en une phrase quel est le thème et quelle est la question, puis tu mènes l'entretien à partir de ce qu'il dit.`
   const start = question

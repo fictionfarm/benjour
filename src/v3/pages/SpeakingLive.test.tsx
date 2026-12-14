@@ -141,7 +141,7 @@ it('a speaking prompt made from a material names only its id; the server looks t
   })
   render(<PlayerProvider><MemoryRouter initialEntries={['/speaking?prompt=prompts-fixture-speaking']}><RecordsProvider><Routes><Route path="/speaking" element={<SpeakingPage />} /></Routes></RecordsProvider></MemoryRouter></PlayerProvider>)
   fireEvent.click(await screen.findByRole('button', { name: '准备好了，开始陈述' }))
-  expect(screen.getByText(/对话期间你的声音和这道题、材料名和出题依据的几句原文会发给 Google/u)).toBeInTheDocument()
+  expect(screen.getByText(/对话期间你的声音和这道题、材料名和出题所用的那段原文文字（不含音频）会发给 Google/u)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '开始和考官对话' }))
   await waitFor(() => expect(live.started).toBe(1))
   await live.options!.ticket()

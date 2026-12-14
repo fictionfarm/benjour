@@ -9,14 +9,21 @@
 //   of L'atelier A1/A2, not text from the book → the prompt goes in as the question.
 // - Material prompts (?prompt=…, 从书库/教材/杂志/RFI 材料出的口语题): the question was drafted from a passage of those
 //   sources and is kept in this profile's own cache with the sentences it rests on (server/materialPrompts.mjs).
-//   Since 2026-12-13 (用户定：为了让对话者知道内容，题目和材料文字可以由服务端取出写进指令) the question, the
-//   material's label and those sentences go into the instruction; the passage as a whole and any audio do not.
+//   Since 2026-12-14 (用户定：材料口语题的整段原文文字发给 Google，音频仍不发) the question, the material's label
+//   and the whole passage the question was drafted from go into the instruction and into the mark's request: the
+//   server reads that passage again from where the prompt says it came from (materialPassage). A passage longer than
+//   the instruction allows is cut around the sentences the question rests on, and the instruction says it is an
+//   extract. When the passage cannot be read any more (the material is gone or has changed, RFI does not answer), the
+//   question goes with those sentences only, as it did from 2026-12-13. No audio is ever sent: an RFI programme, an
+//   Édito or textbook recording is neither put in the instruction nor uploaded; a listening material is its
+//   transcript's text only.
 // The page names only which material it is (an id); the text itself is looked up here, so nothing the page writes
 // reaches the instruction.
 import documentsFile from '../content/speaking/documents.json' with { type: 'json' }
 import prompts from '../content/mainline/prompts.json' with { type: 'json' }
 import { createLearnStore, learnDirectory } from './learn.mjs'
-import { cleanLiveTurns, createLiveExaminerToken, debateInstruction, debatePlan, LiveExaminerError, liveTranscriptText } from './liveExaminer.mjs'
+import { cleanLiveTurns, createLiveExaminerToken, DEBATE_TEXT_LIMIT, debateInstruction, debatePlan, LiveExaminerError, liveTranscriptText } from './liveExaminer.mjs'
+import { matchMaterialQuote, prepareMaterial } from './materialQuestions.mjs'
 import { readMaterialPrompt } from './materialPrompts.mjs'
 import { debateRubric, OralScoringError, scoreOral } from './oralScoring.mjs'
 import { copyAudioAnalysis, validAudioAnalysis } from './audioAnalysisShape.mjs'
@@ -43,21 +50,69 @@ export function debateScene(input) {
   return { level }
 }
 
+const PASSAGE_TIMEOUT_MS = 8_000
+/** `text` cut to `limit` characters around `spans` ([{ start, end }]), at sentence or word boundaries where it can. */
+export function passageAround(text, spans, limit = DEBATE_TEXT_LIMIT) {
+  if (text.length <= limit) return { text, excerpt: false }
+  const first = Math.min(...spans.map((span) => span.start)), last = Math.max(...spans.map((span) => span.end))
+  // Sentences too far apart to fit together: the extract is centred on the first one.
+  const centre = last - first <= limit ? (first + last) / 2 : (first + spans.find((span) => span.start === first).end) / 2
+  let start = Math.max(0, Math.min(Math.round(centre - limit / 2), text.length - limit)), end = start + limit
+  // Move each cut edge inwards to the nearest sentence end, or failing that to a space, without losing a sentence the question rests on.
+  const inner = spans.filter((span) => span.start >= start && span.end <= end)
+  const keepFrom = inner.length ? Math.min(...inner.map((span) => span.start)) : end, keepTo = inner.length ? Math.max(...inner.map((span) => span.end)) : start
+  if (start > 0) {
+    const head = text.slice(start, Math.min(keepFrom, start + 600)), sentence = /[.!?…][»”"’']*\s+/u.exec(head) ?? /\s+/u.exec(head)
+    if (sentence) start += sentence.index + sentence[0].length
+  }
+  if (end < text.length) {
+    const from = Math.max(keepTo, end - 600), tail = text.slice(from, end)
+    const stops = [...tail.matchAll(/[.!?…][»”"’']*(?=\s)/gu)], spaces = [...tail.matchAll(/\s+/gu)]
+    if (stops.length) end = from + stops.at(-1).index + stops.at(-1)[0].length
+    else if (spaces.length) end = from + spaces.at(-1).index
+  }
+  return { text: text.slice(start, end).trim(), excerpt: true }
+}
+
+/**
+ * The passage a material prompt was drafted from, read again by the server from where the prompt says it came from
+ * (a book of the library, a Cahiers or magazine article, an RFI programme's official transcript): { text, excerpt },
+ * or undefined when it cannot be read or no longer holds the sentences the question rests on. Text only, never audio.
+ */
+export async function materialPassage(prompt, { prepare = prepareMaterial, limit = DEBATE_TEXT_LIMIT, timeoutMs = PASSAGE_TIMEOUT_MS } = {}) {
+  const from = prompt?.material
+  try {
+    const payload = from.kind === 'rfi' ? { kind: 'rfi', pageUrl: from.pageUrl }
+      // A section is asked for by at most five paragraphs; one that was widened backwards to reach the minimum length is
+      // widened again the same way from its last five. Whatever comes back must still hold the question's sentences.
+      : from.kind === 'literature' ? { kind: 'literature', id: from.id, range: { from: Math.max(from.range.from, from.range.to - 4), to: from.range.to } }
+        : { kind: from.kind, id: from.id }
+    const material = await prepare(payload, { signal: AbortSignal.timeout(timeoutMs) })
+    const spans = prompt.evidence.map((quote) => matchMaterialQuote(material.text, quote))
+    // A material that has changed since the question was drafted is not the passage the learner prepared from.
+    if (typeof material.text !== 'string' || !material.text.trim() || !spans.length || !spans.every(Boolean)) return undefined
+    return passageAround(material.text, spans, limit)
+  } catch { return undefined }
+}
+
 /** As debateScene, and a material prompt by its id: read from this profile's cache, never taken from the page. */
-export async function liveScene(input, { directory = learnDirectory(), readPrompt = readMaterialPrompt } = {}) {
+export async function liveScene(input, { directory = learnDirectory(), readPrompt = readMaterialPrompt, readPassage = materialPassage } = {}) {
   if (input?.promptId === undefined) return debateScene(input)
   let prompt
   try { prompt = await readPrompt(input.promptId, { directory }) } catch { throw new SpeakingError('这道材料口语题在本机找不到了，考官没有接通。请回到材料重新出题。', 404) }
   if (prompt.kind !== 'speaking') throw new SpeakingError('答辩材料无效，考官没有接通。')
-  return { level: LEVELS.includes(prompt.level) ? prompt.level : 'B2', topic: { titleFr: prompt.material.label, textFr: (prompt.evidence ?? []).join(' '), questionFr: prompt.questionFr } }
+  const passage = await readPassage(prompt)
+  return { level: LEVELS.includes(prompt.level) ? prompt.level : 'B2', topic: { titleFr: prompt.material.label, questionFr: prompt.questionFr,
+    // The whole passage; cut around the question's sentences when it is too long; those sentences alone when it cannot be read.
+    ...(passage ? { textFr: passage.text, ...(passage.excerpt ? { excerpt: true } : {}) } : { textFr: (prompt.evidence ?? []).join(' '), excerpt: true }) } }
 }
 
 /** One single-use token for a 口语答辩 conversation; the page never receives the key. A failure is a fixed reason, nothing else is tried. */
-export async function speakingLiveToken(input, { directory = learnDirectory(), liveToken = createLiveExaminerToken, readPrompt } = {}) {
+export async function speakingLiveToken(input, { directory = learnDirectory(), liveToken = createLiveExaminerToken, readPrompt, readPassage } = {}) {
   if (input?.handle !== undefined && typeof input.handle !== 'string') throw new SpeakingError('考官会话的续接信息无效，请重新开始对话。')
   const settings = await createLearnStore(directory).settings()
   if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
-  const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}) })
+  const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}), ...(readPassage ? { readPassage } : {}) })
   try { return await liveToken({ level: scene.level, instruction: debateInstruction(scene), plan: debatePlan(scene.level), ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
   catch (error) { throw new SpeakingError(error instanceof LiveExaminerError ? error.message : '考官没有接通，请稍后重试。', error instanceof LiveExaminerError ? error.statusCode : 502) }
 }
@@ -70,10 +125,10 @@ export async function speakingLiveToken(input, { directory = learnDirectory(), l
  * (uploaded through Google's Files API and deleted there once the mark is over). → { level, points, maxPoints, model,
  * criteria, adviceZh, heard }. A failure is a fixed reason.
  */
-export async function speakingLiveScore(input, { directory = learnDirectory(), score = scoreOral, scoringDeps = {}, readPrompt, wave, signal } = {}) {
+export async function speakingLiveScore(input, { directory = learnDirectory(), score = scoreOral, scoringDeps = {}, readPrompt, readPassage, wave, signal } = {}) {
   const settings = await createLearnStore(directory).settings()
   if (oralExaminerServiceOf(settings) !== 'google') throw new SpeakingError(LIVE_OFF_MESSAGE, 409)
-  const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}) }), turns = cleanLiveTurns(input.turns)
+  const scene = await liveScene(input, { directory, ...(readPrompt ? { readPrompt } : {}), ...(readPassage ? { readPassage } : {}) }), turns = cleanLiveTurns(input.turns)
   if (!turns?.some((turn) => turn.role === 'candidate')) throw new SpeakingError('对话里没有你的发言，考官没有评分。')
   if (input.audioAnalysis !== undefined && input.audioAnalysis !== null && !validAudioAnalysis(input.audioAnalysis)) throw new SpeakingError('录音分析无效，考官没有评分。')
   const rubric = debateRubric(scene.level)

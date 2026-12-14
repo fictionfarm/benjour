@@ -31,7 +31,7 @@ export function LiveDebate({ scene, disabled, onActivity, onStart, onTake }: {
   const active = live.running || live.busy
   useEffect(() => { onActivity(active) }, [active, onActivity])
   useEffect(() => { if (live.state === 'connecting') onStart() }, [live.state, onStart])
-  const sent = 'documentId' in scene ? '这份材料（标题、短文和问题）' : 'bookId' in scene ? '这道题' : 'promptId' in scene ? '这道题、材料名和出题依据的几句原文' : undefined
+  const sent = 'documentId' in scene ? '这份材料（标题、短文和问题）' : 'bookId' in scene ? '这道题' : 'promptId' in scene ? '这道题、材料名和出题所用的那段原文文字（不含音频）' : undefined
   return <div className="live8">
     {!live.running && !live.saved && <p className="note3">考官由 Google {LIVE_EXAMINER_MODEL} 实时扮演：对话期间你的声音{sent ? `和${sent}会发给 Google` : '会发给 Google，材料原文不发送，考官会先问你题目'}。建议戴耳机。到时间考官会收尾并结束对话；结束后你这一侧的录音自动发给 Google 分析，考官再按 DELF 该等级「表达观点 + 讨论」的评分项给分。</p>}
     <LiveConversationView live={live} disabled={disabled} failedHint=" 不会改用本机录音代替；也可以结束对话，用已说的部分继续。" />
