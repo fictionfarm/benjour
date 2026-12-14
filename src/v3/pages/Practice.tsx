@@ -165,7 +165,7 @@ export function PracticeOutputPage() {
       <section className="v8-hub v8-scroll" aria-label="写与说的练习"><ul>
         <Start to="/writing?mode=today&from=practice" name="每日仿写" tag="开始写" tone="slate" meta={reviews.length > 0 ? `改错句 ${reviews.length} 道 · ${due} 道到期` : undefined} />
         <Start to="/writing?mode=exam" name="考试作文" tag="选题" tone="oat" meta={`${SUJETS.length} 个题目${exams > 0 ? ` · 写过 ${exams} 篇` : ''}`} />
-        <Start to="/speaking?mode=practice" name="口语答辩" tag="开始说" tone="mauve" meta={spoken.okRatio !== null ? `近 14 天「基本对」${Math.round(spoken.okRatio * 100)}% · ${spoken.assessed} 次` : undefined} />
+        <Start to="/speaking?mode=practice" name="口语答辩" tag="开始说" tone="mauve" meta={spoken.rate !== null ? `近 14 天考官评分 ${Math.round(spoken.rate * 100)}% · ${spoken.marked} 次` : undefined} />
       </ul></section>
       <aside className="v8-zone v8-practice-side" aria-label="作文题目与答辩材料">
         <h2 className="v8-zone-title"><span>作文题目与答辩材料</span>{records.writing.length > 0 && <Link to={archiveAt('写')}>写过的习作 ›</Link>}</h2>

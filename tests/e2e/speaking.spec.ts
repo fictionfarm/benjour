@@ -188,7 +188,9 @@ test('step5b: today → keyboard debate → confirmed text → two spoken follow
   // The records are in 我的 › 档案.
   await activate(page, page.getByRole('navigation', { name: '本区页签' }).getByRole('link', { name: '档案', exact: true }))
   await selectTabWithKeyboard(page, page.getByRole('tablist', { name: '记录分类' }), '说')
-  await expect(page.getByText(/2 分 00 秒$/)).toBeVisible()
+  // The debate is listed with its length (the statement and both follow-ups); no recognition ratio is made any more.
+  await expect(page.getByRole('region', { name: '最近 14 天的答辩' }).getByRole('listitem')).toHaveText(/Téléphones interdits en salle.*· 2 分 02 秒$/)
+  await expect(page.getByText(/「基本对」的比例/)).toHaveCount(0)
 })
 
 test('step5b: missing transcription model permits recording-only completion and points to settings', async ({ page }) => {
@@ -323,7 +325,6 @@ test('step5b: model and save failures can be retried, microphone permission fail
   await activate(page, (await output(page)).getByRole('button', { name: '开始', exact: true }))
   await activate(page, page.getByRole('button', { name: '准备好了，开始陈述' }))
   await take(page, '陈述', 5)
-  await activate(page, page.getByRole('button', { name: '有不少不对' }))
   await activate(page, page.getByRole('button', { name: '检查结构，开始追问' }))
   await expect(page.getByRole('alert')).toContainText('额度已经用完')
   await activate(page, page.getByRole('button', { name: '重试结构检查' }))

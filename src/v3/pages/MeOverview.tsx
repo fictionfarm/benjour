@@ -10,7 +10,7 @@ import { useRecords } from '../learn/recordsContext'
 import { localDate } from '../learn/schedule'
 import type { LearnRecords, SpeakingRecord, WritingRecord } from '../learn/types'
 import { debateCheck, speakingPair, writingPair, type Pair, type Then } from '../learn/progressPairs'
-import { clockLabel } from '../learn/speaking'
+import { clockLabel, examinerRate } from '../learn/speaking'
 import { useDayNames } from '../learn/useDayNames'
 import { writingReviewItems } from '../learn/writing'
 import { useTodayPlan } from '../learn/useTodayPlan'
@@ -32,32 +32,31 @@ const ratio = (part: number, whole: number) => whole > 0 ? part / whole : undefi
 
 /** The measures, each computed the same way for any stretch of days. First answers are split as
     the statistics column used to split them: an item with a verb counts as conjugation, every
-    other item as grammar. Speaking is the share of assessed recordings recognised as 基本对. */
+    other item as grammar. Speaking is the mean share of the points the live examiner gave to the debates it marked. */
 function measures(records: LearnRecords, span: Window, isVerb: (itemId: string) => boolean) {
   const reading = within(records.reading, span), firsts = within(records.attempts, span).filter((attempt) => attempt.kind === 'first')
   const listening = within(records.listening, span), writing = within(records.writing, span)
   const words = reading.reduce((sum, record) => sum + record.words, 0), written = writing.reduce((sum, record) => sum + record.words, 0)
   const verbs = firsts.filter((attempt) => isVerb(attempt.itemId)), grammar = firsts.filter((attempt) => !isVerb(attempt.itemId))
-  const assessed = within(records.speaking, span).filter((record) => record.recognized !== null)
   const lookups = reading.reduce((sum, record) => sum + record.lookups, 0)
   return {
     lookups: words > 0 ? lookups / words : undefined, lookupCount: lookups, readWords: words,
     grammar: ratio(grammar.filter((attempt) => attempt.correct).length, grammar.length),
     verbs: ratio(verbs.filter((attempt) => attempt.correct).length, verbs.length),
     listening: ratio(listening.reduce((sum, record) => sum + record.correct, 0), listening.reduce((sum, record) => sum + record.total, 0)),
-    speaking: ratio(assessed.filter((record) => record.recognized === 'ok').length, assessed.length),
+    speaking: examinerRate(within(records.speaking, span)).rate ?? undefined,
     corrections: written > 0 ? writing.reduce((sum, record) => sum + record.corrections.length, 0) / written * 100 : undefined,
   }
 }
 const percent = (value: number) => `${Math.round(value * 100)}%`
 type Measures = ReturnType<typeof measures>
-const ROWS: { key: Exclude<keyof Measures, 'lookupCount' | 'readWords'>; name: string; show: (value: number, all: Measures) => string; lowerIsBetter?: boolean }[] = [
+const ROWS: { key: Exclude<keyof Measures, 'lookupCount' | 'readWords'>; name: string; show: (value: number, all: Measures) => string; lowerIsBetter?: boolean; hideEmpty?: boolean }[] = [
   // Counts, not a rounded rate: 1 lookup in 2534 words must not read as 0 (same wording as the 阅读 tab).
   { key: 'lookups', name: '阅读查词密度', show: (_value, all) => `${all.lookupCount} 次 / ${all.readWords} 词`, lowerIsBetter: true },
   { key: 'grammar', name: '语法首次正确率', show: percent },
   { key: 'verbs', name: '变位速答正确率', show: percent },
   { key: 'listening', name: '盲听正确率', show: percent },
-  { key: 'speaking', name: '口语「基本对」', show: percent },
+  { key: 'speaking', name: '口语考官评分得分率', show: percent, hideEmpty: true },
   { key: 'corrections', name: '写作每百词纠正', show: (value) => `${value.toFixed(1)} 处`, lowerIsBetter: true },
 ]
 
@@ -174,8 +173,10 @@ function Compare({ records }: { records: LearnRecords }) {
   const before = measures(records, then, isVerb), after = measures(records, { from: now - 14 * DAY, to: now + DAY }, isVerb)
   return <section className="v8-zone v8-me-progress" aria-label="对比">
     <header className="v8-kicker"><h2>{monthOld ? '一个月前' : '第一周'} → 现在</h2><span>近 14 天对比{monthOld ? ' 30 天前' : '第一周'}</span></header>
-    <table className="v8-me-compare"><tbody>{ROWS.map(({ key, name, show, lowerIsBetter }) => {
+    <table className="v8-me-compare"><tbody>{ROWS.map(({ key, name, show, lowerIsBetter, hideEmpty }) => {
       const a = before[key], b = after[key]
+      // No debate was marked by the examiner in either stretch: the row says nothing, so it is left out.
+      if (hideEmpty && a === undefined && b === undefined) return null
       const better = a !== undefined && b !== undefined && a !== b ? (b < a) === Boolean(lowerIsBetter) : undefined
       return <tr key={key}><th scope="row">{name}</th><td>{a === undefined ? '—' : show(a, before)}</td><td data-better={better}>{b === undefined ? '—' : show(b, after)}</td></tr>
     })}</tbody></table>
