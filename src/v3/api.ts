@@ -11,13 +11,13 @@ import type { TenseReference } from './words/types'
 // The new app's calls to the local service. Nothing here touches the old app's archive.
 import type { CahiersArchiveIndex, CahiersArticleReading, SelectionTranslation } from '@/lib/api'
 import type { TranslateServices } from './reading/SelectionTranslate'
-import type { Attempt, AudioAnalysis, AudioAnalysisMode, DebateScore, Flag, FluencyInput, FluencyRecord, LearnRecords, LearnSettings, ListeningInput, ListeningRecord, ReadingInput, ReadingRecord, WritingInput, WritingRecord, WritingResult, SpeakingInput, SpeakingRecord, DebateResult } from './learn/types'
+import type { Attempt, AudioAnalysis, AudioAnalysisMode, DebateReview, Flag, FluencyInput, FluencyRecord, LearnRecords, LearnSettings, ListeningInput, ListeningRecord, ReadingInput, ReadingRecord, WritingInput, WritingRecord, WritingResult, SpeakingInput, SpeakingRecord, DebateResult } from './learn/types'
 import type { BlindListening, ListeningBook, ListeningQuestions, ListeningRetellFeedback } from './learn/listening'
 import type { MainlineEvent, SessionCandidates, SessionSelection } from '@/learn/coreSession.mjs'
 import type { Textbook } from './textbook/types'
 import type { AcfleItem } from '@/learn/acfle.mjs'
 import type { BookItem } from '@/learn/books.mjs'
-import type { Exam, ExamCatalogue, ExamResult, OralAudioAnalysis, OralScore, SectionCode, MockState, WritingEstimate, OralTranscript, OralFeedback, CriterionConfirmation } from './exams/types'
+import type { Exam, ExamCatalogue, ExamResult, OralScore, SectionCode, MockState, WritingEstimate, OralTranscript, OralFeedback, CriterionConfirmation } from './exams/types'
 import type { LiveTicket, LiveTurn } from './exams/liveSession'
 
 /** The local service said no: its message, and the HTTP status that says what kind of no
@@ -75,7 +75,6 @@ export const examsApi = {
   // The live examiner (设置 › 语音与朗读 › 口语考官): a single-use token for one connection to Google, then both sides as transcribed.
   oralLiveToken: (activityId: string, handle?: string) => fetchJson<LiveTicket>('/api/learn/exams/oral-live-token', { method: 'POST', body: JSON.stringify({ activityId, ...(handle ? { handle } : {}) }) }),
   /** The whole oral with the live examiner, the candidate's side, analysed by Google Gemini; asked for by the result page itself once the exam is handed in. */
-  oralAudioAnalysis: (activityId: string, redo = false, signal?: AbortSignal) => fetchJson<OralAudioAnalysis>('/api/learn/exams/oral-audio-analysis', { method: 'POST', signal, body: JSON.stringify({ activityId, ...(redo ? { redo: true } : {}) }) }),
   /** The examiner's mark of an oral held with the live examiner, by Google Gemini against the paper's oral rubric; asked for by the result page itself. */
   oralScore: (activityId: string, redo = false) => fetchJson<OralScore>('/api/learn/exams/oral-score', { method: 'POST', body: JSON.stringify({ activityId, ...(redo ? { redo: true } : {}) }) }),
   oralLiveTranscript: (activityId: string, partId: string, turns: LiveTurn[]) => fetchJson<OralTranscript>('/api/learn/exams/oral-live-transcript', { method: 'POST', body: JSON.stringify({ activityId, partId, turns }) }),
@@ -307,8 +306,6 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 export const audioAnalysisApi = {
   status: (signal?: AbortSignal) => fetchJson<AudioAnalysisStatus>('/api/audio/status', { signal }),
-  /** A long recording (a conversation with the live examiner): the server cuts it into pieces, has each analysed and merges them. */
-  analyzeLong: (blob: Blob, signal?: AbortSignal) => fetchJson<AudioAnalysis & { audioSeconds: number; segments: number }>('/api/audio/analyze-long', { method: 'POST', signal, body: blob, headers: { 'Content-Type': 'audio/wav' } }),
   analyze: async (input: AudioAnalysisRequest, signal?: AbortSignal): Promise<AudioAnalysis> => {
     const bytes = await blobBytes(input.blob)
     signal?.throwIfAborted()
@@ -338,15 +335,16 @@ export const speakingApi = {
   }),
   /** A single-use token for 口语答辩 with the live examiner; the server looks the material up by id (server/speakingLive.mjs). */
   /**
-   * The examiner's mark after a live debate, by Google Gemini; `audioAnalysis` is the whole recording's, when there is one.
-   * `recording` (the learner's side, WAVE) goes in the same body, after the JSON and its 4-byte length: the model hears it.
+   * The result after a live debate, in one request to Google Gemini: the mark, the structure and, from the recording,
+   * pronunciation and fluency. `recording` (the learner's side, WAVE) goes in the same body, after the JSON and its
+   * 4-byte length: the model hears it.
    */
-  liveScore: (scene: DebateLiveScene, turns: LiveTurn[], audioAnalysis: AudioAnalysis | undefined, recording: Blob | undefined, signal?: AbortSignal) => {
-    const text = new TextEncoder().encode(JSON.stringify({ ...scene, turns, ...(audioAnalysis ? { audioAnalysis } : {}) }))
-    if (!recording) return fetchJson<DebateScore>('/api/speaking/live-score', { method: 'POST', signal, body: text, headers: { 'Content-Type': 'application/json' } })
+  liveScore: (scene: DebateLiveScene, turns: LiveTurn[], recording: Blob | undefined, signal?: AbortSignal) => {
+    const text = new TextEncoder().encode(JSON.stringify({ ...scene, turns }))
+    if (!recording) return fetchJson<DebateReview>('/api/speaking/live-score', { method: 'POST', signal, body: text, headers: { 'Content-Type': 'application/json' } })
     const length = new Uint8Array(4)
     new DataView(length.buffer).setUint32(0, text.length)
-    return fetchJson<DebateScore>('/api/speaking/live-score', { method: 'POST', signal, body: new Blob([length, text, recording]), headers: { 'Content-Type': 'application/octet-stream' } })
+    return fetchJson<DebateReview>('/api/speaking/live-score', { method: 'POST', signal, body: new Blob([length, text, recording]), headers: { 'Content-Type': 'application/octet-stream' } })
   },
   liveToken: (scene: DebateLiveScene, handle?: string) => fetchJson<LiveTicket>('/api/speaking/live-token', { method: 'POST', body: JSON.stringify({ ...scene, ...(handle ? { handle } : {}) }) }),
 }

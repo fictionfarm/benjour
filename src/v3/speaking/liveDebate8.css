@@ -1,9 +1,0 @@
-/* 口语答辩 with the live examiner: while the conversation is on screen, the stage takes the column's height and the
-   conversation fills it (as .live8 in exams8.css), instead of sitting in a small box. */
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .workspace5 > section.page5-stack:first-child:has(.live8) { align-self: stretch; }
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .page5-scroll > .live8 { flex: 1 1 auto; min-height: 0; max-width: none; display: flex; flex-direction: column; gap: 10px; }
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .live8 > * { flex: none; margin: 0; }
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .live8 > .live8-log { flex: 1 1 auto; min-height: 10em; overflow-y: auto; }
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .live8-log { padding-top: 8px; border-top: 0.5px solid var(--line); }
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .live8-log p { margin: 0 0 10px; color: var(--ink); font: 400 var(--t-body)/1.6 var(--font-sans); }
-html:root .app3 .main3 .rd-drill.v8-drill.speaking3 .live8-log p > .note3 { margin-right: 6px; font-size: var(--t-micro); }

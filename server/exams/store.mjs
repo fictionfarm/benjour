@@ -46,7 +46,7 @@ export function gradeActivity(manifest, events, activityId) {
     transcriptPages: section.transcriptPages, answerPages: section.answerPages?.length ? section.answerPages : manifest.referencePages,
     ...(manifest.category === 'prep-book' ? { transcripts: section.transcripts ?? [] } : {}) }
 }
-export function createExamStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), aiOptions, transcribe, liveToken, analyzeLong, score, random } = {}) {
+export function createExamStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), aiOptions, transcribe, liveToken, score, random } = {}) {
   const path = join(resolve(directory), 'exams.jsonl')
   async function events() {
     await noSymlinks(path, { missing: true })
@@ -72,7 +72,7 @@ export function createExamStore({ directory = learnDirectory(), content = conten
   return {
     ...mock,
     ...createOralDrawActions({ content, context, save, serial: (fn) => serial(path, fn), base, ...(random ? { random } : {}) }),
-    ...createProductionActions({ directory, content, context, events, save, serial: (fn) => serial(path, fn), base, recording: mock.recording, aiOptions, transcribe, liveToken, analyzeLong, score }),
+    ...createProductionActions({ directory, content, context, events, save, serial: (fn) => serial(path, fn), base, recording: mock.recording, aiOptions, transcribe, liveToken, score }),
     events,
     result: async (id) => {
       const ctx = await context(id)

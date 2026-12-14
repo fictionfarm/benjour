@@ -7,8 +7,6 @@ import { runExamAI } from './ai.mjs'
 import { saveExamRecording, recordingForTranscription } from './recording.mjs'
 import { cleanLiveTurns, createLiveExaminerToken, examInstruction, LiveExaminerError, livePlan, liveTranscriptText } from '../liveExaminer.mjs'
 import { oralScene, readOralDraw } from './oral-draw.mjs'
-import { analyzeLongRecording } from '../audioAnalysisLong.mjs'
-import { AudioAnalysisError } from '../audioAnalysis.mjs'
 import { mockDurations } from './mock-rules.mjs'
 import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from '../voicePreferences.mjs'
 import { levelCriteria, OralScoringError, scoreOral } from '../oralScoring.mjs'
@@ -35,9 +33,7 @@ export function confirmedCriteria(input, history, result) {
   })
   return { criteria, estimateId: oral ? estimate.scoreId : estimate.estimateId, points: criteria.reduce((n, c) => n + c.points, 0) }
 }
-export function createProductionActions({ directory, content, context, save, serial, base, recording, aiOptions = {}, transcribe = transcribeSpeech, liveToken = createLiveExaminerToken, analyzeLong = analyzeLongRecording, score = scoreOral }) {
-  // Pieces of a long recording already analysed, kept while the server runs so a retry does not send them again.
-  const analysed = new Map()
+export function createProductionActions({ directory, content, context, save, serial, base, recording, aiOptions = {}, transcribe = transcribeSpeech, liveToken = createLiveExaminerToken, score = scoreOral }) {
   async function submitted(id, code) {
     const ctx = await context(id)
     if (ctx.started.section !== code || !ctx.result.submitted) throw new ExamError('请先完成并交本项。')
@@ -125,23 +121,20 @@ export function createProductionActions({ directory, content, context, save, ser
       const event = { ...base(ctx.started), type: 'oral-transcribed', text, originalText: text, model: LIVE_EXAMINER_MODEL, edited: false, source: 'live', recordings: [], parts }
       await save(event); return event
     }),
-    // The whole of the learner's side, analysed once the oral is handed in (用户 2026-12-13 定：考官对话结束后的分析自动做).
-    // Only for an oral that was a conversation with the live examiner: the page asks for it by itself on the result page.
-    // Pronunciation and fluency only; nothing here marks. A failure is a fixed reason, and nothing else is tried.
     // The examiner's mark, after the oral is handed in (用户 2026-12-13 定：考官必须按评分表打分). Only for an oral held
     // with the live examiner, by Google Gemini like the examiner itself. The paper's own oral rubric when its text is in
     // the content library; otherwise the level's general oral items, and the record says which. It is the first result:
     // the learner can still change every figure (self-graded), and the two stay apart in the record.
+    // The same request gives the structure of what was said and, from the recordings, pronunciation and fluency
+    // (用户 2026-12-14 定：评分、结构、发音合在一起): no separate analysis runs before it.
     oralScore: async (input) => {
       const ctx = await submitted(input?.activityId, 'po'), section = ctx.manifest.sections.po
       const own = ctx.history.filter((e) => e.activityId === input.activityId)
       const transcript = own.findLast((e) => e.type === 'oral-transcribed')
       if (transcript?.source !== 'live') throw new ExamError('只有和实时考官对话的口语才由考官评分。', 409)
-      const analysis = own.findLast((e) => e.type === 'oral-audio-analysed')
-      // The mark hears the recording itself and reads its analysis: the analysis comes first whenever there is a recording.
-      if (ctx.result.recordings.length && !analysis) throw new ExamError('请先完成整场录音分析，再由考官评分。', 409)
       const previous = own.findLast((e) => e.type === 'oral-scored')
-      if (previous && input.redo !== true && previous.transcriptAt === transcript.at && previous.analysisAt === (analysis?.at ?? null)) return previous
+      // A result from before 2026-12-14 has no structure: it is asked for again, once, in the new form.
+      if (previous && input.redo !== true && previous.transcriptAt === transcript.at && previous.structure && (previous.recordings ?? []).join() === ctx.result.recordings.join()) return previous
       const items = gradingItems(ctx.manifest, 'po').filter((item) => !item.referenceOnly && Number.isFinite(item.points) && item.points > 0).map(({ itemId, exercise, points }) => ({ itemId, exercise, points }))
       if (!items.length) throw new ExamError('这套题的口语没有可评分的练习。', 409)
       const rubricText = typeof section.rubricText === 'string' ? section.rubricText.trim() : ''
@@ -152,31 +145,12 @@ export function createProductionActions({ directory, content, context, save, ser
         const waves = []
         for (const name of ctx.result.recordings) waves.push(await recording(name))
         output = await score({ level: ctx.manifest.level, items, rubricText, official: rubricText ? null : Object.fromEntries(items.map((item) => [item.itemId, levelCriteria(ctx.manifest.level, item.points)])),
-          promptText: typeof section.promptText === 'string' ? section.promptText : '', transcript: transcript.text, audioAnalysis: analysis?.analysis ?? null, waves, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
+          promptText: typeof section.promptText === 'string' ? section.promptText : '', transcript: transcript.text, waves, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
       } catch (error) { throw new ExamError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
       return serial(async () => {
         await submitted(input.activityId, 'po')
         const event = { ...base(ctx.started), type: 'oral-scored', scoreId: randomUUID(), provider: 'gemini', model: output.model, attempts: output.attempts, rubric,
-          exercises: output.exercises, transcriptAt: transcript.at, analysisAt: analysis?.at ?? null, recordings: ctx.result.recordings, heard: output.heard ?? 0 }
-        await save(event); return event
-      })
-    },
-    oralAudioAnalysis: async (input) => {
-      const ctx = await submitted(input?.activityId, 'po'), names = ctx.result.recordings
-      const own = ctx.history.filter((e) => e.activityId === input.activityId)
-      if (!own.some((e) => e.type === 'oral-transcribed' && e.source === 'live')) throw new ExamError('只有和实时考官对话的口语才做整场录音分析。', 409)
-      if (!names.length) throw new ExamError('这次口语没有录音，无法分析。', 409)
-      const previous = own.findLast((e) => e.type === 'oral-audio-analysed')
-      if (previous && input.redo !== true && previous.recordings.join() === names.join()) return previous
-      let result
-      try {
-        const waves = []
-        for (const name of names) waves.push(await recording(name))
-        result = await analyzeLong({ waves, cache: analysed, cacheKey: `${input.activityId}:${names.join()}`, limits: { pronunciationLimit: 30, suggestionLimit: 6 } }, { directory })
-      } catch (error) { throw new ExamError(error instanceof AudioAnalysisError ? error.message : '整场录音分析失败，请重试。', error instanceof AudioAnalysisError ? error.statusCode : 502) }
-      return serial(async () => {
-        await submitted(input.activityId, 'po')
-        const event = { ...base(ctx.started), type: 'oral-audio-analysed', analysis: result.analysis, audioSeconds: result.audioSeconds, segments: result.segments, recordings: names }
+          exercises: output.exercises, summaryZh: output.summaryZh, structure: output.structure, speech: output.speech ?? null, transcriptAt: transcript.at, recordings: ctx.result.recordings, heard: output.heard ?? 0 }
         await save(event); return event
       })
     },

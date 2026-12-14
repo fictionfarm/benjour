@@ -158,9 +158,9 @@ function MeRecords() {
 
     </Col>
     <Col title="最近 14 天的答辩">
-      <p className="note3">{spoken.okRatio === null ? '还没有识别评价。' : `「基本对」的比例：${Math.round(spoken.okRatio * 100)}%（${spoken.assessed} 次已评价）`}</p>
+      {spoken.okRatio !== null && <p className="note3">{`「基本对」的比例：${Math.round(spoken.okRatio * 100)}%（${spoken.assessed} 次已评价）`}</p>}
       {spoken.records.length === 0 ? <p className="note3">最近 14 天还没有答辩记录。</p> : <HistoryList className="days3 speaking3-history">{spoken.records.map((record) => <li key={`${record.sessionId}:${record.at}`}>
-        <span lang="fr">{SPEAKING_DOCUMENTS.find((doc) => doc.id === record.documentId)?.titleFr ?? (record.sourceRef ? `${sourceLabel(record.sourceRef)} · 口语` : mainlineItemLabel(record.documentId) ?? '答辩')}</span><span className="n">{localDate(record.at)} · {durationLabel(record.seconds)} · {record.recognized === 'ok' ? '基本对' : record.recognized === 'poor' ? '有不少不对' : '未评价识别'}</span>
+        <span lang="fr">{SPEAKING_DOCUMENTS.find((doc) => doc.id === record.documentId)?.titleFr ?? (record.sourceRef ? `${sourceLabel(record.sourceRef)} · 口语` : mainlineItemLabel(record.documentId) ?? '答辩')}</span><span className="n">{localDate(record.at)} · {durationLabel(record.seconds)}{record.score ? ` · 考官 ${record.score.points}/${record.score.maxPoints}` : record.recognized === 'ok' ? ' · 基本对' : record.recognized === 'poor' ? ' · 有不少不对' : ''}</span>
       </li>)}</HistoryList>}
 
     </Col>

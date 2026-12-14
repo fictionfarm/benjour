@@ -55,15 +55,12 @@ html:root .app3 .main3 .page3.rd-exam .exam6-reader [role='tab'] { border-bottom
 html:root .app3 .main3 .page3.rd-exam .exam6-reader [role='tab']::after { content: none; }
 html:root .app3 .main3 .page3.rd-exam .exam6-columns > .panel5 { align-self: stretch; max-height: none; margin: 0; }
 
-/* 实时口语考官（LiveExaminer.tsx）：对话记录占满答题卡剩下的高度，不再挤在一个小框里。 */
-html:root .app3 .main3 .page3.rd-exam .panel5.exam6-card:has(.live8) { display: flex; flex-direction: column; }
-html:root .app3 .main3 .page3.rd-exam .exam6-card .live8 { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-html:root .app3 .main3 .page3.rd-exam .exam6-card .live8-log { flex: 1; min-height: 10em; overflow-y: auto; margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--line); }
-html:root .app3 .main3 .page3.rd-exam .exam6-card .live8-log p { margin: 0 0 10px; color: var(--ink); font: 400 var(--t-body)/1.6 var(--font-sans); }
+/* 实时口语考官（LiveExaminer.tsx）：答题卡里上面是计时和结束按钮，下面的对话记录占满剩下的高度（样式在 live/live9.css）。 */
+html:root .app3 .main3 .page3.rd-exam .panel5.exam6-card:has(.live9-stack) { display: flex; flex-direction: column; }
 
 /* 口语抽题（OralDraw.tsx）：准备和考试时都在答题卡里，小字号；考试段不挤占考官对话。 */
 html:root .app3 .main3 .page3.rd-exam .exam6-card .oral8 { flex: none; display: grid; gap: 8px; margin: 4px 0 10px; }
-html:root .app3 .main3 .page3.rd-exam .exam6-card:has(.live8) .oral8 { max-height: 38%; overflow-y: auto; }
+html:root .app3 .main3 .page3.rd-exam .exam6-card:has(.live9-stack) .oral8 { max-height: 38%; overflow-y: auto; }
 html:root .app3 .main3 .page3.rd-exam .exam6-card .oral8 > .btn3 { justify-self: start; }
 html:root .app3 .main3 .page3.rd-exam .oral8-outline { display: grid; margin: 0; padding: 0; list-style: none; }
 html:root .app3 .main3 .page3.rd-exam .oral8-outline li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; color: var(--ink-2); font: 400 var(--t-meta)/1.4 var(--font-sans); }
