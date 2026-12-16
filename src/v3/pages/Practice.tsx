@@ -18,6 +18,8 @@ import { archiveAt } from '@/v3/shell/navigation'
 import { unitStepLinks } from '@/v3/textbook/unitStepLinks'
 import { Segmented } from '@/v3/ui/Segmented'
 import { commonMistakes, weakPoints } from '@/v3/learn/practiceDiagnosis'
+import { PracticeConfusables } from './PracticeConfusables'
+import { PracticeNumbers } from './PracticeNumbers'
 import { PracticeVirelangue } from './PracticeVirelangue'
 import './practice8.css'
 
@@ -81,7 +83,7 @@ export function PracticePage() {
   const items = new Map<string, BankItem>([...library.items.map((item) => [item.id, item] as const), ...ITEMS_BY_ID, ...(current ? exercisePool(records, current.bookId, current.unit, current.level).map((item) => [item.id, item] as const) : []),
     ...writingReviewItems(records.writing).map((item) => [item.id, item] as const)])
   const lastAnswer = lastFirstAnswers(records.attempts)
-  const weak = weakPoints(records.attempts, items, flagged)
+  const weak = weakPoints(records.attempts, items, flagged, 4, 5)
   // Every level at a glance: how many of its questions have been done and how many hold (the list on the left is one level at a time).
   const byLevel = levels.map((name) => POINTS.filter((item) => item.level === name).reduce((sum, item) => { const entry = progress.get(item.key)
     return entry ? { ...sum, total: sum.total + entry.total, seen: sum.seen + entry.seen, steady: sum.steady + entry.steady, due: sum.due + entry.due } : sum }, { level: name, total: 0, seen: 0, steady: 0, due: 0 }))
@@ -103,7 +105,7 @@ export function PracticePage() {
           tag={!entry ? undefined : entry.due > 0 ? `到期 ${entry.due}` : entry.steady === entry.total ? '稳固' : entry.seen > 0 ? '继续' : '开始'}
           tone={!entry ? undefined : entry.due > 0 ? 'slate' : entry.steady === entry.total ? 'sage' : undefined} />
       })}</ul></section>
-      <aside className="v8-zone v8-practice-side" aria-label="答错的题">
+      <aside className="v8-zone v8-practice-side v8-practice-full" aria-label="答错的题">
         <h2 className="v8-zone-title"><span>答错的题</span>{wrong.length > 0 && <Link className="btn3 primary small" to="/session?source=mistakes&from=practice" aria-label={`重做答错的 ${wrong.length} 题`}>重做 {wrong.length} 题</Link>}</h2>
         {wrong.length === 0 ? <p className="v8-practice-none">没有答错的题</p> : <ul className="v8-practice-rows v8-scroll">{wrong.filter((entry) => items.has(entry.itemId)).slice(0, 30).map((entry) => {
           const item = items.get(entry.itemId)!, kind = KIND(item), mine = lastAnswer.get(entry.itemId)
@@ -129,6 +131,7 @@ export function PracticePage() {
               <span className="v8-practice-weak-rate">{row.total === 0 ? (library.ready ? '还没有题' : '') : `做过 ${row.seen} / ${row.total}${row.due > 0 ? ` · 到期 ${row.due}` : ''}`}</span>
             </button></li>)}</ul>
         </section>
+        <PracticeConfusables level={level} />
         {quiz && unit && <footer className="v8-practice-foot"><span>Unité {unit.unit} 单元测验 · {quiz.label}</span>
           {!quiz.unavailable && <Link className="btn3 small" to={quiz.to}>进入测验</Link>}</footer>}
       </aside>
@@ -178,12 +181,15 @@ export function PracticeFluencyPage() {
         </li>)}</ol>
       </section>}
       </div>
+      <div className="v8-practice-right">
       <aside className="v8-zone v8-practice-side" aria-label="答错的变位">
         <h2 className="v8-zone-title"><span>答错的变位</span>{missed.length > 0 && <Link to="/fluency?mode=conjugation&focus=missed">专门练这些 ›</Link>}</h2>
         {missed.length === 0 ? <p className="v8-practice-none">没有答错的变位</p> : <ul className="v8-practice-rows v8-scroll">{missed.map((cell) => <li key={cellKey(cell)}>
           <span><strong lang="fr">{subjectOf(cell)} · {cell.verb}</strong> · {TENSE_LABELS[cell.tense]}</span><span className="v8-practice-fix" lang="fr">{cellItem(cell).answer}</span>
         </li>)}</ul>}
       </aside>
+      <PracticeNumbers />
+      </div>
     </div>
   </div>
 }

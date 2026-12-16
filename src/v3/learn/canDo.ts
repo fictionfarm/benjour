@@ -1,0 +1,33 @@
+/* 我的 › 进步 › 我能做到: what one can do at each level, to tick for oneself. Our own wording, after what the CEFR levels
+   ask for. The other figures on the page count records; this is the learner's own word, and nothing else reads it. */
+export type CanDoLevel = 'A1' | 'A2' | 'B1' | 'B2'
+export const CAN_DO: { id: string; level: CanDoLevel; skill: '听' | '说' | '读' | '写'; text: string }[] = [
+  { id: 'a1-l1', level: 'A1', skill: '听', text: '别人慢慢说时，听懂姓名、数字、价格和时间' },
+  { id: 'a1-l2', level: 'A1', skill: '听', text: '听懂车站、商店里的简短通知' },
+  { id: 'a1-s1', level: 'A1', skill: '说', text: '介绍自己：名字、住处、职业、爱好' },
+  { id: 'a1-s2', level: 'A1', skill: '说', text: '点餐、买票、问路' },
+  { id: 'a1-r1', level: 'A1', skill: '读', text: '看懂菜单、海报和时刻表' },
+  { id: 'a1-r2', level: 'A1', skill: '读', text: '看懂一张明信片或一条简单短信' },
+  { id: 'a1-w1', level: 'A1', skill: '写', text: '填表，写一张四十词的明信片' },
+  { id: 'a2-l1', level: 'A2', skill: '听', text: '听懂日常对话在说什么事' },
+  { id: 'a2-l2', level: 'A2', skill: '听', text: '抓住天气预报、电话留言的要点' },
+  { id: 'a2-s1', level: 'A2', skill: '说', text: '讲清楚昨天做了什么、明天打算做什么' },
+  { id: 'a2-s2', level: 'A2', skill: '说', text: '约人、拒绝、道歉，并说明原因' },
+  { id: 'a2-r1', level: 'A2', skill: '读', text: '读懂一封私人邮件和简单说明' },
+  { id: 'a2-r2', level: 'A2', skill: '读', text: '在短文里找到需要的信息' },
+  { id: 'a2-w1', level: 'A2', skill: '写', text: '写六十词讲一段经历' },
+  { id: 'b1-l1', level: 'B1', skill: '听', text: '听懂慢速新闻的主要内容' },
+  { id: 'b1-l2', level: 'B1', skill: '听', text: '跟上熟悉话题的讨论' },
+  { id: 'b1-s1', level: 'B1', skill: '说', text: '不看稿说三分钟自己的看法' },
+  { id: 'b1-s2', level: 'B1', skill: '说', text: '旅行中遇到意外，能自己解决' },
+  { id: 'b1-r1', level: 'B1', skill: '读', text: '读懂报刊文章的主要观点' },
+  { id: 'b1-r2', level: 'B1', skill: '读', text: '读完一篇短篇小说，说出情节' },
+  { id: 'b1-w1', level: 'B1', skill: '写', text: '写一百六十词，观点和例子都有' },
+  { id: 'b2-l1', level: 'B2', skill: '听', text: '听懂正常语速的新闻和访谈' },
+  { id: 'b2-l2', level: 'B2', skill: '听', text: '不看字幕看懂大部分电影' },
+  { id: 'b2-s1', level: 'B2', skill: '说', text: '为一个立场辩护，回应反驳' },
+  { id: 'b2-s2', level: 'B2', skill: '说', text: '和母语者聊天，双方都不费力' },
+  { id: 'b2-r1', level: 'B2', skill: '读', text: '读懂影评里作者的态度' },
+  { id: 'b2-r2', level: 'B2', skill: '读', text: '读当代小说，不用句句查词' },
+  { id: 'b2-w1', level: 'B2', skill: '写', text: '写二百五十词的论证文或正式信件' },
+]

@@ -21,6 +21,7 @@ import { useWords } from '../words/hooks'
 import { ToolbarActions } from '../shell/toolbarSlots'
 import { Segmented } from '../ui/Segmented'
 import { dayTag, monthDay } from './meLabels'
+import { CanDo, PersonalBests } from './MeProgressExtras'
 import './me8.css'
 
 /* 我的 › 进步 (Neon's me.html): the month as a calendar whose days open what was done that day,
@@ -71,8 +72,8 @@ export function MeProgress() {
   if (!records) return null
   return <div className="v8-me-grid">
     {/* The month, then what has piled up since the first day, to the left column's foot; the measures, the four skills and the two pieces share the right one. */}
-    <div className="v8-me-col"><Month records={records} /><Milestones records={records} /></div>
-    <div className="v8-me-col"><Compare records={records} /><FourSkills records={records} /><Sides records={records} /></div>
+    <div className="v8-me-col"><Month records={records} /><Milestones records={records} /><PersonalBests records={records} /></div>
+    <div className="v8-me-col"><Compare records={records} /><FourSkills records={records} /><Sides records={records} /><CanDo /></div>
     <Kept />
   </div>
 }
