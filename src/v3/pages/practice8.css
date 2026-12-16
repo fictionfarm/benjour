@@ -84,7 +84,7 @@ html:root .main3 .v8-virelangue-row:hover { background: rgba(58, 54, 48, 0.035);
 .v8-virelangue li[data-open] .v8-virelangue-text { color: var(--ink); font-weight: 500; }
 .v8-virelangue-best { flex: none; color: var(--faint); font: 400 var(--t-meta)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
 .v8-virelangue-open { padding: 0 16px 12px; }
-.v8-virelangue-note { margin: 0 0 8px; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
+html:root .main3 .v8-page .v8-virelangue-note { margin: 0 0 8px; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
 .v8-virelangue-foot { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .v8-virelangue-time { color: var(--ink); font: 600 var(--t-body)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
 @media (max-height: 560px) { .v8-practice-left > .v8-virelangue { display: none; } }

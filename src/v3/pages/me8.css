@@ -35,7 +35,8 @@ html:root .main3 .v8-me .v8-cal-day[aria-pressed='true']:not([data-level]) { bac
 
 /* The chosen day: a plain list straight under the month, as tall as what it holds. */
 .v8-day { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-top: 4px; padding: 12px 0 0; border-top: 0.5px solid var(--line); }
-.v8-day-date { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--ink); font: 400 var(--t-meta)/1.4 var(--font-sans); }
+/* Named in full: the page-wide rule that sets the margins of `p` to 0 wins over a class or two (2026-12-16). */
+html:root .app3 .main3 .v8-me .v8-me-col .v8-day .v8-day-date { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--ink); font: 400 var(--t-meta)/1.4 var(--font-sans); }
 .v8-day ul { display: flex; flex-direction: column; gap: 6px; }
 .v8-day li { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: baseline; gap: 8px; color: var(--ink-2); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
 .v8-day li .v8-tag { justify-self: start; }
