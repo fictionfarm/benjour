@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { frenchSpacing } from '@/lib/frenchSpacing'
 import { Link, useNavigate } from 'react-router-dom'
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { materialWithdrawn } from '@/learn/pruning.mjs'
@@ -262,7 +263,7 @@ function Cahiers({ query }: { query: string }) {
     if (piece.section && piece.section !== lastSection) rows.push(<li key={`section-${piece.id}`} className="v8-rows-group" lang="fr">{piece.section}</li>)
     lastSection = piece.section
     rows.push(<li key={piece.id} data-article-id={piece.id}><Link className="v8-unit-card v8-chapter" to={`/library/cahiers/${encodeURIComponent(piece.id)}`}>
-      <span className="v8-unit-title" lang="fr">{piece.title}</span>
+      <span className="v8-unit-title" lang="fr">{frenchSpacing(piece.title)}</span>
       <span className="v8-meta">{[piece.readMinutes > 0 ? piece.author || '署名不详' : '题图页', piece.readMinutes > 0 && `${piece.readMinutes} 分钟`, piece.readMinutes > 0 && piece.level, readAt.has(piece.id) ? '读过' : undefined].filter(Boolean).join(' · ')}</span>
     </Link></li>)
   }

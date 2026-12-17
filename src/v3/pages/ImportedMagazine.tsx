@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { frenchSpacing } from '@/lib/frenchSpacing'
 import { Link, useParams } from 'react-router-dom'
 import { ReadingTools } from '../reading/ReadingTools'
 import { ReadingChrome } from '../reading/ReadingChrome'
@@ -70,7 +71,7 @@ function ImportedMagazineReader() {
   const facts = reading ? [reading.article.section, `约 ${reading.article.readMinutes} 分钟`, `${reading.article.wordCount} 词`, reading.article.level].filter(Boolean).join(' · ') : ''
   return <div className="page3 page5-fixed reader5 cahiers5 cahiers8">
     <ReadingTools key={articleId} root={article} />
-    {reading && <ToolbarLead><span className="v8-toolbar-title cahiers8-toolbar-title" lang="fr" aria-hidden="true" data-shown={headingAway || undefined}>{reading.article.title}</span></ToolbarLead>}
+    {reading && <ToolbarLead><span className="v8-toolbar-title cahiers8-toolbar-title" lang="fr" aria-hidden="true" data-shown={headingAway || undefined}>{frenchSpacing(reading.article.title)}</span></ToolbarLead>}
     <div className="reader5-body cahiers8-body" data-aside={error ? undefined : ''}>
       <div className="reader-main page5-scroll" tabIndex={0} aria-label="文章阅读区">
         <div className="cahiers8-column" style={{ '--cahiers8-size': `${size}px` } as CSSProperties}>
@@ -80,7 +81,7 @@ function ImportedMagazineReader() {
           {reading && <>
             <header className="cahiers8-head">
               <p className="cahiers8-issue"><span className="cahiers8-issue-name">{issueTitle}</span>{ocr && <span className="v8-tag" data-tone="oat">扫描版</span>}</p>
-              <h1 ref={heading} lang="fr" tabIndex={-1}>{reading.article.title}</h1>
+              <h1 ref={heading} lang="fr" tabIndex={-1}>{frenchSpacing(reading.article.title)}</h1>
               <p className="reader-meta" lang="zh">{reading.article.author && <><span className="reader-byline" lang="fr">par {reading.article.author}</span><span aria-hidden="true"> · </span></>}{facts}</p>
               {ocr && <p className="reader-scan-note" lang="zh">本机识别的文字，可能串栏或有错字</p>}
             </header>
@@ -104,7 +105,7 @@ function ImportedMagazineReader() {
           {!contents && (contentsError ? <p className="error3" role="alert">{contentsError}</p> : <p className="note3">正在读取…</p>)}
           <div className="cahiers8-list">
             {contents?.map((item) => <Link key={item.id} to={`/library/magazines/${encodeURIComponent(item.id)}`} aria-current={item.id === reading?.article.id ? 'page' : undefined}>
-              <span className="t" lang="fr">{item.title}</span>
+              <span className="t" lang="fr">{frenchSpacing(item.title)}</span>
               <span className="s">{item.author && <><span lang="fr">{item.author}</span> · </>}p. {item.pages[0]} · {item.readMinutes} 分钟</span>
             </Link>)}
           </div>

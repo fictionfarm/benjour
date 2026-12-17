@@ -31,6 +31,7 @@ html:root .main3 .rd-read .cahiers8 .reader-note { margin: 40px 0 0; color: var(
 
 html:root .main3 .rd-read .cahiers8 .reader-folio { position: static; display: block; width: auto; margin: 0 0 6px; color: var(--faint); font: 400 var(--t-micro)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; text-align: left; }
 html:root .main3 .rd-read .cahiers8 .reader-page { margin: 0 0 1.6em; padding: 0; }
+html:root .main3 .rd-read .cahiers8 .reader-page:empty { margin: 0; }
 html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p[lang='fr'] { line-height: 1.7; }
 
 /* What the magazine sets apart from the running text keeps apart here: the standfirst and a lifted quotation in

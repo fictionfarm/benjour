@@ -38,6 +38,8 @@ it('sets each story of a page in its own style and numbers only what is read as 
     // The sentence that runs over the page is kept whole where it starts.
     ['P', '', '5', '« Parce que le bruit fatigue, et que la salle finit toujours par se taire. »'],
   ])
+  // The page of pictures stays to be scrolled to, without a folio of its own.
+  expect(container.querySelector('[data-material-page="3"]')).toBeEmptyDOMElement()
   const last = container.querySelector('[data-material-page="5"]')!
   expect([...last.children].slice(1).map((node) => [node.className, node.getAttribute('data-number'), node.textContent])).toEqual([
     ['', '6', 'Rien de plus.'],

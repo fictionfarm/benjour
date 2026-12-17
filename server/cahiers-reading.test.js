@@ -252,6 +252,15 @@ describe('a page read the way it is printed', () => {
     expect(parts(articles[0]).filter(([type]) => type === 'text').map(([, text]) => text).join(' ¶ ')).toContain('à Paul Fictif dit assez')
   })
 
+  it('takes a short bold line that asks something for an intertitle in an article, and for a question in an interview', () => {
+    const page = { 5: [...column(body, 31, 140), glyphs('Vers une lumière commune ?', 31, 188, 9, LABEL), ...column(body, 31, 200)] }
+    const types = (kind) => parts(cut(page, [item({ kind, opening: 'Premièrement le gardien', closing: 'jusqu’à la route.' })])[0]).map(([type]) => type)
+    expect(types('article')).toEqual(['text', 'heading', 'text'])
+    expect(types('interview')).toEqual(['text', 'question', 'text'])
+    const told = { 5: ['Enfance', 'Le large', 'Le retour', 'Gardien solitaire ?'].flatMap((title, index) => [glyphs(title, 31, 140 + index * 60, 9, LABEL), ...column(body, 31, 152 + index * 60)]) }
+    expect(parts(cut(told, [item({ kind: 'interview', opening: 'Premièrement le gardien', closing: 'jusqu’à la route.' })])[0]).find(([, text]) => text === 'Gardien solitaire ?')).toEqual(['heading', 'Gardien solitaire ?'])
+  })
+
   it('marks the paragraphs of the print, not its lines', () => {
     const articles = cut({ 5: [...column(['Premièrement le gardien compte les marches', 'et la lumière tombe enfin sur la jetée.'], 31, 140),
       glyphs('La brume avance ensuite jusqu’à la route', 41, 164, 10, SERIF), glyphs('et personne ne la voit venir ce soir.', 31, 176, 10, SERIF)] },

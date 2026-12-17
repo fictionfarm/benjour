@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { frenchSpacing } from '@/lib/frenchSpacing'
 import { pageParagraphs } from '@/features/seance/readingParagraphs'
 import { ReadingParagraph } from '../reading/Paragraph'
 import { leadingFurniture } from '../reading/furniture'
@@ -43,14 +44,15 @@ export function ArticleSpreads({ spreads, pageImage, foldFurniture = false }: { 
       const key = `${position}-${block.type}`
       if (block.type === 'text') return (running[story++] ?? []).map((paragraph, line) => <ReadingParagraph key={`${key}-${line}`} text={paragraph} number={++number} />)
       if (!block.text.trim()) return []
-      if (block.type === 'heading') return [<h3 key={key} className="reader-intertitle" lang="fr">{block.text}</h3>]
-      if (block.type === 'signature') return [<p key={key} className="reader-signature" lang="fr">{block.text}</p>]
-      if (block.type === 'note') return [<p key={key} className="reader-smallprint" lang="fr">{block.text}</p>]
+      if (block.type === 'heading') return [<h3 key={key} className="reader-intertitle" lang="fr">{frenchSpacing(block.text)}</h3>]
+      if (block.type === 'signature') return [<p key={key} className="reader-signature" lang="fr">{frenchSpacing(block.text)}</p>]
+      if (block.type === 'note') return [<p key={key} className="reader-smallprint" lang="fr">{frenchSpacing(block.text)}</p>]
       return [<ReadingParagraph key={key} text={block.text} number={++number} className={`reader-${block.type}`} />]
     })
     const fold = index === 0 ? folded : 0
     return <section key={`${spread.page}-${index}`} className="reader-page" data-material-page={spread.page} tabIndex={-1} aria-label={`第 ${spread.page} 页`}>
-      <span className="reader-folio" aria-hidden="true">p. {spread.page}</span>
+      {/* A page of pictures has nothing to read: no folio stands alone, the section stays to be scrolled to. */}
+      {(pageImage || body.length > 0) && <span className="reader-folio" aria-hidden="true">p. {spread.page}</span>}
       {pageImage
         ? <PageImage key={pageImage(spread.page)} src={pageImage(spread.page)} page={spread.page} />
         : <>

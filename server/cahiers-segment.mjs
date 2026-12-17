@@ -1432,9 +1432,13 @@ export function segmentCahiersIssue({ toc, pages, offset = 0, first, pageCount, 
     if (sequence.filter((part) => part.type === 'question').length >= 3) {
       for (const part of sequence) if (part.type === 'heading' && part.run && (part.run.words >= 5 || (part.run.words >= 2 && /\p{Ll}/u.test(part.text) && /[.?!…]\s*$/u.test(part.text)))) part.type = 'question'
     }
-    else if (entry.piece?.kind === 'interview' && sequence.some((part) => part.type === 'question')) for (const part of sequence) if (part.type === 'heading' && part.run && part.run.words >= 6 && /[.?!…]\s*$/u.test(part.text)) part.type = 'question'
-    // Outside an interview a short bold line that asks something is an intertitle: « Quelle censure ? ».
-    else if (entry.piece && (entry.piece.kind !== 'interview' || sequence.filter((part) => part.type === 'question').length < 2 && sequence.filter((part) => part.type === 'heading').length >= 3)) for (const part of sequence) if (part.type === 'question' && part.run && part.run.words <= 14) part.type = 'heading'
+    // Outside an interview a short bold line that asks something is an intertitle: « Quelle censure ? »; so is one among several in an interview told under headings.
+    else if (entry.piece && (entry.piece.kind !== 'interview' || sequence.filter((part) => part.type === 'question').length < 2 && sequence.filter((part) => part.type === 'heading').length >= 3)) {
+      for (const part of sequence) if (part.type === 'question' && part.run && part.run.words <= 14) part.type = 'heading'
+    }
+    else if (entry.piece?.kind === 'interview' && sequence.some((part) => part.type === 'question')) {
+      for (const part of sequence) if (part.type === 'heading' && part.run && part.run.words >= 6 && /[.?!…]\s*$/u.test(part.text)) part.type = 'question'
+    }
     for (const part of sequence) if (part.type === 'question' && part.run && part.run.words <= 10 && !/\p{Ll}/u.test(part.text)) part.type = 'heading'
     for (const [index, part] of sequence.entries()) {
       // The source of an epigraph is set under it.
