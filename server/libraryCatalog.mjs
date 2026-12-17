@@ -329,7 +329,7 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
       const rule = indexed ? undefined : bylineFromLines(lines, { accept: (name) => knownPerson(name, known) })
       const found = indexed ? { author: indexed, authorSource: 'index' } : rule ? { author: rule.author, authorSource: 'rule' }
         : filled ? { author: filled, authorSource: 'model' } : { author: '', authorSource: undefined }
-      return { id: article.id, title: clean(article.title), section: clean(article.section ?? ''), level: article.level ?? '', pages: article.pages, readMinutes: article.readMinutes, lines, ...found }
+      return { id: article.id, title: clean(article.title), section: clean(article.section ?? ''), level: article.level ?? '', pages: article.pages, readMinutes: article.wordCount === 0 ? 0 : article.readMinutes, lines, ...found }
     })
   }
 

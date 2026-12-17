@@ -53,7 +53,7 @@ function CahiersReader() {
   // The questions stay as they are while another panel is looked at.
   const [practiceOpened, setPracticeOpened] = useState(false)
   const [size, setSize] = useReaderSize()
-  const [pages, setPages] = useState(false)
+  const [pagesAsked, setPages] = useState(false)
   // 本期目录: bundled issues and the organised imported ones (one per issue number).
   // /library/cahiers?issue=<id> opens that issue.
   const [params] = useSearchParams()
@@ -109,7 +109,10 @@ function CahiersReader() {
   const choose = (next: Panel) => { setPanel(next); if (next === 'practice') setPracticeOpened(true) }
   const ocr = reading?.issue.textSource === 'ocr'
   const empty = Boolean(reading && !reading.article.spreads.some((spread) => spread.text.trim() || spread.standfirst?.trim()))
-  const facts = reading ? [reading.article.section, `约 ${reading.article.readMinutes} 分钟`, `${reading.article.wordCount} 词`, reading.article.level].filter(Boolean).join(' · ') : ''
+  // An opening page of the issue, a picture and a headline: there is only the page itself to show.
+  const picture = empty && reading?.article.kind === 'visual'
+  const pages = pagesAsked || picture
+  const facts = reading ? [reading.article.section, ...(picture ? ['题图页'] : [`约 ${reading.article.readMinutes} 分钟`, `${reading.article.wordCount} 词`, reading.article.level])].filter(Boolean).join(' · ') : ''
   return (
     <div className="page3 page5-fixed reader5 cahiers5 cahiers8">
       <ReadingTools key={key} root={article} />
@@ -125,6 +128,8 @@ function CahiersReader() {
               <header className="cahiers8-head">
                 <p className="cahiers8-issue"><span lang="fr">{reading.issue.title}{reading.issue.number ? ` · N° ${reading.issue.number}` : ''}</span>{ocr && <span className="v8-tag" data-tone="oat">扫描版</span>}</p>
                 <h1 ref={heading} lang="fr" tabIndex={-1}>{reading.article.title}</h1>
+                {/* A review carries a headline of its own; 本期目录 lists it under the film. */}
+                {reading.article.film && reading.article.film !== reading.article.title && <p className="reader-film" lang="fr">{reading.article.film}</p>}
                 <p className="reader-meta" lang="zh">{reading.article.author && <><span className="reader-byline" lang="fr">par {reading.article.author}</span><span aria-hidden="true"> · </span></>}{facts}</p>
                 {ocr && <p className="reader-scan-note" lang="zh">本机识别的文字，可能串栏或有错字</p>}
               </header>
@@ -150,7 +155,7 @@ function CahiersReader() {
           tabs={PANELS.map(([id, label]) => ({ id, label, count: id === 'notes' ? noteCount : undefined, disabled: id !== 'contents' && !reading }))}
           tabRef={(id, element) => { if (element) tabs.current.set(id, element); else tabs.current.delete(id) }}
           foot={<>
-            <button type="button" className="btn3 small" disabled={!reading} aria-pressed={pages} onClick={() => setPages(!pages)}>对照原刊页</button>
+            <button type="button" className="btn3 small" disabled={!reading || picture} aria-pressed={pages} onClick={() => setPages(!pages)}>对照原刊页</button>
             <ReaderSize size={size} onChange={setSize} />
           </>}>
           <nav className="cahiers8-panel cahiers8-contents" aria-label="本期目录" hidden={shown !== 'contents'}>
@@ -167,7 +172,7 @@ function CahiersReader() {
                 <Link key={item.id} to={issue.source === 'imported' ? `/library/magazines/${encodeURIComponent(item.id)}` : `/library/cahiers/${item.id}`}
                   aria-current={item.id === reading?.article.id ? 'page' : undefined}>
                   <span className="t" lang="fr">{item.title}</span>
-                  <span className="s">{item.author && <><span lang="fr">{item.author}</span> · </>}p. {item.pages[0]} · {item.readMinutes} 分钟</span>
+                  <span className="s">{item.author && <><span lang="fr">{item.author}</span> · </>}p. {item.pages[0]}{item.readMinutes > 0 && ` · ${item.readMinutes} 分钟`}</span>
                 </Link>
               ))}
             </div>

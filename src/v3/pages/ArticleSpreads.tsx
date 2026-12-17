@@ -31,8 +31,10 @@ function PageImage({ src, page }: { src: string; page: number }) {
 export function ArticleSpreads({ spreads, pageImage, foldFurniture = false }: { spreads: ArticleSpread[]; pageImage?: (page: number) => string; foldFurniture?: boolean }) {
   const pages = spreads.map((spread): ArticleBlock[] => spread.blocks
     ?? [...(spread.standfirst ? [{ type: 'standfirst' as const, text: spread.standfirst }] : []), { type: 'text' as const, text: spread.text }])
-  // A sentence that runs over a page or a column is kept whole where it starts.
-  const running = pageParagraphs(pages.flat().filter((block) => block.type === 'text').map((block) => block.text), spreads.some((spread) => spread.blocks))
+  // A sentence that runs over a page or a column is kept whole where it starts, unless something else stands between.
+  const flat = pages.flat()
+  const closed = flat.flatMap((block, at) => (block.type === 'text' ? [flat[at + 1] !== undefined && flat[at + 1].type !== 'text' && flat[at + 1].type !== 'quote'] : []))
+  const running = pageParagraphs(flat.filter((block) => block.type === 'text').map((block) => block.text), spreads.some((spread) => spread.blocks), closed)
   const folded = foldFurniture && !spreads[0]?.standfirst && !spreads[0]?.blocks ? leadingFurniture(running[0] ?? []) : 0
   let number = 0
   let story = 0

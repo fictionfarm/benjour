@@ -263,7 +263,7 @@ function Cahiers({ query }: { query: string }) {
     lastSection = piece.section
     rows.push(<li key={piece.id} data-article-id={piece.id}><Link className="v8-unit-card v8-chapter" to={`/library/cahiers/${encodeURIComponent(piece.id)}`}>
       <span className="v8-unit-title" lang="fr">{piece.title}</span>
-      <span className="v8-meta">{[piece.author || '署名不详', `${piece.readMinutes} 分钟`, piece.level, readAt.has(piece.id) ? '读过' : undefined].filter(Boolean).join(' · ')}</span>
+      <span className="v8-meta">{[piece.readMinutes > 0 ? piece.author || '署名不详' : '题图页', piece.readMinutes > 0 && `${piece.readMinutes} 分钟`, piece.readMinutes > 0 && piece.level, readAt.has(piece.id) ? '读过' : undefined].filter(Boolean).join(' · ')}</span>
     </Link></li>)
   }
   return <div ref={root} className="v8-shelf-host"><Shelf kind="cahiers" items={items} query={query} lead={lead} selected={selected} choose={setChosen}

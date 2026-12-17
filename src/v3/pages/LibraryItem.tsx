@@ -50,7 +50,7 @@ function Contents({ contents }: { contents: CatalogContents }) {
     <h3 lang="fr">{section.name}</h3>
     <ul className="lib-toc-rows">{section.articles.map((article) => <li key={article.id}>
       <span className="lib-toc-title" lang="fr">{article.title}</span>
-      <span className="lib-toc-meta"><span lang={article.author ? 'fr' : undefined}>{authorLine(article.author, 'magazine')}</span>{` · ${pageSpan(article.pages)} · ${article.readMinutes} 分钟 · ${article.level}`}</span>
+      <span className="lib-toc-meta">{article.readMinutes > 0 ? <><span lang={article.author ? 'fr' : undefined}>{authorLine(article.author, 'magazine')}</span>{` · ${pageSpan(article.pages)} · ${article.readMinutes} 分钟 · ${article.level}`}</> : `题图页 · ${pageSpan(article.pages)}`}</span>
     </li>)}</ul>
   </section>)}</>
 }

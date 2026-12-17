@@ -19,4 +19,18 @@ describe('pageParagraphs', () => {
     expect(pageParagraphs(['Fin de page.', 'Début de page.'])).toEqual([['Fin de page.'], ['Début de page.']])
     expect(pageParagraphs(['Une phrase coupée', '', 'qui continue. Puis autre chose.'])).toEqual([['Une phrase coupée qui continue.'], [], ['Puis autre chose.']])
   })
+
+  it('joins printed paragraphs only where the sentence goes on', () => {
+    const join = (last: string, next: string, closed: boolean[] = []) => pageParagraphs([last, next], true, closed)[0][0] !== last
+    expect(join('Depuis la mort du gardien, personne n’avait plus rallumé la lampe du phare de', 'Port-Fictif. Rien.')).toBe(true)
+    expect(join('On observe le', 'Japon depuis la côte.')).toBe(true)
+    expect(join('Le gardien parle de « lumière basse »', 'comme d’une maladie.')).toBe(true)
+    expect(pageParagraphs(['On repense alors à la scène finale de', 'Au phare ! et à ses vagues. Puis rien.'], true)).toEqual([['On repense alors à la scène finale de Au phare ! et à ses vagues.'], ['Puis rien.']])
+    // A film to a line, a greeting, a laugh: each stands by itself.
+    expect(join('Les Dunes de Paul Fictif', 'La Jetée basse de Jeanne Supposée')).toBe(false)
+    expect(join('Chers amis,', 'J’ai vu le film hier.')).toBe(false)
+    expect(join('Et c’est ainsi que nous avons perdu la caméra dans le port un soir de tempête ! (Rires)', 'Nous avons recommencé.')).toBe(false)
+    // An intertitle or a question stands between.
+    expect(join('Depuis la mort du gardien, personne n’avait plus rallumé la lampe du phare de', 'Port-Fictif. Rien.', [true])).toBe(false)
+  })
 })
