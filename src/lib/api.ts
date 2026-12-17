@@ -135,6 +135,8 @@ export interface CahiersArticleReading {
       illustratedOpener?: boolean
       standfirst?: string
       section?: string
+      /** Issues cut by their contents page: every story of the page in reading order, with what it is. */
+      blocks?: Array<{ type: 'text' | 'standfirst' | 'quote' | 'heading' | 'question' | 'signature' | 'note'; text: string }>
     }>
   }
   originalUrl: string

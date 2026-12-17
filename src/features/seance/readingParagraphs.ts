@@ -16,10 +16,11 @@ export function readingParagraphs(text: string, target = 520): string[] {
 
 /**
  * Paragraphs per page, with a sentence that runs over a page break kept whole on
- * the page where it starts (« en roue » … « libre »).
+ * the page where it starts (« en roue » … « libre »). Text that keeps the printed
+ * paragraphs, one to a line, is divided there and nowhere else.
  */
-export function pageParagraphs(texts: string[]): string[][] {
-  const pages = texts.map((text) => readingParagraphs(text).filter((paragraph) => paragraph.trim()))
+export function pageParagraphs(texts: string[], printed = false): string[][] {
+  const pages = texts.map((text) => (printed ? text.split('\n') : readingParagraphs(text)).filter((paragraph) => paragraph.trim()))
   for (let index = 0; index < pages.length - 1; index += 1) {
     const last = pages[index].at(-1)
     const following = pages.slice(index + 1).find((page) => page.length)

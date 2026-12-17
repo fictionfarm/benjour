@@ -78,6 +78,8 @@ if (only.has('cahiers')) {
     if (issue && entry.id !== issue) continue
     for (const article of entry.articles) {
       if (article.wordCount < 400) continue
+      // 按目录切分的索引会标出榜单、片单和图片页：不是连续文章，不出题。
+      if (['list', 'visual'].includes(article.kind)) continue
       const level = article.wordCount >= 1000 ? 'C1' : article.level
       await add({ kind: 'cahiers', material: article.id, set: `${level.toLowerCase()}-lecture`, level, modality: 'reading', issue: entry.id,
         label: `${article.title}（${entry.title}）`.slice(0, 290), titleZh: `全文 · ${level}`, clean: false },

@@ -32,6 +32,15 @@ html:root .main3 .rd-read .cahiers8 .reader-folio { position: static; display: b
 html:root .main3 .rd-read .cahiers8 .reader-page { margin: 0 0 1.6em; padding: 0; }
 html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p[lang='fr'] { line-height: 1.7; }
 
+/* What the magazine sets apart from the running text keeps apart here: the standfirst and a lifted quotation in
+   italics, an interviewer's line in bold, small print small. None of it is run into a paragraph. */
+html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-standfirst { color: var(--ink-2); font-style: italic; font-size: 1em; }
+html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-quote { padding-inline-start: 14px; border-inline-start: 1px solid var(--line-strong); color: var(--ink-2); font-style: italic; font-size: 0.94em; }
+html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-question { font-weight: 600; }
+html:root .main3 .rd-read .cahiers8 .reader-intertitle { margin: 1.5em 0 0.5em; color: var(--ink); font: 600 var(--t-meta)/1.4 var(--font-sans); }
+html:root .main3 .rd-read .cahiers8 .reader-signature { margin: 0 0 1.1em; color: var(--ink-2); font: italic 400 0.9em/1.5 var(--font-serif); text-align: right; }
+html:root .main3 .rd-read .cahiers8 .reader-smallprint { margin: 0 0 0.9em; color: var(--muted); font: 400 var(--t-meta)/1.55 var(--font-sans); }
+
 /* A masthead recognised with the page: under a disclosure, in small type. */
 .reader-furniture { margin: 0 0 1.2em; }
 .reader-furniture > summary { display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-inline-start: -8px; padding: 0 8px; border-radius: var(--r-pill); color: var(--muted); font: 400 var(--t-meta)/1 var(--font-sans); cursor: default; list-style: none; }

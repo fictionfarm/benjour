@@ -7,8 +7,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { refuseLinks, temporaryBeside } from './safeFiles.mjs'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { joinHyphenatedLines } from './lineHyphens.mjs'
+import { parseCahiersToc } from './cahiers-toc.mjs'
+import { agreedLines, capLetter, dropCaps, lineInk, paperTone, scanItems, settleScan, textRegions, withDropCaps, withoutPictureWords } from './cahiers-scan.mjs'
+import { PARAGRAPH, readCahiersPage, segmentCahiersIssue } from './cahiers-segment.mjs'
 
 const LIGATURE_FIXES = [
   [/\bilm/giu, 'film'], [/\bidèle/giu, 'fidèle'], [/\bOice\b/giu, 'Office'], [/\binalement/giu, 'finalement'],
@@ -55,6 +58,51 @@ function restoreLostFLigatures(text) {
   })
 }
 
+/** Joins the lines of a story whose letters were read from the glyphs: nothing is guessed about lost ligatures. */
+export function printedText(text) {
+  return joinHyphenatedLines(text.replaceAll('\u00a0', ' ')).replace(/\s+/gu, ' ').trim()
+    // The superscript of « 75e édition » is drawn with a small capital.
+    .replace(/(?<=\d)E(?=\s\p{Ll})/gu, 'e')
+    // Years and scores divided at their hyphen: « 1968-\n2015 ».
+    .replace(/(?<=\d)- (?=\d)/gu, '-')
+    .replace(/(?<!\p{L})no (?=\d)/gu, 'nº ').replace(/(?<!\d)1er(?=\p{Ll})/gu, '1er ')
+    // « 2 J’ai rencontré… »: the number of the question answered, hung before the first word.
+    .replace(/^(\d{1,2})(?=\p{Lu}[\p{Ll}’ ])/u, '$1 ')
+    // Centuries in small capitals come out of the text layer in lower case.
+    .replace(/(?<![\p{L}’'])(?:x(?:v?i{0,3}|i[vx]|xi{0,2}|v))(?:es?|E)(?= (?:siècles?|et|ou|au|puis|arrondissement|dont|du|Reich|République)(?!\p{L})|[-–,.)])/gu, (number) => number.replace(/^[xvi]+/u, (digits) => digits.toUpperCase()).replace(/E$/u, 'e'))
+    .replace(/(?<=(?<!\p{L})X[IVX]*) (?=e siècle)/gu, '')
+    // An address broken at the end of a line.
+    .replace(/(?<=\p{L}@) (?=\p{L})/gu, '').replace(/(?<=(?:https?:|www\.)\S*\/) (?=[\p{Ll}\d][^\s]*[-/.])/gu, '').replace(/(?<=https?:\S*=) (?=\S)/gu, '').replace(/(?<=\p{L}\.) (?=(?:fr|com|org|net|ar)(?![\p{L}’']))/gu, '')
+    .replace(/(?<=\p{L}),(?=\p{L})/gu, ', ')
+    .replace(/(?<![\p{L}’'])(i{2,3}|iv|v)e(?= (?:Reich|République|siècles?)(?!\p{L}))/gu, (_, digits) => `${digits.toUpperCase()}e`)
+    // Guillemets stand apart from what they hold, also where the page kerns the space away.
+    .replace(/«(?=[^\s])/gu, '« ').replace(/(?<=[^\s«])»/gu, ' »')
+    // The number of a note is set against the word it follows.
+    .replace(/(?<=[\p{Ll}»]) (?=[⁰¹²³⁴-⁹]+(?:[\s.,;:!?»)]|$))/gu, '')
+    // The sign of a picture credit beside the column.
+    .replace(/\s*©$/u, '')
+    .replace(/ (?=[,)\]]|\.(?![.\d]))/gu, '')
+    // No space typed between two sentences: « la lampe tourne.Et le phare… ».
+    .replace(/(?<=[\p{Ll})»]\.)(?=\p{Lu}\p{Ll}* \p{Ll})/gu, ' ')
+    // A space typed on the wrong side of an apostrophe or a bracket: « d’ Arnaud », « l ’espace », « ( La ».
+    .replace(/(?<![\p{L}\d’])((?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu))( ?’ ?)(?=[\p{L}\d«])/giu, '$1’')
+    .replace(/(?<=\p{L})\( (?=\p{L})/gu, ' (').replace(/(?<=[([]) (?=\S)/gu, '')
+}
+
+/** The same for recognised text, whose thin spaces around marks come and go from line to line. */
+export function recognisedText(text) {
+  // A dash that closes a line stands apart from the word before it; a hyphen does not.
+  return printedText(text.replace(/(?<=\S)[ \t]+[-—][ \t]*\n/gu, ' –\n').replace(/(?<!\p{L})Á(?=\s)/gu, 'À')).replace(/«\s*/gu, '« ').replace(/(?<=[^\s«])\s*»/gu, ' »').replace(/»(?=[\p{L}\d])/gu, '» ')
+    .replace(/(?<=[\p{L}\p{M}\d»)\]’.])\s*([?!;])(?=\s|$|[»)])/gu, ' $1').replace(/(?<=[\p{L}\p{M}\d»)\]])\s*:(?=\s)/gu, ' :')
+    .replace(/(?<!\p{L})n[°ºo]\s*(?=\d)/gu, 'nº ').replace(/\.{3}/gu, '…').replace(/(?<=\s)-(?=[\s,;.)])/gu, '–')
+    .replace(/(?<=\d)[€c°](?= (?:édition|anniversaire|siècle|chambre|arrondissement|étage))/gu, 'e')
+    // Quotation marks inside a quotation lose their shape, and a capital its accent.
+    .replace(/"([^"]{1,200})"/gu, '“$1”').replace(/(?<=^|[.!?…»:–«] ?)A(?= (?:travers|partir|la|l’|ce|cet|cette|chaque|côté|force|propos|moins|mesure|peine|défaut)(?!\p{L}))/gu, 'À')
+    .replace(/(?<!\p{L})Etat(?=s?(?!\p{L}))/gu, 'État')
+    // A closing guillemet set close reads as a stray i; a superscript as a quotation mark.
+    .replace(/(?<=\p{L}) i(?=[\s,;:.]|$)/gu, ' »').replace(/(?<![\d\p{L}])1\s?[ªº"”](?=\s\p{Ll})/gu, '1er').replace(/\b(XV|XVI|XVII|XVIII|XIX|XX[Il1]|XX)\s?[I°ºª"”e]?(?= siècle)/gu, (_, number) => `${number.replace(/[l1]/gu, 'I')}e`)
+}
+
 export function cleanText(text) {
   let value = text.replaceAll('­', '').replaceAll(' ', ' ')
   value = joinHyphenatedLines(value)
@@ -76,20 +124,24 @@ const READER_FIXES = [
 
 /**
  * Display clean-up for a page of magazine text: drops the running head and
- * folio, rejoins a split drop cap, and repairs common lost fi/fl ligatures.
+ * folio, rejoins a split drop cap, and repairs common lost fi/fl ligatures
+ * (not in a text whose letters were read from the glyphs: there is nothing left to guess).
  */
-export function readerText(text) {
+export function readerText(text, { printedLetters = false } = {}) {
   // Some issues export a ligature as its glyph name: « le /f_ilm », « en/f_in ».
   let value = String(text ?? '').replace(/\/(f(?:_[fil])+)/gu, (_, glyph) => glyph.replaceAll('_', ''))
-  // Running head and folio, sometimes glued to the issue date: « CAHIER CRITIQUE MAI 202648 ».
-  value = value.replace(/^(?:[A-ZÀ-ÖØ-Þ’'&-]+\s){1,4}(?:(?:JANVIER|FÉVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOÛT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DÉCEMBRE)\s+20\d{2})?\d{1,3}\s+/u, '')
-  // Folio glued to the magazine name or the date, « ÉVÉNEMENT 9CAHIERS DU CINÉMA », « JUILLET-AOÛT 202415 ÉVÉNEMENT »,
-  // or a date cut short, « JUILLET- ».
-  value = value.replace(/^(?:[A-ZÀ-ÖØ-Þ’'&-]{2,}\s+){0,3}(?:\d{1,3}CAHIERS DU CINÉMA|(?:JUILLET[\s/-]+AOÛT|JANVIER|FÉVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOÛT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DÉCEMBRE)[\s-]+20\d{2}\d{1,3})\s+(?:[A-ZÀ-ÖØ-Þ’'&-]{2,}\s+){0,4}/u, '')
-    .replace(/^JUILLET\s*[-/]\s+/u, '')
-  // A drop cap set apart from its word: « A vant », « L e film », « C ’est » (but « À la », « Y a » are words).
-  value = value.replace(/^([A-ZÉ])\s([a-zà-ÿ]{2,})/u, '$1$2').replace(/^([A-XZÉ])\s([a-zà-ÿ](?=[\s’'])|[’'])/u, '$1$2')
-  for (const [pattern, replacement] of READER_FIXES) value = value.replace(pattern, replacement)
+  // A text read from the glyphs comes without running heads and with its drop caps in place: « À 15 ans » is no folio, « A priori » no split word.
+  if (!printedLetters) {
+    // Running head and folio, sometimes glued to the issue date: « CAHIER CRITIQUE MAI 202648 ».
+    value = value.replace(/^(?:[A-ZÀ-ÖØ-Þ’'&-]+\s){1,4}(?:(?:JANVIER|FÉVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOÛT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DÉCEMBRE)\s+20\d{2})?\d{1,3}\s+/u, '')
+    // Folio glued to the magazine name or the date, « ÉVÉNEMENT 9CAHIERS DU CINÉMA », « JUILLET-AOÛT 202415 ÉVÉNEMENT »,
+    // or a date cut short, « JUILLET- ».
+    value = value.replace(/^(?:[A-ZÀ-ÖØ-Þ’'&-]{2,}\s+){0,3}(?:\d{1,3}CAHIERS DU CINÉMA|(?:JUILLET[\s/-]+AOÛT|JANVIER|FÉVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOÛT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DÉCEMBRE)[\s-]+20\d{2}\d{1,3})\s+(?:[A-ZÀ-ÖØ-Þ’'&-]{2,}\s+){0,4}/u, '')
+      .replace(/^JUILLET\s*[-/]\s+/u, '')
+    // A drop cap set apart from its word: « A vant », « L e film », « C ’est » (but « À la », « Y a » are words).
+    value = value.replace(/^([A-ZÉ])\s([a-zà-ÿ]{2,})/u, '$1$2').replace(/^([A-XZÉ])\s([a-zà-ÿ](?=[\s’'])|[’'])/u, '$1$2')
+    for (const [pattern, replacement] of READER_FIXES) value = value.replace(pattern, replacement)
+  }
   // A line-end hyphen kept as a non-breaking hyphen: « por ‑ table », « d’ori‑ gine ».
   value = value.replace(/(\p{Ll})\s?\u2011\s+(\p{Ll})/gu, '$1$2')
   // No space after an elided article or pronoun: « s’ épuise ».
@@ -435,7 +487,86 @@ export function ocrPlainText(lines, { margins = true } = {}) {
   return [...above, ...columnOrder(middle), ...below].map((line) => line.text).join('\n')
 }
 
-async function ocrPageSource(pdf, fileName, helper) {
+// Each block of a scanned page is read at these sizes.
+const READING_SIZES = [1, 1.1, 1.25, 1.5, 1.8, 2.2]
+
+/**
+ * The text of scanned pages as items with a place, a size and a face (cahiers-scan.mjs). Each column or
+ * block is read on its own at several sizes (agreedLines), with its drop caps taken off first and put back after.
+ */
+async function scannedItems(files, helper, directory) {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas')
+  const items = new Map()
+  for (const [index, source] of files.entries()) {
+    const image = await loadImage(source)
+    const canvas = createCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const { width, height } = canvas
+    const unit = width / 560
+    const caps = []
+    const crops = []
+    const save = (picture, entry) => {
+      entry.file = join(directory, `crop-${index}-${crops.length + caps.length}.png`)
+      writeFileSync(entry.file, picture.toBuffer('image/png'))
+    }
+    for (const cap of dropCaps(context.getImageData(0, 0, width, height))) {
+      const [w, h, accent] = [cap.x1 - cap.x0 + 1, cap.y1 - cap.y0 + 1, Math.round(unit * 5)]
+      // Set at the size of the text, in front of the words it opens: alone it is not recognised.
+      const [line, base, scale] = [60 * unit, cap.y0 + 6 * unit, 6.8 * unit / h]
+      const letter = createCanvas(Math.ceil((line + 60 * unit) * 2), Math.ceil(40 * unit))
+      const ink = letter.getContext('2d')
+      ink.fillStyle = '#fff'
+      ink.fillRect(0, 0, letter.width, letter.height)
+      ink.drawImage(canvas, cap.x1 + 1, base - 9 * unit, line, 11.2 * unit, 40 * unit, 10 * unit, line * 2, 22.4 * unit)
+      ink.drawImage(canvas, cap.x0, cap.y0 - accent, w, h + accent, 40 * unit - w * scale * 2 + unit, 28 * unit - (h + accent) * scale * 2, w * scale * 2, (h + accent) * scale * 2)
+      const entry = { x: cap.x0 / width, y: cap.y0 / height, w: w / width, h: h / height }
+      save(letter, entry)
+      caps.push(entry)
+      const [r, g, b] = context.getImageData(Math.max(0, cap.x0 - 4), cap.y0, 1, 1).data
+      context.fillStyle = `rgb(${r}, ${g}, ${b})`
+      context.fillRect(cap.x0 - 2, cap.y0 - accent, w + 4, h + accent + 2)
+    }
+    const pad = Math.round(6 * unit)
+    const paper = paperTone(context.getImageData(0, 0, width, height))
+    for (const box of textRegions(context.getImageData(0, 0, width, height))) {
+      const [w, h] = [box.x1 - box.x0, box.y1 - box.y0]
+      const [r, g, b] = context.getImageData(Math.max(0, box.x0 - 3), Math.max(0, box.y0 - 3), 1, 1).data
+      for (const zoom of READING_SIZES) {
+        const crop = createCanvas(Math.max(w + pad * 2, 60 * unit) * zoom, (h + pad * 2) * zoom)
+        const ink = crop.getContext('2d')
+        ink.fillStyle = `rgb(${r}, ${g}, ${b})`
+        ink.fillRect(0, 0, crop.width, crop.height)
+        ink.drawImage(canvas, box.x0 - 2, box.y0 - 2, w + 4, h + 4, (pad - 2) * zoom, (pad - 2) * zoom, (w + 4) * zoom, (h + 4) * zoom)
+        const entry = { box, zoom, width: crop.width, height: crop.height }
+        save(crop, entry)
+        crops.push(entry)
+      }
+    }
+    // Four at a time: the page is read once per size.
+    const pictures = [...caps, ...crops].map((entry) => entry.file)
+    const shares = [0, 1, 2, 3].map((share) => pictures.filter((_, at) => at % 4 === share))
+    const parts = await Promise.all(shares.map((share) => (share.length ? runOcr(helper, share, { timeout: 5 * 60_000, env: { PARCOURS_OCR_NO_SPLIT: '1' } }) : [])))
+    const read = pictures.map((_, at) => parts[at % 4][Math.floor(at / 4)])
+    for (const [at, cap] of caps.entries()) cap.text = capLetter(read[at]?.lines?.[0]?.text)
+    const readings = crops.map(({ box, zoom, ...crop }, at) => (read[caps.length + at]?.lines ?? []).map((line) => ({
+      ...line, block: Math.floor(at / READING_SIZES.length), x: (line.x * crop.width / zoom - pad + box.x0) / width, y: (line.y * crop.height / zoom - pad + box.y0) / height, w: line.w * crop.width / zoom / width, h: line.h * crop.height / zoom / height,
+    })))
+    const lines = crops.filter((_, at) => at % READING_SIZES.length === 0).flatMap(({ box }, at) => {
+      const found = agreedLines(readings.slice(at * READING_SIZES.length, (at + 1) * READING_SIZES.length))
+      // The running head may stand on a colour.
+      if (box.y1 < 36 * unit) return found
+      const tone = (line) => paperTone(context.getImageData(...[line.x * width, line.y * height].map((value) => Math.max(0, Math.floor(value))), ...[line.w * width, line.h * height].map((value) => Math.max(1, Math.ceil(value)))))
+      return withoutPictureWords(found.map((line) => ({ ...line, tone: tone(line) })), paper)
+    })
+    const placed = withDropCaps(readableOcrLines(lines.map((line) => (line.w > 0.3 ? { ...line, confidence: Math.max(line.confidence ?? 1, 0.5) } : line))).map((line) => ({ ...line, ink: lineInk(context, line, { width, height }) })), caps)
+    items.set(index + 1, { items: scanItems(placed, { width, height }), images: [], width: 560, height: height / unit })
+    for (const { file } of [...caps, ...crops]) rmSync(file, { force: true })
+  }
+  return items
+}
+
+async function ocrPageSource(pdf, fileName, helper, byRegion) {
   const { createCanvas } = await import('@napi-rs/canvas')
   const directory = mkdtempSync(join(tmpdir(), 'parcours-ocr-'))
   try {
@@ -467,10 +598,12 @@ async function ocrPageSource(pdf, fileName, helper) {
       }
     }
     const pages = results.map((result) => readableOcrLines(result.lines ?? []))
+    const items = byRegion ? await scannedItems(files, helper, directory) : undefined
     if (pages.every((lines) => !lines.length)) throw new Error(`《${fileName}》识别不到文字。`)
     return {
       layout: async (number) => ocrLayoutText(pages[number - 1] ?? []),
       plain: async (number) => ocrPlainText(pages[number - 1] ?? []),
+      items,
       ocr: true,
     }
   } finally {
@@ -485,6 +618,230 @@ async function hasTextLayer(pdf) {
   return false
 }
 
+/** The glyph runs of a page for cahiers-toc.mjs and cahiers-segment.mjs: place, size and the font's own name. */
+const concat = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
+
+/** Where a page paints its pictures: [left, top, right, bottom] in points from the top-left corner. */
+export function imageBoxes(operators, height) {
+  let matrix = [1, 0, 0, 1, 0, 0]
+  const stack = []
+  const boxes = []
+  for (const [index, fn] of operators.fnArray.entries()) {
+    const args = operators.argsArray[index]
+    if (fn === OPS.save) stack.push(matrix)
+    else if (fn === OPS.restore) matrix = stack.pop() ?? matrix
+    else if (fn === OPS.transform) matrix = concat(matrix, args)
+    else if (fn === OPS.paintFormXObjectBegin) { stack.push(matrix); if (args?.[0]?.length === 6) matrix = concat(matrix, args[0]) }
+    else if (fn === OPS.paintFormXObjectEnd) matrix = stack.pop() ?? matrix
+    else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintImageXObjectRepeat) {
+      const xs = [matrix[4], matrix[4] + matrix[0], matrix[4] + matrix[2], matrix[4] + matrix[0] + matrix[2]]
+      const ys = [matrix[5], matrix[5] + matrix[1], matrix[5] + matrix[3], matrix[5] + matrix[1] + matrix[3]]
+      boxes.push([Math.min(...xs), height - Math.max(...ys), Math.max(...xs), height - Math.min(...ys)].map((value) => Math.round(value)))
+    }
+  }
+  return boxes
+}
+
+/** One glyph as printed. The magazine's fonts name their ligatures after the last letter only (« fi » is « i »,
+ *  « ffl » is « l ») and some accented letters after the accent alone, but the glyph keeps the width of what is
+ *  drawn and the code of the letter. A soft hyphen that is drawn is a hyphen. */
+export function printedGlyph(glyph, font = '') {
+  const unicode = glyph.unicode
+  if (unicode === '\u00ad' || unicode === '\u2011') return '-'
+  if (unicode === '\u203a' && glyph.originalCharCode === 155) return '’'
+  if (/^[\p{M}\ufe0f]$/u.test(unicode) && glyph.originalCharCode >= 0xa1 && glyph.originalCharCode <= 0xff) return String.fromCharCode(glyph.originalCharCode)
+  if (/Bembo|TradeGothic/u.test(font)) {
+    if ((unicode === 'i' || unicode === 'l') && glyph.width >= 430) return `${glyph.width >= 700 ? 'ff' : 'f'}${unicode}`
+    if (unicode === 'f' && glyph.width >= 480) return 'ff'
+  }
+  return /[\ufb00-\ufb06]/u.test(unicode) ? unicode.normalize('NFKC') : unicode.normalize('NFC')
+}
+
+// What the text layer and the operators have in common whatever either does to accents, spaces and hyphens.
+const glyphKey = (text) => text.normalize('NFKD').replace(/[\p{M}\s\u00ad\u2010\u2011-]/gu, '')
+
+/**
+ * The text layer guesses its spaces from the gaps between glyphs, so a line the typesetter stretched comes out
+ * as « d u  P r i x ». The drawing operators hold the spaces as they were typed, and the glyphs themselves.
+ * Returns a function that gives a piece of the text layer its printed letters and typed spaces.
+ */
+export function typedSpaces(operators, fontName = () => '') {
+  const glyphs = []
+  let font = ''
+  for (const [index, code] of operators.fnArray.entries()) {
+    if (code === OPS.setFont) font = fontName(operators.argsArray[index]?.[0])
+    if (code !== OPS.showText && code !== OPS.showSpacedText) continue
+    for (const glyph of operators.argsArray[index]?.[0] ?? []) {
+      if (typeof glyph === 'number') {
+        if (glyph < -180) glyphs.push({ key: '', out: '\u2003', show: index })
+        // The typesetter took a stray space back: « ra ccourci » set close again.
+        else if (glyph > 220 && glyphs.at(-1)?.out === ' ' && glyphs.at(-1).show === index) glyphs.at(-1).back = true
+      }
+      else if (glyph?.unicode) {
+        if (glyphs.at(-1)?.back && /\p{L}/u.test(glyph.unicode) && /[\p{L}\p{M}-]$/u.test(glyphs.at(-2)?.out ?? '')) glyphs.pop()
+        glyphs.push({ key: glyphKey(glyph.unicode), out: printedGlyph(glyph, font), show: index, soft: /^[\p{M}\u00ad]$/u.test(glyph.unicode) })
+      }
+    }
+  }
+  let bare = ''
+  const places = []
+  for (const [index, glyph] of glyphs.entries()) for (const letter of glyph.key) { bare += letter; places.push(index) }
+  let cursor = 0
+  return (text) => {
+    const letters = glyphKey(text)
+    if (!letters) {
+      // A space the text layer sees between two letters of one string that has none there.
+      const [before, after] = [places[cursor - 1], places[cursor]]
+      const taken = before !== undefined && after !== undefined && !text.trim() && glyphs[before].show === glyphs[after].show && !glyphs.slice(before, after).some((glyph) => /\s/u.test(glyph.out))
+      return taken ? '' : text
+    }
+    let at = bare.startsWith(letters, cursor) ? cursor : -1
+    // A short piece is found anywhere on the page, so it only counts where the last one ended.
+    if (at < 0 && letters.length >= 5) at = bare.indexOf(letters, cursor)
+    if (at < 0 && letters.length >= 5) at = bare.indexOf(letters)
+    if (at < 0) return text
+    cursor = at + letters.length
+    const first = places[at]
+    let last = places[cursor - 1]
+    // A hyphen or an accented letter the text layer dropped at the end still belongs to this piece.
+    if (/[-\u2010\u2011]\s*$/u.test(text) && glyphs[last + 1]?.out === '-') last += 1
+    while (glyphs[last + 1]?.soft && !(glyphs[last + 1].out === '-' && glyphs[last].out === '-')) last += 1
+    const lead = /^\s*[-\u2010\u2011]/u.test(text) ? '-' : ''
+    const piece = glyphs.slice(first, last + 1)
+    const loose = /(?:\p{L} ){3,}\p{L}(?!\p{L})/u.test(text)
+    const typed = piece.some((glyph) => glyph.out === ' ')
+    // Two words set apart by moving the pen between two strings: the space is only in the text layer.
+    const moved = new Set()
+    if (!loose) {
+      let count = 0
+      for (const word of text.trim().split(/\s+/u).slice(0, -1)) { count += glyphKey(word).length; if (count) moved.add(at + count) }
+    }
+    let found = lead
+    let place = at
+    for (const [index, glyph] of piece.entries()) {
+      if (glyph.key && moved.has(place) && glyph.show !== piece[index - 1]?.show && !/\s$/u.test(found)) found += ' '
+      place += glyph.key.length
+      // Letters set apart by the pen in a loose line are no more words than the text layer's.
+      found += glyph.out === '\u2003' && loose && typed ? '' : glyph.out
+    }
+    return `${/^\s*/u.exec(text)[0]}${found.replace(/\s+/gu, ' ')}${/\s*$/u.exec(text)[0]}`
+  }
+}
+
+export async function pageGlyphRuns(page) {
+  const viewport = page.getViewport({ scale: 1 })
+  // Font names are only known once the page's operators have been read.
+  // They also say where the pictures are, so that words printed on a picture are not read as text.
+  let images = []
+  let operators
+  try { operators = await page.getOperatorList(); images = imageBoxes(operators, viewport.height) } catch { /* sizes and places still tell most roles apart */ }
+  const content = await page.getTextContent()
+  const names = new Map()
+  const fontName = (id) => {
+    if (!names.has(id)) {
+      let name = ''
+      try { name = String(page.commonObjs.get(id)?.name ?? '').replace(/^[A-Z]{6}\+/u, '') } catch { /* not loaded */ }
+      names.set(id, name)
+    }
+    return names.get(id)
+  }
+  const wording = operators ? typedSpaces(operators, fontName) : (text) => text
+  const items = content.items.map((item) => {
+    const [a, b, c, d, x, y] = item.transform
+    return { str: wording(item.str), x, y: viewport.height - y, w: item.width, size: Math.hypot(c, d), font: fontName(item.fontName), rotated: Math.abs(b) > Math.abs(a) * 0.3 + 0.2, eol: Boolean(item.hasEOL) }
+  })
+  return { items, images, width: viewport.width, height: viewport.height }
+}
+
+const ARTICLE_FOCUS = '先从原刊图像建立语境，再在可选中文字中辨认论点、连接词与作者语气。'
+const ARTICLE_QUESTION = '作者在这篇文章中提出的核心判断是什么？请用法语摘录一句证据。'
+
+/**
+ * An issue cut by its printed contents page (cahiers-toc.mjs, cahiers-segment.mjs). Undefined when the
+ * contents page cannot be read from the text layer; the caller then falls back to whole pages.
+ * Each article says what it is: kind 'article' (one piece of prose), 'rubrique' (a column of several
+ * short pieces), 'list' (rankings, not prose) or 'visual' (pictures with a few words).
+ */
+async function extractIssueBySommaire(pdf, path, fileName, reading, scanned) {
+  const pageCount = pdf.numPages
+  const raw = scanned ? new Map([...scanned.pages].map(([number, page]) => [number, { ...page, items: settleScan(page.items) }])) : new Map()
+  for (let number = 1; number <= pageCount && !scanned; number += 1) {
+    const page = await pdf.getPage(number)
+    try { raw.set(number, await pageGlyphRuns(page)) } finally { page.cleanup() }
+  }
+  let toc = scanned?.toc ?? []
+  let tocPage = scanned?.tocPage ?? 0
+  for (let number = 2; number <= Math.min(5, pageCount) && !scanned; number += 1) {
+    const candidate = parseCahiersToc(raw.get(number).items, { pageCount }).entries
+    if (candidate.length > toc.length) { toc = candidate; tocPage = number }
+  }
+  if (toc.filter((entry) => entry.kind === 'entry').length < 12) return undefined
+  const pages = new Map([...raw].map(([number, page]) => [number, readCahiersPage(page.items, { height: page.height, width: page.width, images: page.images })]))
+  // Printed page numbers are PDF page numbers unless pages were added or dropped before the contents.
+  const shifts = new Map()
+  for (const [number, page] of pages) if (page.folio) shifts.set(number - page.folio, (shifts.get(number - page.folio) ?? 0) + 1)
+  const offset = [...shifts].sort((left, right) => right[1] - left[1])[0]?.[0] ?? 0
+  const { articles: pieces, check } = segmentCahiersIssue({ toc, pages, offset, first: tocPage + 1, pageCount, reading })
+  const issueId = documentId(fileName)
+  const name = fileName.normalize('NFC')
+  const ids = new Set()
+  let issueNumber = ''
+  for (let number = 1; number <= Math.min(6, pageCount) && !issueNumber; number += 1) issueNumber = raw.get(number).items.map((item) => item.str).join(' ').match(/N[º°]\s*(\d{3})/iu)?.[1] ?? ''
+  // Letters a person read differently on the page than the recognition did: { page, from, to }.
+  const corrected = (text, number) => (reading?.corrections ?? []).reduce((all, fix) => (fix.page === number && fix.from ? all.replaceAll(fix.from, fix.to) : all), text)
+  // The magazine's own paragraphs, one to a line.
+  const paragraphs = (text) => text.split(PARAGRAPH).map(scanned ? recognisedText : printedText).filter(Boolean).join('\n')
+  const articles = pieces.map((piece, index) => {
+    // `text` is the running text alone (with an interview's questions, and the titles inside a column of
+    // short pieces); `blocks` keeps every story of the page in reading order with what it is, so the reader
+    // can set a standfirst, a lifted quotation, an intertitle, a signature or small print apart from it.
+    const withHeadings = piece.kind === 'rubrique'
+    const inText = (part) => part.type === 'text' || part.type === 'question' || (withHeadings && part.type === 'heading')
+    const parts = new Map(piece.blocks.map((block) => [block.page, block.parts
+      .map((part) => ({ type: part.type, text: corrected(paragraphs(part.text), block.page) })).filter((part) => part.text)]))
+    if (piece.signature) {
+      const last = [...parts.keys()].sort((left, right) => right - left).map((number) => parts.get(number).findLast((part) => part.type === 'text')).find(Boolean)
+      if (last) last.text = last.text.replace(new RegExp(`\\s*${escapePattern(piece.signature)}\\s*$`, 'u'), '')
+    }
+    const spreads = piece.pages.map((number) => {
+      const blocks = parts.get(number) ?? []
+      const text = blocks.filter(inText).map((part) => part.text).join('\n')
+      return { page: number, text, wordCount: text.split(/\s+/u).filter(Boolean).length, ...(blocks.length ? { blocks } : {}), ...(text ? {} : { illustratedOpener: true }) }
+    })
+    const wordCount = spreads.reduce((sum, spread) => sum + spread.wordCount, 0)
+    // The same recipe as the page-range index, so a piece that starts where the contents says keeps its id.
+    const digestTitle = (piece.front || (reading && piece.tocPage === undefined)) && index === 0 && /^[ée]ditorial$/iu.test(piece.section) ? 'Éditorial et courrier des lecteurs' : piece.lineTitle ?? piece.title
+    let id = `article-${sha1(`${name}|${piece.tocPage !== undefined ? piece.tocPage + offset : piece.startPage}|${digestTitle}`).slice(0, 14)}`
+    if (ids.has(id)) id = `article-${sha1(`${name}|${piece.startPage}|${digestTitle}|${index}`).slice(0, 14)}`
+    ids.add(id)
+    const credits = piece.credits.map((sheet) => printedText(sheet)).filter(Boolean).join(' ')
+    return {
+      id, issueId, title: piece.title, ...(piece.section ? { section: piece.section } : {}), author: piece.author,
+      kind: piece.kind,
+      ...(piece.authorSource ? { authorSource: piece.authorSource } : {}),
+      ...(piece.group ? { group: piece.group } : {}),
+      ...(piece.tag ? { tag: piece.tag } : {}),
+      ...(piece.headline ? { headline: piece.headline } : {}),
+      ...(piece.tocPage !== undefined ? { tocPage: piece.tocPage } : {}),
+      level: wordCount < 900 ? 'B1' : 'B2', pages: piece.pages,
+      readMinutes: Math.max(3, Math.ceil(wordCount / 180)),
+      cadenceDays: wordCount > 1800 || piece.pages.length > 4 ? 2 : 1, wordCount,
+      focusZh: ARTICLE_FOCUS, questionZh: ARTICLE_QUESTION,
+      ...(credits ? { credits } : {}),
+      ...(piece.edges ? { edges: piece.edges } : {}),
+      spreads,
+    }
+  })
+  const lastTextPage = Math.max(0, ...articles.flatMap((article) => article.spreads.filter((spread) => spread.text).map((spread) => spread.page)))
+  return {
+    id: issueId, title: issueTitle(fileName), number: issueNumber, fileName: name,
+    bytes: statSync(path).size, articles, pageCount, indexedThroughPage: lastTextPage || pageCount,
+    segmentation: 'sommaire', printedLetters: true, ...(reading ? { readOnPages: true } : {}), ...(scanned ? { textSource: 'ocr' } : {}),
+    sommaire: toc.map(({ kind, section, group, page, title, tail, author }) => ({ kind, section, ...(group ? { group } : {}), ...(page !== undefined ? { page } : {}), title, ...(tail ? { tail } : {}), ...(author ? { author } : {}) })),
+    check: { tocPage, pageOffset: offset, ...check },
+  }
+}
+
 export async function extractIssue(path, fileName, options = {}) {
   const data = new Uint8Array(readFileSync(path))
   const task = getDocument({ data, verbosity: 0, isEvalSupported: false, useSystemFonts: false })
@@ -493,18 +850,32 @@ export async function extractIssue(path, fileName, options = {}) {
     const pageCount = pdf.numPages
     const page = (number) => pdf.getPage(number)
     let source = { layout: async (number) => layoutText(await page(number)), plain: async (number) => plainText(await page(number)), ocr: false }
-    if (!await hasTextLayer(pdf)) {
+    const textLayer = await hasTextLayer(pdf)
+    if (textLayer && options.segmentation !== 'pages') {
+      const issue = await extractIssueBySommaire(pdf, path, fileName, options.reading)
+      if (issue) return issue
+    }
+    if (!textLayer) {
       // Scanned issues have no text layer: render each page and read it with Vision on this Mac.
       const helper = options.ocrHelper ?? ocrHelperPath()
       if (!helper) throw new Error(`《${fileName}》是扫描版，需要本机文字识别组件。`)
-      source = await ocrPageSource(pdf, fileName, helper)
+      source = options.scan ?? await ocrPageSource(pdf, fileName, helper, Boolean(options.reading))
     }
     let entries = []
+    let contentsPage = 0
     for (let index = 2; index <= Math.min(5, pageCount); index += 1) {
       const candidate = parseToc(await source.layout(index), pageCount)
-      if (candidate.length > entries.length) entries = candidate
+      if (candidate.length > entries.length) { entries = candidate; contentsPage = index }
     }
     if (entries.length < 12) throw new Error(`无法识别《${fileName}》的目录页。`)
+    if (source.ocr && options.reading && options.segmentation !== 'pages') {
+      const toc = entries.map(({ page: number, title }) => {
+        const signed = /\s+par\s+([^·]{2,90})$/iu.exec(title)
+        return { kind: 'entry', section: '', page: number, title: (signed ? title.slice(0, signed.index) : title).trim(), tail: '', author: signed?.[1].trim() ?? '' }
+      })
+      const issue = await extractIssueBySommaire(pdf, path, fileName, options.reading, { pages: source.items, toc, tocPage: contentsPage })
+      if (issue) return issue
+    }
     const grouped = new Map()
     for (const entry of entries) grouped.set(entry.page, [...(grouped.get(entry.page) ?? []), entry.title])
     let starts = [...grouped.keys()].sort((a, b) => a - b)
@@ -551,14 +922,16 @@ export async function extractIssue(path, fileName, options = {}) {
         level: wordCount < 900 ? 'B1' : 'B2', pages: range,
         readMinutes: Math.max(3, Math.ceil(wordCount / 180)),
         cadenceDays: wordCount > 1800 || range.length > 4 ? 2 : 1, wordCount,
-        focusZh: '先从原刊图像建立语境，再在可选中文字中辨认论点、连接词与作者语气。',
-        questionZh: '作者在这篇文章中提出的核心判断是什么？请用法语摘录一句证据。',
+        focusZh: ARTICLE_FOCUS,
+        questionZh: ARTICLE_QUESTION,
         spreads,
       }
     })
     return {
       id: issueId, title: issueTitle(fileName), number: issueNumber, fileName: fileName.normalize('NFC'),
       bytes: statSync(path).size, articles, pageCount, indexedThroughPage: lastTextPage,
+      // Whole pages between two lines of the contents: what a scanned issue (no text layer) still gets.
+      segmentation: 'pages',
       ...(source.ocr ? { textSource: 'ocr' } : {}),
     }
   } finally {

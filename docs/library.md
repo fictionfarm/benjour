@@ -187,6 +187,35 @@
 
 **App 外的改动**：`GET /` 每次读目录，没有内存缓存。前端在窗口重新获得焦点或变为可见时读一次 `GET /state`，指纹变了就发 `parcours:library-changed`，书库页和今天的计划重新拉列表。不轮询。
 
+## 《电影手册》文章索引的切分（`server/cahiers-toc.mjs`、`cahiers-segment.mjs`、`cahiers-reading.mjs`、`cahiers-scan.mjs`、`cahiersIndex.mjs`）
+
+2026-12-15 起，有文字层的原刊按当期目录页切分（`extractIssue` → `extractIssueBySommaire`），不再是「两条目录页码之间的整页文字」：
+
+- **目录定条目**：`parseCahiersToc` 按字号、字体和位置读目录页，得到栏目、影片或专题小标题、页码、标题、标题后的「par 作者 / de 导演 / Entretien avec …」。
+- **页面定边界**：`segmentCahiersIssue` 到页面上找每条目录的标题（大字号，或 Journal 开头的大写标签）定实际起点；目录把相邻两条的顺序印反时，在页码前后两页再找一次。一页两篇时按栏从左到右读：上一篇以结束符 ■ 或文末署名收尾，标题下以半句开头的文字归上一篇，上一篇收尾那一栏右边的文字归本页起头的文章；同一文本框跳过中间一栏时拆开，按栏排回去。目录页码和标题所在页不同的、标题找不到的、切不出正文的，都记进该期的 `check`，不猜。
+- **不进正文的**：页眉、页码、竖排的图片版权行、图片说明（7pt）、影评后的片目表（另存在 `credits`）；印在图片上的字（海报、广告、剧照上的字，`pageGlyphRuns` 从页面绘图指令取图片位置，60 词以内、整块落在图片里的不读）；文章以 ■ 或署名结束后，没有页眉也没有正文字体的页（订阅页、广告）和评分表 Le Conseil des dix。这些页列在核对表「覆盖不到的页」里。
+- **正文之外另存的文字块**：每页的文字按它在版面上的字体字号分类型存进 `spreads[].blocks`（阅读顺序）：`text` 正文、`question` 访谈提问、`standfirst` 导语、`quote` 题记或抽出来的大字引句、`heading` 小标题、`signature` 文末署名、`note` 小字（采访落款、放映信息、网址）。`spreads[].text` 只有正文和提问（栏目再加栏内小标题），出题、检索、字数都用它。导语排在这篇第一段之前，大字引句排在所在页开头，小字排在所在页末尾，不插进句子中间。阅读页（`ArticleSpreads`）按类型显示：导语和引句斜体，提问加粗，小字小一号；小标题、署名和小字不编段号。
+- **读的时候不再二次加工**：按目录切分的期，`cahiersArticle` 直接用索引里的文字块，只修文字层自己的毛病（丢失的连字、断开的词），不再从版面重新认标题和导语，也不再向前后两篇借开头结尾（那是给按页切分的旧索引用的）。
+- **开头和结尾是否干净**：150 词以上的文章记 `edges`：第一段是否从句首或首字下沉开始，最后一段是否停在句末或 ■，■ 之后是否还有正文。不干净的列进 `check.roughEdges`。程序只能查这三条，读起来通不通仍要对照原刊。
+- **每篇的 `kind`**：`article`（一篇连续文章）、`rubrique`（多篇短文的栏目，如 Notes sur d’autres films、Disparitions，栏内小标题留在正文里）、`list`（榜单、片单）、`visual`（图片为主）。每日推荐和出题取材跳过 `list` 和 `visual`。
+- **作者**：目录有「par」就用目录的；否则用页面署名行、文末署名或访谈落款，来源记在 `authorSource`。
+- **编号**：仍是「文件名 + 目录页码 + 目录行标题」的摘要，起点和标题没变的文章沿用旧编号。
+- **扫描版**（没有文字层）没有看图记录时仍是旧办法，索引里 `segmentation: 'pages'`。
+
+**以看图记录为准**（2026-12-17）：目录会印错页码、漏列文章、标题和页面写法不同，所以内置的 33 期逐页看过原刊图像，每期记成一个 `<刊号>.json`：`pieces`（栏目、标题、片名、作者、类型、PDF 页码、正文最前和最后几个词、导语、抽出来的引句、短文栏目里的各条）和 `other`（广告、订阅页等）。记录里有原刊的词句，不进本仓库。`extractIssue(…, { reading })` 有记录时：
+
+- 每篇的页、标题、作者、类型、起止都按记录；目录只用来保留旧编号（`matchContents`）。影评的 `title` 是片名，印在上面的标题是 `headline`。索引标 `readOnPages: true`。
+- 正文原文仍从文字层取，记录只定边界：`openingAt` / `closingAt` 按首尾词裁，允许个别词抄错或连字丢失；前面的算导语，后面的算署名或小字。首尾对不上，或另存的文字超过 60 词的，记进 `check.againstReading`；目录没列的记进 `check.unlisted`。
+- 空格按绘图指令里打字时的空格（`typedSpaces`），不用文字层按字距猜的：字距松的行会被猜成「s c è n e」，紧的会粘成「étapes.Tel」。脚注（行首带小号数字）存成 `note`，归给它上方那篇，排在这页末尾；同一行上的图片说明和用别的字体排的广告不进正文。
+- 片单和榜单（`cahiers-lists.mjs`）：Films du mois、Conseil des dix、Top ten / 戛纳片单 / Les autres films attendus、Avec les Cahiers 的活动表按行整理，每片或每场一段，日期和评委名是小标题，`plateOf` 决定用哪一种；它们不和同页的访谈、影评抢文字。
+- 原刊分段：行首缩进或空行处记 `\u2029`，写进索引时变成换行；阅读页照原刊分段，不按长度再切。栏末断开的句子接回。
+- 题图页上只印了导语、没有标题的，导语归记录里列了这一页的那篇。短评末尾的缩写署名（« T.M. »）存成 `signature`。
+- 程序读不出或读错的，在记录的 `corrections` 里逐条改：`{page, from, to}` 改错字；`{page, starts, type, before, after, piece}` 改某块的类型、位置或归属；`{page, insert, type, before|after, piece}` 补页面上有、文字层没有的字（用在片单页时替换整页）。另有：`{page, split, type}` 在某个词处拆成两块；`{page, starts, join: true}` 并回前一块；带 `late: true` 的等标题放好以后再改；`{page, piece, parts: [{type, text}]}` 整页照记录录入（海报式的页、星号没有文字层的评分表）。
+- 片名下「谁的作品、谁出版、何时上映」存成 `note`，不算导语；含同一个导演名的长导语照留。影评片目表按表头印的片名归篇，剧集的「Avec… Diffusion sur…」也存进 `credits`。「Entretien avec…」等副标题和专题总标题记在记录的 `subtitle`，作为第一条导语显示，不算正文。来信、短评末尾的人名和缩写是 `signature`。
+- 扫描版：先按空白把页面切成一栏一栏（`textRegions`，照片跳过），首字下沉的大字母单独识别后拼回（`dropCaps`、`withDropCaps`），再逐栏用本机文字识别；粗体靠墨色深浅分（`scanItems`）。剧照、记事本、仿本页上的字底色和书页纸色不同，不读（`withoutPictureWords`）；成段长行的彩底正文保留。之后和其他期走同一套切分。识别会有个别错字。
+
+重新生成和核对：`node scripts/cahiers/reindex.mjs --out <仓库外目录> <原刊 PDF 或文件夹>… [--previous <旧 articles.json>] [--reading <看图记录目录>]`，输出新索引和每期一张核对表（目录条目数、切出篇数、对不上的条目、覆盖不到的页、开头或结尾不干净的文章、有文字印在图片上的页、每篇另存的文字块数）。脚本不写内容库，也不写 App 档案。
+
 ## 书库目录（`server/libraryCatalog.mjs`、`libraryCovers.mjs`、`bylines.mjs`）
 
 书库页只做目录和管理（接口约定：`docs/tasks/library-redesign-contract.md` §1–§4）。`GET /api/library/catalog` 把内置电影手册期（阅读索引）、内置文学（`content/literature/*.json`）、内置课本（`/api/textbooks` 的书）、本机有 PDF 的 Édito 和导入的书合成一张表，每项有统一的标题、作者行、状态、排序键和能否做封面；读不到的一类（没配索引、没有内容库）直接不出现。`GET /api/library/catalog/:id` 加上目录（杂志按节的文章、文学章节、课本单元或 Édito 音轨清单），`PATCH` 改标题和作者：导入的书照旧改自己的记录（`metadataEdited`），内置条目和 Édito 写 learn 目录的 `library-overrides.json`（作者传空串恢复原值）。`GET /api/library/cahiers/issues` 给电影手册页的期数下拉：内置在前，已整理的导入期刊按月份插入，和内置某期重复的导入期刊（见下「导入的期刊」）不列出；导入期刊能定出刊号时带刊号。

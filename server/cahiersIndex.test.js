@@ -34,6 +34,7 @@ describe('Cahiers index helpers', () => {
     expect(readerText('CAHIER CRITIQUE 47 A vant de tourner trois ictions, une lente iniltration.')).toBe('Avant de tourner trois fictions, une lente infiltration.')
     expect(readerText('ÉDITORIAL 5 Récemment, une affaire.')).toBe('Récemment, une affaire.')
     expect(readerText('CAHIER CRITIQUE MAI 202648 Le film commence.')).toBe('Le film commence.')
+    for (const opening of ['À 15 ans, une gardienne de phare.', 'UN LECTEUR DE 99 ANS', 'A priori, rien ne bouge.']) expect(readerText(opening, { printedLetters: true })).toBe(opening)
     expect(readerText('lui murmure-telle, a-til dit, parle-ton')).toBe('lui murmure-t-elle, a-t-il dit, parle-t-on')
     expect(readerText('pas petitils de Bergman ; dans cette in semble ; vers la in du film ; un in connaisseur')).toBe('pas petit-fils de Bergman\u00a0; dans cette fin semble\u00a0; vers la fin du film\u00a0; un in connaisseur')
     expect(readerText('un téléphone por \u2011 table d’ori\u2011 gine ; si la vie s’ épuise, rendez\u2011vous')).toBe('un téléphone portable d’origine\u00a0; si la vie s’épuise, rendez\u2011vous')
