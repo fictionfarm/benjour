@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // 批量出题的取材：把固定材料切成「一份材料一个题组」，导出原文和任务清单。只读内容库，不调用模型。
-// 用法：node scripts/question-bank/jobs.mjs <内容库> <输出目录> [--only literature,textbook,edito,cahiers] [--issue <期刊 id>] [--wave-size 72]
+// 用法：node scripts/question-bank/jobs.mjs <内容库> <输出目录> [--only literature,textbook,edito,cahiers] [--issue <期刊 id>] [--wave-size 72] [--skip-covered]
+// --skip-covered：<输出目录>/final/questions/<种类>/<材料> 已有定稿的材料不再排进批次（重新切分后对过来的题组，见 realign.mjs）。
+// <输出目录>/seeds/<种类>/<材料>.json 存在时，任务里多一个 seed 字段：那篇已有的几道题，出题时在它们基础上补齐。
 // 输出：<输出目录>/sources/<种类>/<材料>/<题组>.txt（原文，私有，别放进仓库）、<输出目录>/jobs.json，以及每批的 waveN.author.json / .solve.json / .blind.json。
 // 听力材料的 audioSrc 是 App 里这条录音的地址，定稿时写进题组的 audio.src。
 // 取材规则写在下面各段的注释里；杂志默认不取，要 --only cahiers。
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cahiersPassage } from './cahiers-passage.mjs'
 
 const args = process.argv.slice(2)
 const option = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args[at + 1] }
@@ -17,7 +21,11 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const words = (text) => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
 const jobs = []
+const skipCovered = args.includes('--skip-covered')
 const add = async (job, text) => {
+  if (skipCovered && existsSync(join(out, 'final', 'questions', job.kind, job.material))) return
+  const seed = join(out, 'seeds', job.kind, `${job.material}.json`)
+  if (existsSync(seed)) job = { ...job, seed }
   const source = join(out, 'sources', job.kind, job.material, `${job.set}.txt`)
   await mkdir(dirname(source), { recursive: true })
   await writeFile(source, `${text.trim()}\n`)
@@ -71,17 +79,19 @@ if (only.has('edito')) {
   }
 }
 
-// 《电影手册》：一篇一个题组，400 词以上；索引里的等级只有 B1、B2，1000 词以上的长文按 C1 出。--issue 只取一期。
+// 《电影手册》：一篇一个题组，400 词以上，全文含导语和注释（见 cahiers-passage.mjs）；索引里的等级只有 B1、B2，1000 词以上的长文按 C1 出。--issue 只取一期。
 if (only.has('cahiers')) {
   const issue = option('--issue')
   for (const entry of (await json(join(library, 'magazines', 'cahiers', 'articles.json'))).issues) {
     if (issue && entry.id !== issue) continue
     for (const article of entry.articles) {
       if (article.wordCount < 400) continue
+      // 按目录切分的索引会标出榜单、片单和图片页：不是连续文章，不出题。
+      if (['list', 'visual'].includes(article.kind)) continue
       const level = article.wordCount >= 1000 ? 'C1' : article.level
       await add({ kind: 'cahiers', material: article.id, set: `${level.toLowerCase()}-lecture`, level, modality: 'reading', issue: entry.id,
         label: `${article.title}（${entry.title}）`.slice(0, 290), titleZh: `全文 · ${level}`, clean: false },
-      article.spreads.map((spread) => spread.text).join('\n\n'))
+      cahiersPassage(article))
     }
   }
 }

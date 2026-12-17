@@ -19,7 +19,8 @@ const set = {
   material: { kind: job.kind, id: job.material, label: job.label, ...(job.locator ? { locator: job.locator } : {}) },
   passage: (await readFile(job.source, 'utf8')).trim(),
   provenance: { author: 'claude-opus-5-5 出题子代理', checkedBy: 'claude-sonnet-5-5 盲做子代理', createdAt: new Date().toISOString().slice(0, 10) },
-  questions: questions.map((question) => question?.type === 'choice' ? { ...question, review: { answer: 'pending', blind: 'pending' } } : question),
+  // seed 里留下的题带着 from（出自哪套旧题组），写进草稿前去掉。
+  questions: questions.map(({ from, ...question }) => question?.type === 'choice' ? { ...question, review: { answer: 'pending', blind: 'pending' } } : question),
 }
 await mkdir(dirname(job.draft), { recursive: true })
 await writeFile(job.draft, `${JSON.stringify(set, null, 2)}\n`)
