@@ -41,6 +41,12 @@ html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-quote { paddi
 html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-question { font-weight: 600; }
 html:root .main3 .rd-read .cahiers8 .reader-intertitle { margin: 1.5em 0 0.5em; color: var(--ink); font: 600 var(--t-meta)/1.4 var(--font-sans); }
 html:root .main3 .rd-read .cahiers8 .reader-intertitle + .reader-intertitle { margin-top: 0; }
+/* A block the magazine sets on several lines (a date over an event's name, a list of questions) keeps its lines. */
+html:root .main3 .rd-read .cahiers8 .reader-intertitle,
+html:root .main3 .rd-read .cahiers8 .reader-smallprint,
+html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-standfirst,
+html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-quote,
+html:root .main3 .rd-read .cahiers8 .reading3-paragraph > p.reader-question { white-space: pre-line; }
 html:root .main3 .rd-read .cahiers8 .reader-signature { margin: 0 0 1.1em; color: var(--ink-2); font: italic 400 0.9em/1.5 var(--font-serif); text-align: right; }
 html:root .main3 .rd-read .cahiers8 .reader-smallprint { margin: 0 0 0.9em; color: var(--muted); font: 400 var(--t-meta)/1.55 var(--font-sans); }
 

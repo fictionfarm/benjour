@@ -7,3 +7,7 @@ it('ties French punctuation to the word beside it and moves nothing', () => {
   expect(shown).toBe('La lampe : dans quel « plan inventé » ? Encore ! Oui ; non.')
   expect(shown).toHaveLength(text.length)
 })
+
+it('keeps a rating on the line of the name it follows', () => {
+  expect(frenchSpacing('Ada Morel ★★★, Luc Ferrand ●')).toBe('Ada Morel ★★★, Luc Ferrand ●')
+})
