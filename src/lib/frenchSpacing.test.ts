@@ -11,3 +11,8 @@ it('ties French punctuation to the word beside it and moves nothing', () => {
 it('keeps a rating on the line of the name it follows', () => {
   expect(frenchSpacing('Ada Morel ★★★, Luc Ferrand ●')).toBe('Ada Morel ★★★, Luc Ferrand ●')
 })
+
+it('keeps a number set in groups of three on one line and leaves a year beside a number alone', () => {
+  expect(frenchSpacing('2 360 séances, 12 000 billets')).toBe('2 360 séances, 12 000 billets')
+  expect(frenchSpacing('en 1987 12 films, le 3 2026')).toBe('en 1987 12 films, le 3 2026')
+})
