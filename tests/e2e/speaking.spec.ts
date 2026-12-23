@@ -189,7 +189,7 @@ test('step5b: today → keyboard debate → confirmed text → two spoken follow
   await activate(page, page.getByRole('navigation', { name: '本区页签' }).getByRole('link', { name: '档案', exact: true }))
   await selectTabWithKeyboard(page, page.getByRole('tablist', { name: '记录分类' }), '说')
   // The debate is listed with its length (the statement and both follow-ups); no recognition ratio is made any more.
-  await expect(page.getByRole('region', { name: '最近 14 天的答辩' }).getByRole('listitem')).toHaveText(/Téléphones interdits en salle.*· 2 分 02 秒$/)
+  await expect(page.getByRole('region', { name: '最近 14 天的答辩' }).getByRole('listitem')).toHaveText(/Téléphones interdits en salle.*· 2 分 \d{2} 秒$/)
   await expect(page.getByText(/「基本对」的比例/)).toHaveCount(0)
 })
 

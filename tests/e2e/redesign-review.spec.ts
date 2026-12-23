@@ -133,6 +133,9 @@ test.describe('reduced motion: the system and 设置 › 动效 fall back the sa
     await page.evaluate(() => { location.hash = '#/settings' })
     const sheet = page.locator('.v8-sheet')
     await expect(sheet).toBeVisible()
+    // Each part is read below: on a slow machine the sheet can be up before the tab thumb is placed.
+    await expect(page.locator('.v8-sheet-backdrop').first()).toBeAttached()
+    await expect(page.locator('.v8-tabs-thumb').first()).toBeAttached()
     return page.evaluate(() => {
       const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
       const sheetStyle = style('.v8-sheet'), thumb = style('.v8-tabs-thumb')

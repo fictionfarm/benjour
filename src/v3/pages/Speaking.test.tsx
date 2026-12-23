@@ -294,6 +294,8 @@ describe('speaking boundary cases', () => {
     await screen.findByRole('button', { name: '停止' })
     fireEvent.click(screen.getByRole('button', { name: '停止' }))
     await screen.findByText('正在本机转写…')
+    // The status shows before the recording is ready to send: wait for the request itself.
+    await waitFor(() => expect(api.speakingApi.transcribe).toHaveBeenCalled())
     const signal = vi.mocked(api.speakingApi.transcribe).mock.calls[0][1]
     fireEvent.click(screen.getByRole('button', { name: '直接输入陈述' }))
     const field = screen.getByRole('textbox', { name: '陈述文字' })
