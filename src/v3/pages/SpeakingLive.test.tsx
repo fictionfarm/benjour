@@ -72,7 +72,7 @@ it('with 口语考官 = Google, the statement and the discussion are one convers
   fireEvent.click(screen.getByRole('button', { name: '结束对话' }))
   // Without a click, one thing happens: one request with the recording. While it runs there is one status and no other control.
   expect(await screen.findByText('考官正在听录音并评分…')).toBeInTheDocument()
-  for (const name of [/检查结构/u, /识别/u, /基本对/u, /跳过/u, /不等录音分析/u, /分析录音/u]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  for (const name of [/检查结构/u, /识别/u, /基本对/u, /跳过/u, /不等录音分析/u, /分析录音/u, /完成/u, /再练一题/u]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   expect(screen.queryByRole('group', { name: '识别得怎么样？' })).not.toBeInTheDocument()
   finish(review)
   const panel = await screen.findByRole('group', { name: '考官评分结果' })
@@ -138,7 +138,8 @@ it('a mark that fails says why and can be asked for again; nothing else marks in
   fireEvent.click(await screen.findByRole('button', { name: '结束对话' }))
   expect(await screen.findByText('Gemini 请求过于频繁，请稍后重试。')).toBeInTheDocument()
   expect(api.speakingApi.debate).not.toHaveBeenCalled()
-  // One reason, one button.
+  // One reason, one button; the practice can still be kept without a mark.
+  expect(screen.getByRole('button', { name: '完成' })).toBeEnabled()
   expect(screen.queryByRole('button', { name: '请考官重新评分' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(await screen.findByRole('group', { name: '考官评分结果' })).toBeInTheDocument()

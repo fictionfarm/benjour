@@ -5,7 +5,7 @@ import { transcribeSpeech } from '../speaking.mjs'
 import { ExamError, gradingItems } from './content.mjs'
 import { runExamAI } from './ai.mjs'
 import { saveExamRecording, recordingForTranscription } from './recording.mjs'
-import { cleanLiveTurns, createLiveExaminerToken, examInstruction, LiveExaminerError, livePlan, liveTranscriptText } from '../liveExaminer.mjs'
+import { cleanLiveTurns, createLiveExaminerToken, drawnSubject, examInstruction, LiveExaminerError, livePlan, liveTranscriptText } from '../liveExaminer.mjs'
 import { oralScene, readOralDraw } from './oral-draw.mjs'
 import { mockDurations } from './mock-rules.mjs'
 import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from '../voicePreferences.mjs'
@@ -139,13 +139,16 @@ export function createProductionActions({ directory, content, context, save, ser
       if (!items.length) throw new ExamError('这套题的口语没有可评分的练习。', 409)
       const rubricText = typeof section.rubricText === 'string' ? section.rubricText.trim() : ''
       const rubric = rubricText ? { kind: 'paper', examId: section.rubricSource ?? ctx.manifest.id } : { kind: 'level', level: ctx.manifest.level }
+      // The examiner never reads the subject aloud, so the transcript need not name it: the mark gets what was drawn too.
+      const drawn = drawnSubject(oralScene(await readOralDraw(content, ctx.manifest.id), ctx.history, input.activityId))
+      const promptText = [typeof section.promptText === 'string' ? section.promptText.trim() : '', drawn].filter(Boolean).join('\n\n')
       const settings = await createLearnStore(directory).settings()
       let output
       try {
         const waves = []
         for (const name of ctx.result.recordings) waves.push(await recording(name))
         output = await score({ level: ctx.manifest.level, items, rubricText, official: rubricText ? null : Object.fromEntries(items.map((item) => [item.itemId, levelCriteria(ctx.manifest.level, item.points)])),
-          promptText: typeof section.promptText === 'string' ? section.promptText : '', transcript: transcript.text, waves, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
+          promptText, transcript: transcript.text, waves, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
       } catch (error) { throw new ExamError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
       return serial(async () => {
         await submitted(input.activityId, 'po')

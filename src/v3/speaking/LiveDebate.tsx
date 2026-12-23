@@ -71,6 +71,8 @@ export function LiveDebate({ scene, subject, disabled, review, onActivity, onSta
 
   const log = useRef<LiveTranscriptHandle>(null)
   const over = Boolean(take) && !active
+  // Leaving now would drop the request and save the practice without its mark: 完成 comes back with the result, or with the reason it failed.
+  const marking = pending || (spoke && !review && !error)
   const sent = 'documentId' in scene ? '和这份材料' : 'bookId' in scene ? '和这道题' : 'promptId' in scene ? '、这道题和出题所用的那段原文文字' : ''
   return <LiveStage subject={subject}
     transcript={<LiveTranscript ref={log} turns={over && take ? take.turns : live.turns} follow={!over}
@@ -91,6 +93,6 @@ export function LiveDebate({ scene, subject, disabled, review, onActivity, onSta
     actions={over && spoke ? <>
       {review && !pending && <button type="button" className="btn3 quiet" disabled={disabled} onClick={() => void run()}>请考官重新评分</button>}
       <span className="live9-spacer" />
-      {actions}
+      {!marking && actions}
     </> : undefined} />
 }

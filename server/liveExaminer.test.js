@@ -8,7 +8,7 @@ import { createExamStore } from './exams/store.mjs'
 import { createLearnStore } from './learn.mjs'
 import { ORAL_FEEDBACK_PROMPT } from './exams/ai.mjs'
 import { AudioAnalysisError } from './audioAnalysis.mjs'
-import { cleanLiveTurns, createLiveExaminerToken, debatePlan, examInstruction, examinerInstruction, LIVE_END, LIVE_NEXT_PART, LIVE_NO_KEY_MESSAGE, liveCues, livePlan, LIVE_SILENCE_MS, LIVE_SOCKET_URL, liveExaminerSetup, liveTranscriptText } from './liveExaminer.mjs'
+import { cleanLiveTurns, createLiveExaminerToken, debatePlan, drawnSubject, examInstruction, examinerInstruction, LIVE_END, LIVE_NEXT_PART, LIVE_NO_KEY_MESSAGE, liveCues, livePlan, LIVE_SILENCE_MS, LIVE_SOCKET_URL, liveExaminerSetup, liveTranscriptText } from './liveExaminer.mjs'
 import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from './voicePreferences.mjs'
 
 // An invented key-shaped string; no real key is read and nothing here goes on the network.
@@ -89,6 +89,14 @@ describe('what the examiner is told about this oral', () => {
     // The situation that was not kept is not there to be played.
     expect(text).not.toContain('fromagerie')
     expect(text).toContain('Tu ne donnes ni note'); expect(text).toContain('[Chronomètre]')
+  })
+  it('describes the same subject for the mark, without a word addressed to the examiner', () => {
+    const text = drawnSubject(scene)
+    expect(text).toContain('« Jardin ? »'); expect(text).toContain('Vous réservez un nuage pour samedi.'); expect(text).not.toContain('fromagerie')
+    expect(text).toContain("Rôle de l'examinateur : L’examinateur joue l’employé."); expect(text).not.toMatch(/Ton rôle|tu lui/u)
+    const open = drawnSubject([{ ...scene[2], chosen: null }])
+    expect(open).toContain('fromagerie'); expect(open).toContain('nuages'); expect(open).not.toMatch(/Ton rôle|tu lui/u)
+    expect(drawnSubject(null)).toBe('')
   })
   it('asks which one is kept while the candidate has not chosen, and falls back to asking when nothing was drawn', () => {
     const open = examInstruction({ level: 'A1', scene: [{ ...scene[2], chosen: null }] })
@@ -252,6 +260,25 @@ describe('the oral of an exam', () => {
     const saved = await store.oralScore({ activityId: 'mock-live-po' })
     expect(saved.rubric).toEqual({ kind: 'paper', examId: manifest.id })
     expect(score.mock.calls[0][0]).toMatchObject({ rubricText: manifest.sections.po.rubricText, official: null, promptText: manifest.sections.po.promptText })
+  })
+
+  it('the mark is given what this practice drew and chose, after the paper’s own prompt text', async () => {
+    manifest.sections.po.promptText = 'Consigne inventée de la partie orale.'
+    await writeFile(join(content, 'exams', manifest.id, 'manifest.json'), JSON.stringify(manifest))
+    await writeFile(join(content, 'exams', manifest.id, 'oral-draw.json'), JSON.stringify(inventedDraw(manifest.id)))
+    await reachOral({ exam: false })
+    const { drawn } = await store.oralDraw({ activityId: 'mock-live-po' })
+    const cards = drawn.parts.find((part) => part.partId === 'echange').items, scenes = drawn.parts.find((part) => part.partId === 'dialogue').items
+    await store.oralChoose({ activityId: 'mock-live-po', partId: 'dialogue', itemId: scenes[1].id })
+    await act('oral-exam', 'po')
+    await store.oralLiveTranscript({ activityId: 'mock-live-po', partId: 'p1', turns })
+    await act('submit', 'po')
+    score.mockImplementation(async ({ items }) => markOf(items))
+    await store.oralScore({ activityId: 'mock-live-po' })
+    const { promptText } = score.mock.calls[0][0]
+    expect(promptText.startsWith('Consigne inventée de la partie orale.')).toBe(true)
+    for (const card of cards) expect(promptText).toContain(card.text)
+    expect(promptText).toContain(scenes[1].title); expect(promptText).not.toContain(scenes[0].title)
   })
 
   it('a failed mark is a fixed reason and writes nothing; a recorded oral and an unfinished mock are not marked', async () => {

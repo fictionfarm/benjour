@@ -146,6 +146,19 @@ function sceneLines(part) {
 }
 
 /**
+ * The same subject for the mark afterwards (server/oralScoring.mjs): what the candidate drew and kept, as plain
+ * description. Nothing in it tells anyone what to do. Empty when nothing was drawn.
+ */
+export function drawnSubject(scene) {
+  if (!scene?.length) return ''
+  const described = (item) => `${quoted(item)}${oneLine(item.role, 400) ? ` Rôle de l'examinateur : ${oneLine(item.role, 400)}` : ''}`
+  return ["Sujet de l'épreuve, tel que le candidat l'a tiré :", ...scene.flatMap((part) => {
+    if (!part.items?.length || part.choose >= part.items.length || part.items[part.chosen]) return sceneLines(part).map((line) => line.replaceAll(' Ton rôle : ', " Rôle de l'examinateur : "))
+    return [sceneLines({ ...part, items: [] })[0], `Possibilités tirées (${KIND_LABEL[part.kind] ?? 'sujet'}), le choix se lit dans la conversation : ${part.items.map((item, index) => `${index + 1}) ${described(item)}`).join(' ; ')}`]
+  })].join('\n')
+}
+
+/**
  * The examiner's instruction for an exam's oral. `scene` is what server/exams/oral-draw.mjs (oralScene) found for this
  * practice: the oral's parts and the items drawn and chosen, in the paper's own words. Without it (no draw material,
  * nothing drawn yet) the examiner asks the candidate what they drew, as examinerInstruction does.

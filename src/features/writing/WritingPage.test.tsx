@@ -592,7 +592,7 @@ describe('immutable writing feedback sources', () => {
     await screen.findByText(/2 条建议等待/)
     const before = await db.writingCorrections.toArray()
     vi.spyOn(db.errors, 'put').mockRejectedValueOnce(new Error('复习记录保存失败'))
-    fireEvent.click(screen.getByRole('button', { name: '采用并复习' }))
+    fireEvent.click(await screen.findByRole('button', { name: '采用并复习' }))
     expect(await screen.findByText('复习记录保存失败')).toBeVisible()
     expect(editor).toHaveValue(sourceBody)
     expect(await db.writingCorrections.toArray()).toEqual(before)
