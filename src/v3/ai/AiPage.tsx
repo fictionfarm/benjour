@@ -149,7 +149,7 @@ export function AiPage() {
       <span className="v8-ai-note">只发送本页输入，不携带学习记录</span>
       {saveError && <span className="ai-error" role="alert">{saveError}</span>}
     </span></ToolbarLead>
-    <ToolbarActions><button type="button" className="btn3 small" disabled={fileBusy} onClick={() => fileInput.current?.click()}>整理新杂志 / 书…</button></ToolbarActions>
+    <ToolbarActions><button type="button" className="btn3 small" disabled={fileBusy} onClick={() => fileInput.current?.click()}>导入 PDF / EPUB…</button></ToolbarActions>
 
     <div className="v8-ai-split">
       <nav className="v8-zone v8-ai-chats" aria-label="对话">
@@ -168,7 +168,7 @@ export function AiPage() {
           <p id="ai-delete-question">删除对话「{chat.title || '这个对话'}」？{deleteError && <span className="ai-error"> · {deleteError}</span>}</p>
           <span className="row3"><button ref={confirmDelete} type="button" className="btn3 small" data-danger disabled={deleting === 'busy'} onClick={() => void remove()}>{deleting === 'busy' ? '正在删除…' : '删除'}</button>
             <button type="button" className="btn3 quiet small" disabled={deleting === 'busy'} onClick={() => { setDeleting(undefined); setDeleteError(undefined) }}>取消</button></span>
-        </div> : <button type="button" className="btn3 quiet small v8-ai-remove" disabled={sending} onClick={() => { setDeleteError(undefined); setDeleting('ask') }}>删除当前对话…</button>)}
+        </div> : <button type="button" className="btn3 quiet small v8-ai-remove" disabled={sending} onClick={() => { setDeleteError(undefined); setDeleting('ask') }}>删除对话…</button>)}
       </nav>
 
       <div className="v8-ai-stage">

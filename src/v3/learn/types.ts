@@ -95,6 +95,8 @@ export interface LearnSettings {
       on this Mac or by Google. Absent means this Mac. */
   transcriptionService?: 'local' | 'google'
   speechService?: 'local' | 'google'
+  /** 口语考官 in an exam's oral section: absent or 'local' records on this Mac only; 'google' is the live examiner. */
+  oralExaminerService?: 'local' | 'google'
   /** Where the main line begins (设置 › 学习记录 › 主线起点); absent means A1. Earlier units stay open, never marked done. */
   startLevel?: 'A1' | 'A2' | 'B1' | 'B2'
 }
@@ -276,5 +278,12 @@ export interface SpeakingRecord extends LearningContext {
   /** Optional Gemini audio analysis for the statement recording; absent in older or unanalyzed records. */
   audioAnalysis?: AudioAnalysis;
   followUps: { questionFr: string; answerTranscript: string; audioAnalysis?: AudioAnalysis }[]; sessionId: string
+  /** Held with the live examiner: `transcript` is both sides of the conversation and `seconds` its length. */
+  live?: true
+  /** The examiner's mark after a live debate, on the level's « point de vue + discussion » items (server/oralScoring.mjs). */
+  score?: DebateScore
 }
+export interface DebateScore { level: string; points: number; maxPoints: number; model: string; adviceZh: string; /** The model heard the recording itself. */ heard?: boolean; criteria: { nameFr: string; nameZh: string; maxPoints: number; points: number; reasonZh: string }[] }
+/** One request's result after a live debate (server/speakingLive.mjs): `speech` is null when no recording was heard. */
+export interface DebateReview { score: DebateScore; structure: DebateStructure; speech: AudioAnalysis | null }
 export type SpeakingInput = Omit<SpeakingRecord, 'at'>

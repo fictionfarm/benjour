@@ -53,6 +53,23 @@ describe('本期目录 with imported issues', () => {
     const { articleId } = useParams(), [params] = useSearchParams()
     return <h1>导入文章 {articleId} {params.get('issue')}</h1>
   }
+  it('names the film under a review’s own headline', async () => {
+    vi.spyOn(libraryApi, 'cahiersDaily').mockResolvedValue({ ...daily, article: { ...daily.article, title: 'La lampe', film: 'Le Phare de Paul Fictif' } } as never)
+    vi.spyOn(catalogApi, 'cahiersIssues').mockResolvedValue(issues)
+    show('/library/cahiers')
+    expect(await screen.findByRole('heading', { level: 1, name: 'La lampe' })).toBeInTheDocument()
+    expect(screen.getByText('Le Phare de Paul Fictif')).toHaveClass('reader-film')
+  })
+
+  it('opens a picture page on the page itself', async () => {
+    vi.spyOn(libraryApi, 'cahiersDaily').mockResolvedValue({ ...daily, article: { ...daily.article, kind: 'visual', wordCount: 0, spreads: [{ page: 1, text: '', wordCount: 0 }] } } as never)
+    vi.spyOn(catalogApi, 'cahiersIssues').mockResolvedValue(issues)
+    show('/library/cahiers')
+    expect(await screen.findByAltText('原刊第 1 页')).toBeInTheDocument()
+    expect(screen.queryByText('这篇没有提取到文字')).toBeNull()
+    expect(screen.queryByText(/0 词/u)).toBeNull()
+  })
+
   it('lists imported issues in the picker and links their articles to the imported reader', async () => {
     vi.spyOn(libraryApi, 'cahiersDaily').mockResolvedValue(daily as never)
     const fetchIssues = vi.spyOn(catalogApi, 'cahiersIssues').mockResolvedValue(issues)

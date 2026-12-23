@@ -133,7 +133,7 @@ it.each(['writing', 'speaking'] as const)('waits for %s persistence, allows retr
   } else {
     fireEvent.click(await screen.findByRole('button', { name: '直接输入陈述' }))
     fireEvent.change(screen.getByRole('textbox', { name: '陈述文字' }), { target: { value: 'Je travaille avec mes amis.' } })
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
   }
   expect(screen.getByRole('button', { name: '正在保存…' })).toBeDisabled()

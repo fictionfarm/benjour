@@ -11,12 +11,12 @@ import { PlayerContext } from '@/v3/shell/playerContext'
 import { TranscriptionSettings } from '@/v3/speaking/TranscriptionSettings'
 import { SpeechSettings } from '@/v3/ui/SpeechSettings'
 import { clearSpeechCache } from '@/v3/ui/speechCache'
-import { GOOGLE_SPEECH_MODEL, GOOGLE_TRANSCRIBE_MODEL, LOCAL_SPEECH_LABEL, LOCAL_TRANSCRIPTION_LABEL, speechServiceOf, transcriptionServiceOf, type VoiceService } from '../../../server/voicePreferences.mjs'
+import { GOOGLE_SPEECH_MODEL, GOOGLE_TRANSCRIBE_MODEL, LIVE_EXAMINER_MODEL, LOCAL_SPEECH_LABEL, LOCAL_TRANSCRIPTION_LABEL, oralExaminerServiceOf, speechServiceOf, transcriptionServiceOf, type VoiceService } from '../../../server/voicePreferences.mjs'
 import { crayonActive, setCrayonSkin } from '@/v3/skins/crayon'
 import { Segmented } from '@/v3/ui/Segmented'
 import { CahiersRow } from './SettingsSources'
 import { ApiKeyRow, ClaudeEffortRow } from './SettingsClaude'
-import { Group, Row } from './settingsRows'
+import { Group, Row, Send } from './settingsRows'
 import './pages7.css'
 import './settings8.css'
 
@@ -33,7 +33,7 @@ const backupTime = (preview: RestorePreview) => new Date(preview.backupAt).toLoc
 
 /* Settings (UI v7) as rows: a name on the left, its control on the right, grouped under plain
    headings. Everything the v6 page did is here; added are the skin, and putting 今天 back to
-   default. What gets sent to which AI service is behind one disclosure instead of three paragraphs.
+   default. 发送给谁 is the app's one full account of what goes to which service: a line each, the detail behind it.
    Reading size, motion and the player's starting speed stay on
    this Mac (shell/appearance.ts, shell/playbackPreference.ts); the folder, backup and sources
    rows only call the local server, which alone knows the paths. */
@@ -144,7 +144,7 @@ export function SettingsPage() {
   const serviceNotes = Object.fromEntries(OFFERED.map((key) => [key, generationError ?? generation?.[key]?.message ?? '正在检查…'])) as Record<Offered, string>
   const notReady = OFFERED.filter((key) => !generation?.[key]?.configured)
   // 语音转写 and 法语朗读: this Mac unless the learner picks Google; Google with no Gemini key says so on its row.
-  const listener = transcriptionServiceOf(records.settings), reader = speechServiceOf(records.settings)
+  const listener = transcriptionServiceOf(records.settings), reader = speechServiceOf(records.settings), examiner = oralExaminerServiceOf(records.settings)
   const geminiMissing = generation?.gemini?.configured === false
   const noGeminiKey = '还没有 Gemini 密钥'
   const chooseReader = (value: VoiceService) => { if (value !== reader) clearSpeechCache(); save({ speechService: value }) }
@@ -156,14 +156,14 @@ export function SettingsPage() {
     <OutboxNotice state={outboxState} retry={() => void retryRecords?.()} discard={discardRejectedRecords} />
     <div className="rd-settings-columns">
       <div>
-        <Group name="外观与动效">
-          <Row name="动效模式" note="减少时只留淡入淡出"><Segmented label="动效" items={[['system', '跟随系统'], ['reduce', '减少']]} value={motion} onChange={chooseMotion} /></Row>
+        <Group name="外观">
+          <Row name="动效" note="减少时只留淡入淡出"><Segmented label="动效" items={[['system', '跟随系统'], ['reduce', '减少']]} value={motion} onChange={chooseMotion} /></Row>
           <Row name="阅读字号" note="只改法语正文"><Segmented label="阅读字号" items={[['small', '小'], ['medium', '中'], ['large', '大']]} value={readingSize} onChange={chooseSize} /></Row>
           <Row name="界面风格"><Segmented label="皮肤" items={[['plain', '雾纸'], ['crayon', '蜡笔']]} value={skin ? 'crayon' : 'plain'} onChange={(value) => chooseSkin(value === 'crayon')} /></Row>
           <Row name="首次引导"><button type="button" className="btn3 small" onClick={() => requestOnboarding()}>再看一遍</button></Row>
         </Group>
-        <Group name="起点与目标">
-          <Row name="主线起点" note="起点以下的单元在课本目录里标为「已跳过」，仍可打开"><Segmented label="主线起点" items={START_LEVEL_FITS.map(([level]) => [level, level] as const)} hints={Object.fromEntries(START_LEVEL_FITS)}
+        <Group name="学习起点">
+          <Row name="主线起点" note="更低的单元标为「已跳过」，仍可打开"><Segmented label="主线起点" items={START_LEVEL_FITS.map(([level]) => [level, level] as const)} hints={Object.fromEntries(START_LEVEL_FITS)}
             value={records.settings.startLevel ?? 'A1'} onChange={(value) => save({ startLevel: value })} /></Row>
         </Group>
         <Group name="语音与朗读">
@@ -171,31 +171,16 @@ export function SettingsPage() {
           <Row name="语音转写" note={listener === 'google' ? `${GOOGLE_TRANSCRIBE_MODEL} · 你自己的录音发给 Google` : LOCAL_TRANSCRIPTION_LABEL} error={listener === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="语音转写" items={[['local', '本机'], ['google', 'Google']]} value={listener}
               muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ transcriptionService: value })} /></Row>
+          <TranscriptionSettings quiet={listener === 'google'} />
           <Row name="法语朗读" note={reader === 'google' ? `${GOOGLE_SPEECH_MODEL} · 点朗读时文字发给 Google` : LOCAL_SPEECH_LABEL} error={reader === 'google' && geminiMissing ? noGeminiKey : undefined}>
             <Segmented<VoiceService> label="法语朗读" items={[['local', '本机'], ['google', 'Google']]} value={reader}
               muted={geminiMissing ? ['google'] : undefined} onChange={chooseReader} /></Row>
-          <TranscriptionSettings /><SpeechSettings />
-          <Row name="朗读默认速度" note="录音和朗读都从这个速度开始"><Segmented label="朗读默认速度" items={[[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×']]} value={rate} onChange={chooseRate} /></Row>
-        </Group>
-      </div>
-      <div>
-        <Group name="AI 服务">
-          <Row name="划词翻译与段落讲解" note={readingError ?? reading?.message ?? '正在检查…'}><span className="v8-tag">DeepSeek flash</span></Row>
-          <Row name="录音分析" note="录音分析用 Gemini，录音只在点「分析录音」时发送。"><span className="v8-tag">Google {audioModel ?? 'Gemini'}</span></Row>
-          <Row stacked name="出题、批改与重新讲解" note={service ? serviceNotes[service] : undefined} error={service ? undefined : '以前选的 Codex 不再提供，请重选一个服务。'}><Segmented<Offered> label="出题服务" items={OFFERED.map((key) => [key, generationServiceName(key)] as const)} value={service}
-            hints={serviceNotes} muted={notReady} onChange={(value) => save({ generationService: value })} /></Row>
-          {/* Every service's key is pasted here, whichever one drafts: DeepSeek's is needed for lookups and checks in any case. */}
-          {!generationError && OFFERED.map((key) => <ApiKeyRow key={key} service={key} name={generationServiceName(key)}
-            status={generation?.[key]} onChange={(next) => setGeneration((current) => current && { ...current, [key]: next })} />)}
-          {service && service !== 'deepseek' && <ClaudeEffortRow name={generationServiceName(service)} saved={records.settings.reasoningEffort} onChange={effort} />}
-          <details className="rd-settings-more"><summary>会发送什么</summary>
-            <p>点「翻译」时，选中的文字和所在段落发给 DeepSeek；点「讲解」且本机没有缓存时，发送这一段和文章标题。密钥状态只在本机检查。</p>
-            <p>进入盲听且本机没有题目缓存时，该期节目的官方文稿发给 {drafter} 出题。{checker} 再只看节目名和候选题做一遍盲猜筛选，这一步不带文稿和答案。</p>
-            <p>在文学或电影手册点「开始出题」或「换一组」后，该节或文章节选发给 {drafter} 出题，再由 {checker} 核对答案。OCR 材料仅供自评。</p>
-            <p>录音分析用 Gemini，录音只在点「分析录音」时发送。语音转写选 Google 时，你自己的录音（口语、流利度、模考口语）发给 {GOOGLE_TRANSCRIBE_MODEL} 转写；选本机则不发送。</p>
-            <p>法语朗读选 Google 时，你点朗读、划词朗读或试听的那段文字发给 {GOOGLE_SPEECH_MODEL}；自动朗读的考官提问和跟读预载仍在本机生成。Édito 和私有教材的音频不会发送。</p>
-            {service === 'deepseek' && <p>选 DeepSeek 时，起草用 deepseek-v4-pro（没有时用 deepseek-reasoner），核对用 flash；起草和核对不用同一个模型，账户里没有起草模型时不出题。</p>}
-          </details>
+          <SpeechSettings quiet={reader === 'google'} />
+          {/* The oral of an exam and 口语答辩: a recording on this Mac as before, or a live examiner (server/liveExaminer.mjs). */}
+          <Row name="口语考官" note={examiner === 'google' ? `${LIVE_EXAMINER_MODEL} · 实时对话，结束后评分；语音、题目与材料、整场录音发给 Google` : '考试口语和口语答辩只在本机录音'} error={examiner === 'google' && geminiMissing ? noGeminiKey : undefined}>
+            <Segmented<VoiceService> label="口语考官" items={[['local', '只录音'], ['google', 'Google']]} value={examiner}
+              muted={geminiMissing ? ['google'] : undefined} onChange={(value) => save({ oralExaminerService: value })} /></Row>
+          <Row name="播放速度" note="录音和朗读的起始速度"><Segmented label="播放速度" items={[[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×']]} value={rate} onChange={chooseRate} /></Row>
         </Group>
         <Group name="学习记录与备份">
           <Row name="保存位置" error={folderError} warn={records.damagedFiles?.length ? `有 ${records.damagedFiles.length} 个文件读不懂，原内容已另存为 ${records.damagedFiles.map((file) => file.name).join('、')}` : undefined}><span className="rd-settings-value rd-settings-path">{records.directory}</span>
@@ -222,7 +207,7 @@ export function SettingsPage() {
               </span>
             </div>
           })()}
-          <Row name="从零开始" note="抹掉学习进度，像第一次打开一样重新开始" error={wipe.phase === 'idle' ? wipe.error : undefined}>
+          <Row name="从零开始" note="清空学习记录，先自动导出备份" error={wipe.phase === 'idle' ? wipe.error : undefined}>
             {wipe.phase === 'idle' && <button type="button" className="btn3 quiet" disabled={restoring || backingUp} onClick={() => setWipe({ phase: 'asking', typed: [] })}>抹掉重来</button>}
           </Row>
           {(wipe.phase === 'asking' || wipe.phase === 'wiping') && <form className="rd-settings-restore rd-settings-wipe" aria-label="确认抹掉学习记录" onSubmit={(event) => { event.preventDefault(); void confirmWipe() }}>
@@ -243,7 +228,60 @@ export function SettingsPage() {
           {wipe.phase === 'done' && wipe.result && <p className="rd-settings-restore" role="status">已抹掉{wipe.result.safetyBackup ? `，原记录已导出为 ${wipe.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
           {restore.phase === 'done' && restore.result && <p className="rd-settings-restore" role="status">已恢复{restore.result.safetyBackup ? `，原记录已导出为 ${restore.result.safetyBackup.name}` : ''}。正在重新载入…</p>}
         </Group>
-        <Group name="资料来源与关于"><CahiersRow /><Row name="Parcours 版本"><span className="rd-settings-value">{__APP_VERSION__}</span></Row></Group>
+      </div>
+      <div>
+        <Group name="AI 服务">
+          <Row name="划词翻译与段落讲解" note={readingError ?? reading?.message ?? '正在检查…'}><span className="v8-tag">DeepSeek flash</span></Row>
+          <Row name="录音分析" note="点「分析录音」时发送"><span className="v8-tag">Google {audioModel ?? 'Gemini'}</span></Row>
+          <Row stacked name="出题、批改与重新讲解" note={service ? serviceNotes[service] : undefined} error={service ? undefined : '以前选的 Codex 不再提供，请重选一个服务。'}><Segmented<Offered> label="出题服务" items={OFFERED.map((key) => [key, generationServiceName(key)] as const)} value={service}
+            hints={serviceNotes} muted={notReady} onChange={(value) => save({ generationService: value })} /></Row>
+          {/* Every service's key is pasted here, whichever one drafts: DeepSeek's is needed for lookups and checks in any case. */}
+          {!generationError && OFFERED.map((key) => <ApiKeyRow key={key} service={key} name={generationServiceName(key)}
+            status={generation?.[key]} onChange={(next) => setGeneration((current) => current && { ...current, [key]: next })} />)}
+          {service && service !== 'deepseek' && <ClaudeEffortRow name={generationServiceName(service)} saved={records.settings.reasoningEffort} onChange={effort} />}
+        </Group>
+        <Group name="发送给谁">
+          <Send name="划词翻译与段落讲解" to="DeepSeek · 点了才发">
+            <p>点「翻译」时，选中的文字和所在段落发给 DeepSeek；点「讲解」且本机没有缓存时，发送这一段和文章标题。例句「补翻译」只发这一句。</p>
+          </Send>
+          <Send name="出题与核对" to={`${drafter} · 出题时`}>
+            <p>题库里预先出好的题在本机读题和比对，不调用模型。</p>
+            <p>进入盲听且本机没有题目缓存时，该期节目的官方文稿发给 {drafter} 出题。{checker} 再只看节目名和候选题做一遍盲猜筛选，这一步不带文稿和答案。</p>
+            <p>在文学或电影手册点「开始出题」或「换一组」后，该节或文章节选发给 {drafter} 出题，再由 {checker} 核对答案。</p>
+            {service === 'deepseek' && <p>选 DeepSeek 时，起草用 deepseek-v4-pro（没有时用 deepseek-reasoner），核对用 flash；起草和核对不用同一个模型，账户里没有起草模型时不出题。</p>}
+          </Send>
+          <Send name="批改" to={`${drafter} · 提交后`}>
+            <p>开放题：这道题的题目、得分要点和你的回答。</p>
+            <p>写作：题目和你的习作发给 {drafter}；「再批改一遍」也是。选 DeepSeek 时第一遍用 flash，再批改用起草模型。</p>
+            <p>阶梯任务：稿子（用说的那一级是确认后的文字，不发录音）、任务要求和评分表。</p>
+            <p>考试写作和只录音的考试口语：题目、评分表、你的作文或转写稿。</p>
+          </Send>
+          <Send name="AI 对话与整理书刊" to="AI 页选的模型">
+            <p>对话只发送你在 AI 页输入的文字，不带学习记录。</p>
+            <p>把 PDF 或 EPUB 做成杂志或书：导入后先列出会发送什么，点「开始」才发。</p>
+          </Send>
+          <Send name="语音转写" to={listener === 'google' ? 'Google · 你自己的录音' : '本机 · 不发送'} local={listener !== 'google'}>
+            <p>语音转写选 Google 时，你自己的录音（口语、流利度、模考口语）发给 {GOOGLE_TRANSCRIBE_MODEL} 转写；选本机则不发送。课本和 Édito 的音频总在本机转写。</p>
+          </Send>
+          <Send name="法语朗读" to={reader === 'google' ? 'Google · 你点朗读的文字' : '本机 · 不发送'} local={reader !== 'google'}>
+            <p>法语朗读选 Google 时，你点朗读、划词朗读或试听的那段文字发给 {GOOGLE_SPEECH_MODEL}；自动朗读的考官提问和跟读预载仍在本机生成。</p>
+          </Send>
+          <Send name="口语考官" to={examiner === 'google' ? 'Google · 语音、题目与材料、录音' : '只录音 · 不发送'} local={examiner !== 'google'}>
+            <p>选 Google 并开始对话后才发送，由 {LIVE_EXAMINER_MODEL} 实时扮演考官：</p>
+            <ul>
+              <li><b>对话期间</b>你的实时语音和考官指令。考试口语的指令带这套题口语各部分的说明，和这次抽到、选定的词卡、情景或题目；口语答辩的指令带这次练的材料。</li>
+              <li><b>答辩材料</b>自编材料和主线口语题带标题、短文和问题；从书库、教材、杂志、RFI 材料出的口语题带题目、材料名和出题所用的那段原文文字（过长时节选），不含音频。</li>
+              <li><b>对话结束后</b>（考试口语在交卷后）自动发一次请求给 Gemini，同时得到评分、结构和发音与流利度：发送评分表、题目、双方转写稿和你这一侧的整场录音。</li>
+              <li><b>录音</b>经 Google 文件接口上传，评分结束即删除；删除失败时 Google 在 48 小时后自动删除。</li>
+            </ul>
+            <p>只录音时，口语答辩点「检查结构」才把材料、问题和陈述的文字发给 DeepSeek。</p>
+          </Send>
+          <Send name="录音分析" to="Google Gemini · 点了才发">
+            <p>流利度和口语的录音分析用 Gemini，录音只在点「分析录音」时发送，连同必要的参考文本。</p>
+          </Send>
+          <p className="rd-sends-never">Édito 和私有教材的音频不会发送。密钥存在本机钥匙串，状态只在本机检查。服务出错时只报错，不换别的服务。</p>
+        </Group>
+        <Group name="资料与版本"><CahiersRow /><Row name="Parcours 版本"><span className="rd-settings-value">{__APP_VERSION__}</span></Row></Group>
       </div>
     </div>
   </div>

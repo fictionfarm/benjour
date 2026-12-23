@@ -119,12 +119,19 @@ test('literature: shelf, ladder, keyboard explanation disclosure and Esc, with s
   await expect(books.first()).toContainText(doc.title)
   await expect(books.first()).toContainText(`${doc.author} · ${doc.level}`)
   await shots(page, 'literature-list')
-  // A cover only selects; the shelf's right pane opens the chosen work.
+  // A cover only selects; another work than the one in the strip opens from the shelf's right pane,
+  // and the one in the strip from the strip (its pane repeats no button).
+  const other = books.nth(1)
+  await tabTo(page, other)
+  await page.keyboard.press('Enter')
+  await expect(other).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('complementary').getByRole('link', { name: /^打开 /u })).toHaveCount(1)
   const work = books.first()
   await tabTo(page, work)
   await page.keyboard.press('Enter')
   await expect(work).toHaveAttribute('aria-pressed', 'true')
-  await tabTo(page, page.getByRole('complementary', { name: `${doc.title} 里面` }).getByRole('link', { name: `打开 ${doc.title}`, exact: true }))
+  await expect(page.getByRole('complementary', { name: `${doc.title} 里面` }).getByRole('link', { name: /^打开 /u })).toHaveCount(0)
+  await tabTo(page, page.getByRole('region', { name: '正在读' }).getByRole('link', { name: `打开 ${doc.title}`, exact: true }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: doc.title })).toBeVisible()
   await expect(nav(page)).toBeVisible()
@@ -255,7 +262,7 @@ test('reading save and explanation failures remain local and can be retried', as
   await expect(page.getByRole('alert')).toContainText('磁盘暂时不可写')
   expect(state.reading).toHaveLength(0)
   failSave = false
-  await page.getByRole('button', { name: '重试保存阅读记录' }).click()
+  await page.getByRole('button', { name: '重试保存' }).click()
   await expect(page.getByRole('heading', { name: /^今天$/ })).toBeVisible()
   expect(state.reading[0].lookups).toBe(0)
   expect(state.reading).toHaveLength(1)
@@ -328,20 +335,20 @@ test('with Codex saved from before, a flagged explanation is not sent: the parag
   expect(explanations).toHaveLength(1)
 })
 
-/** Real visible time is the behavior under test; also check that the sticky bar never covers the paragraph. */
+/** Real visible time is the behavior under test; the paragraph stays whole inside the reading area. */
 async function readWholeParagraph(page: Page, number: number) {
   const paragraph = page.locator(`[data-paragraph="${number - 1}"] > p`)
   await paragraph.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await expect(paragraph).toBeInViewport({ ratio: 1 })
   expect(await paragraph.evaluate(async (element) => {
     const root = element.closest('.reader-main')!
-    const bar = document.querySelector('.page5-head')!
+    // The reader has no bar of its own over the text any more (2026-12-14): the reading area's top is the limit.
     const started = performance.now()
     return new Promise<boolean>((resolve) => {
       const frame = () => {
         const box = element.getBoundingClientRect()
         const bounds = root.getBoundingClientRect()
-        if (document.visibilityState !== 'visible' || box.top < bar.getBoundingClientRect().bottom || box.bottom > bounds.bottom
+        if (document.visibilityState !== 'visible' || box.top < bounds.top || box.bottom > bounds.bottom
           || box.left < bounds.left || box.right > bounds.right) { resolve(false); return }
         if (performance.now() - started >= 2200) { resolve(true); return }
         requestAnimationFrame(frame)

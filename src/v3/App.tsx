@@ -18,7 +18,6 @@ import { OpenSettingsContext } from './shell/settingsContext'
 import { StepProvider } from './shell/StepProvider'
 import { PlayerProvider } from './shell/PlayerProvider'
 import { TodayPlanProvider } from './shell/TodayPlanProvider'
-import { useTodayPlan } from './learn/useTodayPlan'
 import { TodayPage } from './pages/Today'
 import { SessionPage } from './pages/Session'
 import { PracticeFluencyPage, PracticeOutputPage, PracticePage } from './pages/Practice'
@@ -41,6 +40,7 @@ import { SpeakingPage } from './pages/Speaking'
 import { RetellPage } from './pages/Retell'
 import { ListeningDraftsContext, type ListeningDraft } from './listening/session'
 import { ListeningPage } from './pages/Listening'
+import { BankListeningPage } from './pages/BankListening'
 import { createReadingLookups, ReadingLookupsContext } from './learn/readingLookups'
 import { WordsPage } from './pages/Words'
 import { VerbPage, VerbsPage } from './pages/Verbs'
@@ -103,7 +103,7 @@ function Shell() {
     lead: (node: HTMLElement | null) => setToolbar((current) => current.lead === node ? current : { ...current, lead: node }),
     actions: (node: HTMLElement | null) => setToolbar((current) => current.actions === node ? current : { ...current, actions: node }),
   }), [])
-  // Where a sideways swipe leads: back up from a deeper page, or to the tab on either side.
+  // Where a sideways drag leads: back up from a deeper page, or to the tab on either side.
   const navigate = useNavigate()
   const page = navigationFor(location.pathname, location.search), parent = parentFor(location.pathname, location.search)
   const tabs = parent ? undefined : groupOf(page)?.tabs
@@ -120,11 +120,10 @@ function Shell() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  const plan = useTodayPlan()
   return (
     <OpenSettingsContext.Provider value={openSettings}><div className={`app3${collapsed ? ' is-collapsed' : ''}`}>
       <a href="#main-content" className="skip-link" onClick={(event) => { event.preventDefault(); main.current?.focus() }}>跳到学习区</a>
-      <Sidebar collapsed={collapsed} toggle={toggle} openSettings={openSettings} todayOpen={plan.ready && Boolean(plan.model?.primary) && !plan.model?.extra} />
+      <Sidebar collapsed={collapsed} toggle={toggle} openSettings={openSettings} />
       <div className="workspace">
       <Topbar slots={slots} />
       <PageStage pageKey={`${location.pathname}${location.search}`} place={placeOf(location.pathname, location.search)} tabs={Boolean(tabs)}
@@ -172,6 +171,7 @@ function PageRoutes() {
       <Route path="fluency" element={<FluencyPage />} />
       <Route path="listening" element={<ListeningPage />} />
       <Route path="listening/edito/:kind/:track" element={<EditoDictationPage />} />
+      <Route path="listening/bank" element={<BankListeningPage />} />
       <Route path="writing" element={<WritingPage />} />
       <Route path="speaking" element={<SpeakingPage />} />
       <Route path="retell" element={<RetellPage />} />

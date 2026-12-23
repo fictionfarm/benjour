@@ -26,58 +26,57 @@ const steps = [
   {
     name: "欢迎",
     title: "你好，我是 Benjour",
-    description:
-      "你也可以叫我本本猪，我是一只会说法语的荷兰猪，我们从学会配置开始。",
+    description: "也可以叫我本本猪，一只会说法语的荷兰猪。先把助手配好。",
   },
   {
     name: "AI 服务",
     title: "先认识学习助手",
-    description: "AI 服务都在应用外配置，这里只查看状态。",
+    description: "密钥只存在本机钥匙串，以后可在设置里更换。",
   },
   {
     name: "朗读",
     title: "听见法语",
-    description: "朗读模型随应用安装，不用下载。",
+    description: "默认在本机生成，不用下载。",
   },
   {
     name: "转写",
     title: "把说的话留下来",
-    description: "录音只在本机转成文字，首次使用先下载模型。",
+    description: "录音默认在本机转成文字，先下载一个模型。",
   },
   {
     name: "每天",
     title: "今天，沿着四条线学习",
-    description: "先理解，再表达，让学过的法语慢慢熟练。",
+    description: "「今天」每天排好一局，四步做完。",
   },
   {
     name: "常用工具",
     title: "读到的好句子，留下来",
-    description: "读课本，也积累自己的词句。",
+    description: "在「书架」读课本：划词进词汇库，整句进例句库。",
   },
   {
     name: "练习",
     title: "想多练一点，就来这里",
-    description: "按自己的需要，挑一种练习。",
+    description: "侧栏的「盲听」和「练习」随时可以加练。",
   },
   {
     name: "阅读",
     title: "去法语的世界里逛逛",
-    description: "电影与文学，让阅读走出课本。",
+    description: "「书架」里还有电影手册和文学，划词即译。",
   },
   {
     name: "考试与电台",
     title: "听真实节目，也试试考场",
-    description: "在不同场景里，用一用学会的法语。",
+    description: "「盲听」每天一期电台；「练习」里有考试样题。",
   },
   {
     name: "起点",
     title: "从哪一级开始",
-    description: "之前的单元随时可以打开，设置里也能改。",
+    description: "起点前的单元仍可打开；以后可在设置里改。",
   },
   {
     name: "完成",
     title: "我们开始吧",
-    description: "今天的第一步，就从一点点法语开始。",
+    description: "",
   },
 ];
 
@@ -108,12 +107,10 @@ function RecheckButton({
 }
 
 /** One service's status: what it is for, whether it is ready, and where to fix it when it is not. */
-const DEEPSEEK_HINT = "在下面粘贴密钥，保存在本机钥匙串。";
-const KEY_HINT = "在下面粘贴密钥，保存在本机钥匙串；以后可以在设置 › AI 服务里更换。";
 const SERVICE_NAMES: Record<GenerationServiceKind, string> = GENERATION_SERVICE_NAMES;
 /* The app offers DeepSeek, Claude, OpenAI and Gemini. A profile that chose Codex before is asked to choose again (设置 › AI 服务). */
 const OTHERS = (service: GenerationServiceKind) =>
-  (Object.keys(SERVICE_NAMES) as GenerationServiceKind[]).filter((item) => item !== service && item !== "codex").map((item) => SERVICE_NAMES[item]).join(" 或 ");
+  (Object.keys(SERVICE_NAMES) as GenerationServiceKind[]).filter((item) => item !== service && item !== "codex").map((item) => SERVICE_NAMES[item]).join("、").replace(/、([^、]*)$/u, " 或 $1");
 
 /** DeepSeek does lookups and explanations; the service chosen in 设置 (read from the service, never assumed)
     drafts questions and corrections. When that is DeepSeek too, one card says both, so no name shows twice. */
@@ -127,10 +124,9 @@ function ConnectionCards({ services, snapshot }: { services: OnboardingServices;
     return (
       <StatusCard
         title="DeepSeek"
-        purpose={`划词翻译、段落讲解，也负责出题、批改和重新讲解；可在设置里改用 ${OTHERS("deepseek")}`}
+        purpose={`划词翻译、段落讲解、出题、批改和重新讲解；可在设置里改用 ${OTHERS("deepseek")}`}
         check={check}
         ready="已就绪"
-        hint={DEEPSEEK_HINT}
         demo={services.demo}
         onRecheck={recheck}
         keyService="deepseek"
@@ -144,7 +140,6 @@ function ConnectionCards({ services, snapshot }: { services: OnboardingServices;
         purpose="划词翻译和段落讲解"
         check={deepseek}
         ready="已就绪"
-        hint={DEEPSEEK_HINT}
         demo={services.demo}
         onRecheck={() => services.check("deepseek")}
         keyService="deepseek"
@@ -154,7 +149,6 @@ function ConnectionCards({ services, snapshot }: { services: OnboardingServices;
         purpose={service && service !== "codex" ? `出题、批改和重新讲解；可在设置里改用 ${OTHERS(service)}` : "出题、批改和重新讲解，在设置里选择"}
         check={generation}
         ready="已就绪"
-        hint={service && service !== "codex" ? KEY_HINT : undefined}
         demo={services.demo}
         onRecheck={() => services.check("generation")}
         keyService={service && service !== "codex" ? service : undefined}
@@ -511,9 +505,6 @@ export function Onboarding({
                 </li>
               ))}
             </ol>
-            <span className="onboarding-page-number" aria-hidden="true">
-              {step + 1} / {steps.length}
-            </span>
           </div>
           <div className="onboarding-content">
             <header className="onboarding-intro">
@@ -525,7 +516,7 @@ export function Onboarding({
               >
                 {current.title}
               </h1>
-              <p className="onboarding-description">{current.description}</p>
+              {current.description && <p className="onboarding-description">{current.description}</p>}
             </header>
             <div className="onboarding-step-content">
               <TutorialDiagram key={step} step={step} />
@@ -537,7 +528,7 @@ export function Onboarding({
               {step === 2 && (
                 <StatusCard
                   title="朗读模型"
-                  purpose="课文、词句的法语朗读，在本机生成"
+                  purpose="课文、词句的法语朗读"
                   check={snapshot.speech}
                   ready="已随应用安装"
                   demo={services.demo}

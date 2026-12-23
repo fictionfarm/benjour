@@ -1,0 +1,146 @@
+/* A live examiner conversation and its result (LiveStage, LiveTranscript, LiveControls, OralResult): two columns that
+   fill the height and scroll inside; one panel with small headings on the right, no card inside a card.
+   `.page3 .live9` outweighs the drill and exam pages' own element rules. */
+html:root .app3 .main3 .page3 .live9 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.88fr); grid-template-rows: minmax(0, 1fr); gap: 16px; color: var(--ink); font: 400 var(--t-body)/1.5 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9 :is(p, ol, ul, dl, dd, h3, h4) { margin: 0; padding: 0; }
+html:root .app3 .main3 .page3 .live9 :is(ol, ul) { list-style: none; }
+html:root .app3 .main3 .page3 .live9 > section { box-sizing: border-box; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 0.5px solid var(--line); border-radius: var(--r-panel); overflow: hidden; }
+html:root .app3 .main3 .page3 .live9 > .live9-left { background: rgba(255, 255, 255, 0.7); }
+html:root .app3 .main3 .page3 .live9 > .live9-right { background: var(--surface); }
+
+/* While the right column only holds the controls (before, during and between conversations, or the recorder),
+   it is a narrow rail and the subject and conversation take the width; the controls sit in the rail's middle,
+   where the state and the one button are seen at once. The result (marks, structure) keeps the wide column. */
+html:root .app3 .main3 .page3 .live9:has(> .live9-right :is(.live9-controls, .exam9-recorder)) { grid-template-columns: minmax(0, 1fr) clamp(280px, 27%, 360px); }
+html:root .app3 .main3 .page3 .live9 .live9-panel:has(> :is(.live9-controls, .exam9-recorder)) { justify-content: center; padding-bottom: 12%; }
+html:root .app3 .main3 .page3 .live9 .live9-panel:has(> :is(.live9-controls, .exam9-recorder)) .btn3 { min-height: 32px; padding-inline: 16px; }
+html:root .app3 .main3 .page3 .live9 .live9-panel:has(> :is(.live9-controls, .exam9-recorder)) .btn3.quiet { padding-inline: 8px; }
+
+/* Left: the subject, fixed; the conversation under it, scrolling. */
+html:root .app3 .main3 .page3 .live9 .live9-subject { flex: none; max-height: 46%; overflow-y: auto; padding: 14px 20px 12px; border-bottom: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3 .live9 .live9-subject .live9-kicker { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+html:root .app3 .main3 .page3 .live9 .live9-subject .live9-question { margin-top: 4px; color: var(--ink); font: 400 var(--t-lead)/1.5 var(--font-serif); }
+html:root .app3 .main3 .page3 .live9 .live9-subject details { margin-top: 6px; }
+html:root .app3 .main3 .page3 .live9 .live9-subject summary { width: fit-content; color: var(--muted); font: 500 var(--t-meta)/1.6 var(--font-sans); cursor: default; }
+html:root .app3 .main3 .page3 .live9 .live9-subject summary:hover { color: var(--ink); }
+html:root .app3 .main3 .page3 .live9 .live9-subject details > :is(p, ul) { margin-top: 6px; color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9 .live9-subject details > p[lang='fr'] { color: var(--ink); font: 400 14px/1.65 var(--font-serif); white-space: pre-wrap; }
+html:root .app3 .main3 .page3 .live9 .live9-subject details > ul { padding-left: 16px; list-style: disc; }
+
+/* The top edge fades instead of cutting a line in half. */
+html:root .app3 .main3 .page3 .live9 .live9-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 18px; outline: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); mask-image: linear-gradient(to bottom, transparent 0, #000 18px); scroll-padding: 24px; }
+html:root .app3 .main3 .page3 .live9 .live9-log:focus-visible { box-shadow: inset 0 0 0 2px var(--slate-ring); }
+html:root .app3 .main3 .page3 .live9 .live9-log > p { flex: none; box-sizing: border-box; max-width: 86%; color: var(--ink-2); font: 400 var(--t-lead)/1.6 var(--font-serif); overflow-wrap: anywhere; border-radius: 12px; transition: background-color 200ms; }
+html:root .app3 .main3 .page3 .live9 .live9-log > p[data-role='examiner'] { align-self: flex-start; padding: 2px 0; }
+html:root .app3 .main3 .page3 .live9 .live9-log > p[data-role='candidate'] { align-self: flex-end; padding: 8px 13px; border-radius: 13px 13px 4px 13px; background: var(--slate-soft); color: var(--ink); }
+html:root .app3 .main3 .page3 .live9 .live9-log > p[data-marked] { box-shadow: 0 0 0 2px var(--oat-mid); }
+html:root .app3 .main3 .page3 .live9 .live9-log > p[data-role='examiner'][data-marked] { padding: 6px 10px; background: var(--oat-soft); }
+html:root .app3 .main3 .page3 .live9 .live9-log mark { padding: 1px 2px; border-radius: 3px; background: rgba(198, 172, 110, 0.42); color: inherit; }
+html:root .app3 .main3 .page3 .live9 .live9-log > .live9-empty { align-self: center; max-width: 30em; margin: auto; color: var(--muted); font: 400 var(--t-meta)/1.6 var(--font-sans); text-align: center; }
+
+/* Right: one panel. */
+html:root .app3 .main3 .page3 .live9 .live9-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
+html:root .app3 .main3 .page3 .live9 .live9-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3 .live9 .live9-actions > .live9-spacer { flex: 1; }
+html:root .app3 .main3 .page3 :is(.live9, .live9-result) :is(.live9-meta, .live9-note) { color: var(--muted); font: 400 var(--t-meta)/1.55 var(--font-sans); }
+html:root .app3 .main3 .page3 :is(.live9, .live9-result) .live9-note { margin-top: auto; padding-top: 10px; border-top: 0.5px solid var(--line); font-size: var(--t-micro); }
+html:root .app3 .main3 .page3 .live9 .row3 { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+html:root .app3 .main3 .page3 .live9 .row3:empty { display: none; }
+
+/* While the conversation runs. */
+html:root .app3 .main3 .page3 .live9-controls { display: flex; flex-direction: column; gap: 14px; }
+html:root .app3 .main3 .page3 .live9-controls .live9-intro { color: var(--ink-2); font: 400 var(--t-body)/1.65 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-controls .live9-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 500 var(--t-meta)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-controls .live9-status > span { width: 7px; height: 7px; border-radius: 50%; background: var(--oat-mid); }
+html:root .app3 .main3 .page3 .live9-controls .live9-status[data-state='live'] > span { background: var(--sage-mid); box-shadow: 0 0 0 3px var(--sage-soft); }
+html:root .app3 .main3 .page3 .live9-controls .live9-status[data-state='failed'] > span { background: var(--rose-mid); }
+html:root .app3 .main3 .page3 .live9-controls .live9-part { display: flex; flex-direction: column; gap: 6px; }
+html:root .app3 .main3 .page3 .live9-controls .live9-part-name { color: var(--ink); font: 400 var(--t-heading)/1.35 var(--font-serif); }
+html:root .app3 .main3 .page3 .live9-controls .live9-clock { color: var(--muted); font: 400 var(--t-lead)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .app3 .main3 .page3 .live9-controls .live9-clock > span:first-child { color: var(--ink); font: 600 34px/1.1 var(--font-sans); letter-spacing: -0.01em; }
+html:root .app3 .main3 .page3 :is(.live9, .live9-result) .live9-bar { display: block; height: 3px; border-radius: var(--r-pill); background: rgba(58, 54, 48, 0.09); overflow: hidden; }
+html:root .app3 .main3 .page3 :is(.live9, .live9-result) .live9-bar > span { display: block; height: 100%; border-radius: var(--r-pill); background: var(--slate); transition: width 300ms linear; }
+html:root .app3 .main3 .page3 .live9-controls .live9-parts { display: flex; gap: 4px; margin-top: 8px; }
+html:root .app3 .main3 .page3 .live9-controls .live9-parts > li { flex: 1; height: 3px; border-radius: var(--r-pill); background: rgba(58, 54, 48, 0.09); }
+html:root .app3 .main3 .page3 .live9-controls .live9-parts > li[data-done] { background: var(--slate); }
+html:root .app3 .main3 .page3 .live9-controls .live9-parts > li[aria-current] { background: var(--sage-mid); }
+
+/* Waiting for the result: one status. */
+html:root .app3 .main3 .page3 .live9-waiting { display: flex; flex-direction: column; gap: 10px; padding: 6px 0; color: var(--ink-2); font: 400 var(--t-body)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-waiting > .live9-bar > span { width: 34%; animation: live9-wait 1.6s ease-in-out infinite alternate; }
+@keyframes live9-wait { from { transform: translateX(0); } to { transform: translateX(194%); } }
+@media (prefers-reduced-motion: reduce) { html:root .app3 .main3 .page3 .live9-waiting > .live9-bar > span { animation: none; width: 100%; opacity: 0.4; } }
+
+/* The result. */
+html:root .app3 .main3 .page3 .live9-result { display: flex; flex-direction: column; gap: 14px; color: var(--ink); font: 400 var(--t-body)/1.5 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result :is(p, ol, ul, dl, dd, h3, h4) { margin: 0; padding: 0; }
+html:root .app3 .main3 .page3 .live9-result :is(ol, ul) { list-style: none; }
+html:root .app3 .main3 .page3 .live9-result .live9-total { color: var(--muted); font: 400 var(--t-heading)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .app3 .main3 .page3 .live9-result .live9-total > strong { color: var(--ink); font: 600 44px/1 var(--font-sans); letter-spacing: -0.02em; }
+html:root .app3 .main3 .page3 .live9-result .live9-summary { margin-top: -4px; color: var(--ink-2); font: 400 var(--t-body)/1.65 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-section { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 0.5px solid var(--line); }
+/* Nothing above the first section: no line. */
+html:root .app3 .main3 .page3 .live9-result > .live9-section:first-child { padding-top: 0; border-top: 0; }
+html:root .app3 .main3 .page3 .live9-result .live9-section > h3 { color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.04em; }
+html:root .app3 .main3 .page3 .live9-result .live9-group { display: flex; flex-direction: column; gap: 4px; }
+html:root .app3 .main3 .page3 .live9-result .live9-group + .live9-group { margin-top: 8px; }
+html:root .app3 .main3 .page3 .live9-result .live9-group > h4 { display: flex; justify-content: space-between; gap: 8px; color: var(--ink); font: 600 var(--t-body)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .app3 .main3 .page3 .live9-result .live9-criteria > li + li { border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3 .live9-result .live9-criteria summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: baseline; padding: 8px 0; list-style: none; cursor: default; }
+html:root .app3 .main3 .page3 .live9-result .live9-criteria summary::-webkit-details-marker { display: none; }
+html:root .app3 .main3 .page3 .live9-result .live9-criteria summary:focus-visible { outline: none; box-shadow: var(--v8-focus-ring); border-radius: 6px; }
+html:root .app3 .main3 .page3 .live9-result .live9-criterion { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+html:root .app3 .main3 .page3 .live9-result .live9-criterion > span:first-child { color: var(--ink); font: 500 var(--t-body)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-criterion > span[lang='fr'] { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-points { color: var(--ink); font: 600 var(--t-body)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:root .app3 .main3 .page3 .live9-result .live9-points > small { color: var(--muted); font-weight: 400; font-size: var(--t-meta); }
+html:root .app3 .main3 .page3 .live9-result .live9-criteria summary > .live9-bar { grid-column: 1 / -1; }
+html:root .app3 .main3 .page3 .live9-result .live9-preview { grid-column: 1 / -1; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root .app3 .main3 .page3 .live9-result details[open] .live9-preview { display: none; }
+html:root .app3 .main3 .page3 .live9-result .live9-reason { padding: 0 0 10px; color: var(--ink-2); font: 400 var(--t-meta)/1.7 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-quote { display: inline; margin: 0 1px; padding: 0 3px; border: 0; border-radius: 4px; background: var(--oat-soft); color: var(--ink); font: 400 13.5px/1.6 var(--font-serif); text-align: left; cursor: default; }
+html:root .app3 .main3 .page3 .live9-result button.live9-quote:hover { background: rgba(198, 172, 110, 0.36); }
+html:root .app3 .main3 .page3 .live9-result button.live9-quote:focus-visible { outline: none; box-shadow: var(--v8-focus-ring); }
+
+html:root .app3 .main3 .page3 .live9-result .live9-structure { display: grid; gap: 7px; }
+html:root .app3 .main3 .page3 .live9-result .live9-structure > div { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 10px; }
+html:root .app3 .main3 .page3 .live9-result .live9-structure dt { color: var(--muted); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-structure dd { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-structure dd[data-ok] { color: var(--sage); }
+html:root .app3 .main3 .page3 .live9-result .live9-structure ol { display: grid; gap: 7px; width: 100%; }
+html:root .app3 .main3 .page3 .live9-result .live9-structure li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+html:root .app3 .main3 .page3 .live9-result .live9-structure li > .live9-quote { flex-basis: 100%; width: fit-content; }
+html:root .app3 .main3 .page3 .live9-result .live9-flag { color: var(--rose); font-size: var(--t-micro); }
+html:root .app3 .main3 .page3 .live9-result .live9-flag[data-ok] { color: var(--sage); }
+html:root .app3 .main3 .page3 .live9-result .live9-structure [lang='fr']:not(.live9-quote) { color: var(--ink); font: 400 13.5px/1.6 var(--font-serif); }
+
+html:root .app3 .main3 .page3 .live9-result .live9-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+html:root .app3 .main3 .page3 .live9-result .live9-metrics > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+html:root .app3 .main3 .page3 .live9-result .live9-metrics dt { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-metrics dd { color: var(--ink); font: 600 var(--t-figure)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .app3 .main3 .page3 .live9-result .live9-metrics dd > small { color: var(--muted); font: 400 var(--t-micro)/1 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-metrics dd.live9-fillers { font: 400 var(--t-body)/1.5 var(--font-serif); overflow-wrap: anywhere; }
+html:root .app3 .main3 .page3 .live9-result .live9-issues > li { display: grid; gap: 1px; padding: 7px 0; }
+html:root .app3 .main3 .page3 .live9-result .live9-issues > li + li { border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3 .live9-result .live9-issues > li > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3 .live9-result .live9-issues [lang='fr']:not(.live9-quote) { color: var(--ink); font: 400 13.5px/1.5 var(--font-serif); }
+html:root .app3 .main3 .page3 .live9-result .live9-tips { display: grid; gap: 4px; padding-left: 16px; list-style: disc; color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+
+/* In the exam's answer card (LiveExaminer): the clock above, the conversation under it; the paper stays on the left of the page. */
+html:root .app3 .main3 .page3 .live9.live9-stack { display: flex; flex-direction: column; gap: 12px; }
+html:root .app3 .main3 .page3 .live9.live9-stack > .live9-log { min-height: 10em; padding: 18px 2px 8px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3 .live9.live9-stack > :not(.live9-log) { flex: none; }
+/* The conversation under an exam's result (ProductionReview). */
+html:root .app3 .main3 .page3 .live9-review { display: flex; flex-direction: column; gap: 14px; }
+html:root .app3 .main3 .page3 .live9-review > .live9.live9-stack { flex: none; }
+html:root .app3 .main3 .page3 .live9-review > .live9.live9-stack > .live9-log { flex: none; max-height: 22em; }
+html:root .app3 .main3 .page3 .live9-review > details > summary { color: var(--muted); font: 600 var(--t-micro)/1.6 var(--font-sans); letter-spacing: 0.04em; cursor: default; }
+
+/* A narrow window: one above the other, the page scrolls. */
+@media (max-width: 999px) {
+  html:root .app3 .main3 .page3 .live9 { display: flex; flex-direction: column; overflow-y: auto; }
+  html:root .app3 .main3 .page3 .live9 > section { flex: none; overflow: visible; }
+  html:root .app3 .main3 .page3 .live9 > .live9-left { max-height: 60vh; overflow: hidden; }
+  html:root .app3 .main3 .page3 .live9 .live9-panel { overflow: visible; }
+  html:root .app3 .main3 .page3 .live9-result .live9-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

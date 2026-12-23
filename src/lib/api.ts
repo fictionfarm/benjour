@@ -126,6 +126,10 @@ export interface CahiersArchiveIndex {
 export interface CahiersArticleReading {
   issue: Pick<CahiersIssueSummary, 'id' | 'title' | 'number' | 'documentId'> & { textSource?: 'ocr' }
   article: CahiersArticleSummary & {
+    /** What the piece is, in an issue cut by its contents page: `visual` is a picture page. */
+    kind?: 'article' | 'rubrique' | 'list' | 'visual'
+    /** The film a review is about, when the title is the review's own headline. */
+    film?: string
     /** A review's film sheet (title, country, crew, running time, release), kept out of the body. */
     credits?: string
     spreads: Array<{
@@ -135,6 +139,8 @@ export interface CahiersArticleReading {
       illustratedOpener?: boolean
       standfirst?: string
       section?: string
+      /** Issues cut by their contents page: every story of the page in reading order, with what it is. */
+      blocks?: Array<{ type: 'text' | 'standfirst' | 'quote' | 'heading' | 'question' | 'signature' | 'note'; text: string }>
     }>
   }
   originalUrl: string

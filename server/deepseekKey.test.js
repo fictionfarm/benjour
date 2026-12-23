@@ -43,3 +43,11 @@ test('检查连接 lists the models once; without a key nothing is sent', async 
   expect(await deepSeekKeyRoute({ pathname: '/api/ai/deepseek/check', method: 'POST', contentType: json }, none.deps)).toMatchObject({ payload: { ok: false, message: '还没有 DeepSeek 密钥。' } })
   expect(none.deps.listModels).not.toHaveBeenCalled()
 })
+
+test('the request body is read once: a stream cannot be read twice', async () => {
+  const { deps } = world()
+  let reads = 0
+  const body = async () => (reads++ ? {} : { key: KEY })
+  expect(await deepSeekKeyRoute({ pathname: '/api/ai/deepseek/key', method: 'POST', contentType: json, body }, deps)).toMatchObject({ status: 200 })
+  expect(deps.save).toHaveBeenCalledWith(KEY)
+})

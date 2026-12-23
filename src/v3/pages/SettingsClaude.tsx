@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { keyApis, type ClaudeKeyStatus, type KeyedService } from '@/v3/api'
 import { Row } from './settingsRows'
 
-const failure = (reason: unknown, fallback: string) => reason instanceof Error ? reason.message : fallback
+// Only a message written for the learner (in Chinese) is shown; a raw exception gives way to the row's own sentence.
+const failure = (reason: unknown, fallback: string) => reason instanceof Error && /[\u4e00-\u9fff]/u.test(reason.message) ? reason.message : fallback
 
 /* A service's API key (Claude, OpenAI, Gemini): pasted once, kept in the login Keychain by the local server, never shown again.
    Each profile (the installed app, the trial) keeps its own item; a key saved before that is shared by
@@ -47,11 +48,11 @@ export function ApiKeyRow({ service, name, status, onChange }: { service: KeyedS
   </Row>
   // A key found elsewhere on this Mac (a named Keychain item, an environment variable) is in use; one pasted here replaces it for this profile.
   if (status.configured && status.fixed) return <Row stacked name={`${name} 密钥`} note={check ?? `在用${status.fixed}里的密钥 · 在这里粘贴的密钥会优先使用`} error={error}>
-    {checkButton}{form}
+    {form}{checkButton}
   </Row>
   // The shared key (saved before keys were per profile) is used, but not removed from here; a key pasted here is this profile's own.
   if (status.configured && status.scope === 'shared') return <Row stacked name={`${name} 密钥`} note={check ?? '在用所有档案共用的密钥 · 可在这里另存本档案的密钥'} error={error}>
-    {checkButton}{form}
+    {form}{checkButton}
   </Row>
   if (status.configured) return <Row name={`${name} 密钥`} note={check ?? (status.profile ? `已找到密钥 · ${status.profile}` : '已找到密钥')} error={error}>
     <span className="rd-settings-actions">

@@ -80,10 +80,15 @@ export function ReadingChrome({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!article) return
-    const node = document.createElement('aside')
-    node.className = 'rd-margin'
-    node.setAttribute('aria-label', '这一页查过的词')
-    article.append(node)
+    // A page with its own place for the looked-up words (data-rd-notes: 电影手册's side panel) gets
+    // them there as a list; otherwise they go in a margin made beside the text.
+    const own = wrap.current?.querySelector<HTMLElement>('[data-rd-notes]')
+    const node = own ?? document.createElement('aside')
+    if (!own) {
+      node.className = 'rd-margin'
+      node.setAttribute('aria-label', '这一页查过的词')
+      article.append(node)
+    }
     // The reader scrolls to where you left off and puts focus there, which can be before this
     // page has its final height (the column, the fonts, the notes above the text). For the first
     // two seconds, or until you scroll yourself, keep that paragraph in the middle.
@@ -109,7 +114,7 @@ export function ReadingChrome({ children }: { children: ReactNode }) {
     }
     const resize = new ResizeObserver(measure)
     resize.observe(article)
-    return () => { resize.disconnect(); cancelAnimationFrame(frame); settled = true; node.remove() }
+    return () => { resize.disconnect(); cancelAnimationFrame(frame); settled = true; if (!own) node.remove() }
   }, [article])
 
   // The article says what it is (data-source-kind, data-source-id); a looked-up word says where it was met.
@@ -122,7 +127,8 @@ export function ReadingChrome({ children }: { children: ReactNode }) {
     notes.set(number, [...(notes.get(number) ?? []), note(word)])
   }
 
-  const paragraphs = () => [...(article?.querySelectorAll<HTMLElement>('[data-reading-number]') ?? [])]
+  // Paragraphs folded away (a masthead under its disclosure) are not stepped through.
+  const paragraphs = () => [...(article?.querySelectorAll<HTMLElement>('[data-reading-number]') ?? [])].filter((paragraph) => !paragraph.closest('details:not([open])'))
   const go = (number: number, smooth = true) => {
     const target = paragraphs().find((paragraph) => Number(paragraph.dataset.readingNumber) === number)
     if (!target) return
@@ -191,10 +197,13 @@ export function ReadingChrome({ children }: { children: ReactNode }) {
   </div>
 }
 
+/** « 查过 2 次 » is what every queued word says (two lookups queue it), so only what differs is kept:
+    a higher count, and where the word stands in review. */
 function NoteItem({ note }: { note: Note }) {
+  const review = note.review?.replace(/^查过 2 次(?: · )?/u, '').replace(/^查过 (\d+ 次)/u, '$1')
   return <li>
     <b lang="fr">{note.lemma}</b> {note.meaning}
-    {note.review && <small>{note.review}</small>}
+    {review && <small>{review}</small>}
   </li>
 }
 

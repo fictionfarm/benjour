@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extractRfiTranscript, fetchRfiFeed, fetchRfiTranscript, parseRfiFeed } from './listening.mjs'
+import { extractRfiDetails, extractRfiTranscript, fetchRfiFeed, fetchRfiTranscript, parseRfiFeed } from './listening.mjs'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -12,6 +12,15 @@ describe('RFI listening source', () => {
     expect(parseRfiFeed(xml)).toEqual([expect.objectContaining({ id: 'episode-1', title: 'Journal test', audioUrl: 'https://audio.audiomeans.fr/test.mp3', duration: '10:00' })])
   })
 
+  it('reads the summary, presenters, subjects and paragraphs the episode page gives, and leaves out what it does not', () => {
+    const page = `<html><head><meta name="description" content="Résumé court…">
+      <script type="application/ld+json">{"@type":"NewsArticle","headline":"Titre inventé","description":"Camille visite une maison inventée.","author":[{"@type":"Person","name":"Camille Inventée"}],"keywords":["Vocabulaire","Maison"]}</script>
+      <script type="application/ld+json">{ pas du JSON</script></head>
+      <body><div class="t-content__transcription"><p>Transcription</p><p>Premier paragraphe inventé.</p><button>Ouvrir</button><p>Deuxième paragraphe&amp;nbsp;inventé.</p></div></body></html>`
+    expect(extractRfiDetails(page, 'https://francaisfacile.rfi.fr/fr/test')).toEqual({ description: 'Camille visite une maison inventée.', authors: ['Camille Inventée'], tags: ['Vocabulaire', 'Maison'],
+      paragraphs: ['Premier paragraphe inventé.', 'Deuxième paragraphe inventé.'] })
+    expect(extractRfiDetails('<html><body><p>Rien</p></body></html>', 'https://francaisfacile.rfi.fr/fr/test')).toEqual({ description: '', authors: [], tags: [], paragraphs: [] })
+  })
   it('extracts the official transcription without controls', () => {
     const html = `<main><section class="t-content__transcription"><h2>Transcription</h2><a href="x.pdf">Ouvrir le PDF</a><p>Bonjour à toutes et à tous. Voici le journal en français facile avec une première information suffisamment longue pour la dictée.</p></section></main>`
     const transcript = extractRfiTranscript(html, 'https://francaisfacile.rfi.fr/fr/podcasts/test')

@@ -258,7 +258,7 @@ describe('page integration with learning records and settings', () => {
     })))
   })
 
-  it('Fluency shadow records and analyzes a sentence, then persists audioAnalyses with ShadowRecord', async () => {
+  it('Fluency shadow keeps the analysis for the summary page and sends a recorded sentence only after 分析全部录音', async () => {
     vi.spyOn(api, 'frenchSpeech').mockResolvedValue(takeBlob())
     vi.spyOn(api.audioAnalysisApi, 'status').mockResolvedValue(readyStatus)
     const analyzeSpy = vi.spyOn(api.audioAnalysisApi, 'analyze').mockResolvedValue(sampleAnalysis)
@@ -267,7 +267,17 @@ describe('page integration with learning records and settings', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '录音跟读' }))
     fireEvent.click(await screen.findByRole('button', { name: '停止录音' }))
-    const button = await screen.findByRole('button', { name: '分析录音' })
+    expect(await screen.findByRole('button', { name: '重录本句' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /分析/u })).not.toBeInTheDocument()
+
+    while (screen.queryByRole('button', { name: '下一句' })) {
+      fireEvent.click(screen.getByRole('button', { name: '下一句' }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: '完成跟读' }))
+    await waitFor(() => expect(recordFluency).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shadow' })))
+    expect(analyzeSpy).not.toHaveBeenCalled()
+
+    const button = await screen.findByRole('button', { name: '分析全部录音' })
     await waitFor(() => expect(button).toBeEnabled())
     fireEvent.click(button)
     expect(await screen.findByText('108 词/分钟')).toBeInTheDocument()
@@ -275,18 +285,9 @@ describe('page integration with learning records and settings', () => {
     expect(analyzeSpy.mock.calls[0][0].mode).toBe('shadow')
     expect(analyzeSpy.mock.calls[0][0].referenceText).toBeTruthy()
     expect(analyzeSpy.mock.calls[0][1]).toBeInstanceOf(AbortSignal)
-
-    while (screen.queryByRole('button', { name: '下一句' })) {
-      fireEvent.click(screen.getByRole('button', { name: '下一句' }))
-    }
-    fireEvent.click(screen.getByRole('button', { name: '完成跟读' }))
-    await waitFor(() => expect(recordFluency).toHaveBeenCalledWith(expect.objectContaining({
-      kind: 'shadow',
-      audioAnalyses: [{ sentenceIndex: 0, analysis: sampleAnalysis }],
-    })))
   })
 
-  it('Fluency reread records a pass and attaches Gemini audio analysis to the saved repetition', async () => {
+  it('Fluency reread analyses a pass on the summary page and attaches it to the saved repetition', async () => {
     vi.spyOn(api, 'frenchSpeech').mockResolvedValue(takeBlob())
     vi.spyOn(api.audioAnalysisApi, 'status').mockResolvedValue(readyStatus)
     vi.spyOn(api.audioAnalysisApi, 'analyze').mockResolvedValue(sampleAnalysis)
@@ -298,8 +299,11 @@ describe('page integration with learning records and settings', () => {
     fireEvent.click(screen.getByRole('button', { name: '开始计时' }))
     fireEvent.click(await screen.findByRole('button', { name: '读完了' }))
     await waitFor(() => expect(recordFluency).toHaveBeenCalledWith(expect.objectContaining({ kind: 'reread', rep: 1 })))
+    expect(await screen.findByLabelText('回放第 1 遍朗读')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /分析/u })).not.toBeInTheDocument()
 
-    const button = await screen.findByRole('button', { name: '分析录音（第 1 遍）' })
+    fireEvent.click(screen.getByRole('button', { name: '完成朗读，看小结' }))
+    const button = await screen.findByRole('button', { name: '分析全部录音' })
     await waitFor(() => expect(button).toBeEnabled())
     fireEvent.click(button)
     expect(await screen.findByText('108 词/分钟')).toBeInTheDocument()
@@ -324,7 +328,7 @@ describe('page integration with learning records and settings', () => {
     fireEvent.click(button)
     expect(await screen.findByText('108 词/分钟')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     await waitFor(() => expect(recordSpeaking).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'debate',
@@ -347,7 +351,8 @@ describe('page integration with learning records and settings', () => {
       recordAttempt: vi.fn(), flagItem: vi.fn(), saveSettings: vi.fn(), flush: vi.fn(), reload: vi.fn(),
     }}><SettingsPage /></RecordsContext.Provider>)
 
-    expect(await screen.findByText('录音分析')).toBeInTheDocument()
-    expect(screen.getByText('录音分析用 Gemini，录音只在点「分析录音」时发送。')).toBeInTheDocument()
+    expect(await screen.findAllByText('录音分析')).toHaveLength(2)
+    expect(screen.getByText(/录音分析用 Gemini，录音只在点「分析录音」时发送/u)).toBeInTheDocument()
+    expect(screen.getByText(/（考试口语在交卷后）自动发一次请求给 Gemini，同时得到评分、结构和发音与流利度/u)).toBeInTheDocument()
   })
 })

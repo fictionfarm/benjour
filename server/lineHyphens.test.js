@@ -31,6 +31,13 @@ describe('line-end hyphens', () => {
     expect(joinPrintedLines('les sous-', 'titres jaunes')).toBe('les sous-titres jaunes')
     expect(joinPrintedLines('un long plan-', 'séquence')).toBe('un long plan-séquence')
     expect(joinPrintedLines('un film de science-', 'fiction')).toBe('un film de science-fiction')
+    expect(joinPrintedLines('le bouche-', 'à-oreille')).toBe('le bouche-à-oreille')
+    expect(joinPrintedLines('un pince-sans-', 'rire')).toBe('un pince-sans-rire')
+    expect(joinPrintedLines('un duo franco-', 'belge')).toBe('un duo franco-belge')
+    expect(joinPrintedLines('une course-', 'poursuite')).toBe('une course-poursuite')
+    expect(joinPrintedLines('L’Image-', 'mouvement')).toBe('L’Image-mouvement')
+    expect(joinPrintedLines('les au-', 'teurs du film')).toBe('les auteurs du film')
+    expect(joinPrintedLines('un long mono-', 'logue')).toBe('un long monologue')
   })
 
   it('leaves lines without a hyphen and dashes between words alone', () => {

@@ -72,17 +72,21 @@ export function cleanWritingCorrection(raw, text, source = 'DeepSeek') {
 export async function correctWriting(payload, options = {}) {
   const input = validateWritingInput(payload)
   const learn = createLearnStore(options.directory ?? learnDirectory())
-  const settings = input.redo ? await learn.settings() : undefined
-  const provider = input.redo ? generationServiceOf(settings) : 'deepseek'
+  const settings = await learn.settings()
+  const chosen = generationServiceOf(settings)
+  // The first correction follows the service chosen in 设置 (用户 2026-12-14 定). With DeepSeek chosen it stays on flash,
+  // so that 「再批改一遍」 (the drafting model) is still a second opinion; a legacy Codex choice, no longer offered, also gets flash.
+  const provider = input.redo ? chosen : chosen === 'codex' ? 'deepseek' : chosen
   if (!isGenerationService(provider)) throw new WritingCorrectionError('AI 服务无效，请在设置中重新选择。')
   const codex = provider === 'codex'
   const source = generationServiceName(provider)
-  // A DeepSeek (or Claude) redo drafts with the chosen service's drafting model and never falls back to flash;
-  // an injected `connection` stands in only for flash and Codex.
+  // A redo, and a first correction by any service but DeepSeek, drafts with the chosen service's drafting model and never
+  // falls back to flash; an injected `connection` stands in only for flash and Codex.
+  const viaService = !codex && (input.redo || provider !== 'deepseek')
   let drafting
   // The effort saved in 设置 (not one sent by the client), as actually sent: see redoEffort.
-  const effort = input.redo && !codex ? redoEffort(provider, settings.reasoningEffort) : undefined
-  if (input.redo && !codex) {
+  const effort = viaService ? redoEffort(provider, settings.reasoningEffort) : undefined
+  if (viaService) {
     try {
       drafting = await draftingConnection({ generationDeps: options.generationDeps },
         { service: provider, effort: effort.send, signal: options.signal, thinking: 'enabled', maxTokens: 12000 })
@@ -92,7 +96,7 @@ export async function correctWriting(payload, options = {}) {
   // Codex keeps its historic key ('codex'); a DeepSeek redo is keyed by its drafting model, apart from the flash correction;
   // a Claude redo also by the effort it was sent (none for 「默认」, which keeps the key it had before effort was sent).
   const sentEffort = provider !== 'deepseek' && provider !== 'codex' && effort?.record !== 'default' ? `:${effort.record}` : ''
-  const cacheKey = writingKey({ ...input, provider: drafting ? `${provider}-redo:${drafting.model}${sentEffort}` : provider })
+  const cacheKey = writingKey({ ...input, provider: drafting ? `${provider}-${input.redo ? 'redo' : 'first'}:${drafting.model}${sentEffort}` : provider })
   const path = join(directory, `${cacheKey}.json`)
   try {
     return { ...cleanWritingCorrection(JSON.parse(await readFile(path, 'utf8')), input.text, source), provider }
@@ -108,7 +112,7 @@ export async function correctWriting(payload, options = {}) {
       { role: 'system', content: WRITING_SYSTEM }, { role: 'user', content: JSON.stringify({ consigne: input.consigne, text: input.text }) },
     ] }, options.signal, SCHEMA)
   } catch (error) {
-    throw new WritingCorrectionError(input.redo ? friendlyGenerationError(provider, error) : friendlyReadingError(error), error?.statusCode ?? 502)
+    throw new WritingCorrectionError(drafting || codex ? friendlyGenerationError(provider, error) : friendlyReadingError(error), error?.statusCode ?? 502)
   }
   if (response.choices?.[0]?.finish_reason === 'length') throw new WritingCorrectionError('批改内容太长被截断了，请重试；习作很长时可以分两次交。', 502)
   let raw

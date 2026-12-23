@@ -279,7 +279,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1040, height: 700
       }
       if (name === 'verbs') await expect(page.getByRole('searchbox', { name: '搜索动词' })).toHaveAttribute('placeholder', '搜索')
       await audit(page, info, name, true)
-      if (['reader', 'cahiers-daily', 'cahiers-article'].includes(name)) {
+      // 电影手册的阅读页没有「更多」：目录、查过的词、出题练习和原刊页都在右侧辅助栏。
+      if (name.startsWith('cahiers-')) await expect(page.getByRole('complementary', { name: '文章辅助栏' }).getByRole('button', { name: '对照原刊页' })).toBeVisible()
+      if (name === 'reader') {
         const more = page.getByRole('button', { name: '更多', exact: true })
         await more.focus(); await page.keyboard.press('Enter')
         const tools = page.getByRole('group', { name: '更多工具' })

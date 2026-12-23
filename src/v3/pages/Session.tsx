@@ -100,7 +100,7 @@ function QuizSession({ records }: { records: LearnRecords }) {
   if (!progress) return <div className="page3 rd-drill-status"><p role="alert">{plan.error ?? '这个单元的题库尚未准备好。'}</p><p className="row3">{leave}</p></div>
   if (current?.notApplicable) return <div className="page3 rd-drill-status"><h1>单元测验 · 不适用</h1><p>本单元题目不足 5 道，不设测验</p><p className="row3">{leave}</p></div>
   if (!quiz) return <div className="page3 rd-drill-status"><p role="status">正在保存测验题目…</p></div>
-  if (quiz.itemIds.some((id) => !progress.exercises.some((item) => item.id === id))) return <div className="page3 rd-drill-status"><p role="alert">这次测验的题目暂时不可用，请恢复题库后继续。已保存的作答会保留。</p><p className="row3">{leave}</p></div>
+  if (quiz.itemIds.some((id) => !progress.exercises.some((item) => item.id === id))) return <div className="page3 rd-drill-status"><p role="alert">测验题目读不到，恢复题库后可继续；已答的保留。</p><p className="row3">{leave}</p></div>
   return <Runner key={quiz.activityId} records={records} source={{ kind: 'today' }} quiz={quiz} />
 }
 
@@ -169,7 +169,7 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
   const options = useRef<HTMLDivElement>(null)
 
   const turn = queue[index]
-  useLearningStep(turn ? { title: quiz ? '单元测验' : '语法与变位', progress: `第 ${answeredBefore + index + 1} / ${quiz?.itemIds.length ?? queue.length} 题`, ratio: (answeredBefore + index + (result ? 1 : 0)) / Math.max(1, quiz?.itemIds.length ?? queue.length), skill: '语法与变位', combat: true } : undefined)
+  useLearningStep(turn ? { title: quiz ? '单元测验' : '语言聚焦', progress: `第 ${answeredBefore + index + 1} / ${quiz?.itemIds.length ?? queue.length} 题`, ratio: (answeredBefore + index + (result ? 1 : 0)) / Math.max(1, quiz?.itemIds.length ?? queue.length), skill: '语法与变位', combat: true } : undefined)
   useEffect(() => {
     shownAt.current = performance.now()
     if (input.current) input.current.focus()
@@ -239,8 +239,8 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
   if (!queue.length) {
     return (
       <div className="page3 session3 session5 page5-fixed rd-drill v8-page v8-drill v8-session">
-        <PageHead title="现在没有要练的题" />
-        <section className="page5-stack"><div className="page5-scroll"><p className="sub">这一组的题都做过了，也没有到期的复习。可以去「练习」挑一个语法点。</p></div>
+        <PageHead title="没有要练的题" />
+        <section className="page5-stack"><div className="page5-scroll"><p className="sub">本组已做完，也没有到期复习</p></div>
         <p className="row3 page5-footer"><Link className="btn3 quiet" to="/">回到今天</Link><Link className="btn3 primary" to="/practice">去练习</Link></p></section>
       </div>
     )
@@ -308,7 +308,7 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
           <div className="form3 writing3-review">
             <h2>把标出的部分改对</h2>
             <p className="prompt3" lang="fr">{item.prompt.slice(0, item.correction!.start)}<mark>{item.prompt.slice(item.correction!.start, item.correction!.end)}</mark>{item.prompt.slice(item.correction!.end)}</p>
-            <label className="ask" htmlFor="correction-answer">你的改法</label>
+            <label className="sr-only" htmlFor="correction-answer">你的改法</label>
             <input id="correction-answer" ref={input} lang="fr" value={response} disabled={Boolean(result)} maxLength={6000}
               onChange={(event) => setResponse(event.target.value)} onKeyDown={keyDown} autoComplete="off" spellCheck={false} />
           </div>
@@ -352,11 +352,11 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
             <p className="verdict">{result.correct ? '对了' : result.nearMiss === 'accents' ? ['acfle', 'books'].includes(item.source) ? '重音：字母对了，重音符号不对' : '字母对了，重音符号或撇号不对' : '不对'}</p>
             <p className="key" lang="fr">{!result.correct && item.type !== 'choice' && <span className="mine">{response}</span>}{filled(item, item.answer)}</p>
             <p className="why">{item.explanationZh}</p>
-            {!quiz && !result.correct && turn.kind === 'first' && !flagged.has(item.id) && <p className="note3">这题会在这一组最后再出现一次。</p>}
-            {saveError && <p className="error3" role="alert">这条记录没有保存上：{saveError} <button className="btn3" type="button" onClick={() => void saveAnswer()}>重试保存</button></p>}
+            {!quiz && !result.correct && turn.kind === 'first' && !flagged.has(item.id) && <p className="note3">本组最后再做一次</p>}
+            {saveError && <p className="error3" role="alert">答案没保存上：{saveError} <button className="btn3" type="button" onClick={() => void saveAnswer()}>重试保存</button></p>}
             {saving && <p role="status">正在保存答案…</p>}
             {flagged.has(item.id)
-              ? <p className="note3">已记下。这题先不再出现，等我复核后再决定修改还是删除。</p>
+              ? <p className="note3">已记下，这题不再出现</p>
               : flagging
                 ? (
                   <form className="flag3" onSubmit={(event) => {
@@ -367,9 +367,9 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
                       .then(() => { setFlagged((current) => new Set(current).add(item.id)); setFlagging(false) })
                       .catch((reason: unknown) => setFlagError(reason instanceof Error ? reason.message : '没有记下来。'))
                   }}>
-                    <textarea aria-label="哪里有问题" placeholder="哪里有问题？可以不写。" value={flagNote} onChange={(event) => setFlagNote(event.target.value)} />
+                    <textarea aria-label="哪里有问题" placeholder="哪里有问题（可不写）" value={flagNote} onChange={(event) => setFlagNote(event.target.value)} />
                     {flagError && <p className="error3" role="alert">没有记下来：{flagError}</p>}
-                    <span className="row3"><button type="submit" className="btn3">记下这题</button><button type="button" className="btn3 quiet" onClick={() => setFlagging(false)}>算了</button></span>
+                    <span className="row3"><button type="submit" className="btn3">记下这题</button><button type="button" className="btn3 quiet" onClick={() => setFlagging(false)}>取消</button></span>
                   </form>
                 )
                 : null}
@@ -384,8 +384,8 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
       </Panel>
       {/* Beside the question: where this group stands and what it practises. */}
       <aside className="v8-rail" aria-label="本组">
-        <section className="v8-zone">
-          <p className="v8-zone-title">{quiz ? '单元测验' : source.kind === 'mistakes' ? '重做答错的题' : source.kind === 'point' && point ? point.label : '本组'}<span>第 {answeredBefore + index + 1} / {total} 题</span></p>
+        <section className="v8-zone" data-fill>
+          <p className="v8-zone-title">{quiz ? '单元测验' : source.kind === 'mistakes' ? '重做答错的题' : source.kind === 'point' && point ? point.label : '本组'}</p>
           <ol className="v8-dots" aria-label={`第 ${answeredBefore + index + 1} 题，共 ${total} 题`}>
             {Array.from({ length: answeredBefore }, (_, at) => <li key={`before-${at}`} data-state="done" />)}
             {queue.map((entry, at) => {
@@ -394,9 +394,6 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
               return <li key={`${entry.item.id}-${at}`} data-state={state} />
             })}
           </ol>
-        </section>
-        <section className="v8-zone" data-fill>
-        <p className="v8-zone-title">这一组练什么</p>
         <ul className="v8-session-parts" aria-label="这一组练什么">
           {[...parts].map(([name, part]) => <li key={name} data-done={part.done === part.total || undefined} aria-current={name === nameOf(item) || undefined}><span>{name}</span><span className="v8-meta">{part.done} / {part.total}</span></li>)}
         </ul>
@@ -440,9 +437,9 @@ function QuizSummary({ quiz, records, exit }: { quiz: QuizStarted; records: Lear
     {!finished && !error && <p role="status">正在保存测验结果…</p>}
     {finished && <><div className="v8-settle" data-tone={finished.passed ? undefined : 'oat'}><div>
       <h2><span className="score">{finished.correct} / {finished.total}</span></h2>
-      <p className="sub">{finished.passed ? '已通过 80% 通关线。' : `未达到 80% 通关线。错题已进入间隔复习，第二天起可以重测。${optional ? '这个单元仍保持已完成。' : ''}`}</p>
+      <p className="sub">{finished.passed ? '通关线 80%' : `通关线 80% · 错题已进间隔复习，明天起可重测${optional ? ' · 本单元仍算已完成' : ''}`}</p>
     </div><span className="v8-tag" data-tone={finished.passed ? 'sage' : 'oat'}>{finished.passed ? '已通过' : '未通过'}</span></div>
-      {missed.length > 0 && <><h2>答错的题和正确答案</h2><ul className="missed3">{missed.map((answer) => {
+      {missed.length > 0 && <><h2>答错的题</h2><ul className="missed3">{missed.map((answer) => {
         const item = items.find((item) => item.id === answer.itemId)!
         return <li key={answer.itemId}><p className="fr" lang="fr">{filled(item, item.answer)}</p><p className="zh">你写的是「{answer.answer}」。{item.explanationZh}</p></li>
       })}</ul></>}

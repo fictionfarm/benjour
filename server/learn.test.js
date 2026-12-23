@@ -419,6 +419,12 @@ describe('debate and retell records', () => {
     expect(reopened.speaking.find((r) => r.sessionId === 's-old')).not.toHaveProperty('audioAnalysis')
 
     await expect(learn.attachFluencyAudioAnalysis('missing', 1, analysis)).rejects.toThrow('朗读记录不存在')
+    // 跟读 analysed on the summary page: attached per sentence after the record was saved, and kept across a reopen.
+    const shadowed = await learn.attachShadowAudioAnalysis('f-shadow', 2, analysis)
+    expect(shadowed.audioAnalyses.map((entry) => entry.sentenceIndex)).toEqual([0, 2])
+    expect((await createLearnStore(learn.directory).records()).fluency.find((r) => r.sessionId === 'f-shadow')?.audioAnalyses).toHaveLength(2)
+    await expect(learn.attachShadowAudioAnalysis('f-shadow', 3, analysis)).rejects.toThrow('句子序号')
+    await expect(learn.attachShadowAudioAnalysis('missing', 0, analysis)).rejects.toThrow('跟读记录不存在')
     await expect(learn.addFluency({ kind: 'shadow', textId: 'f-01', sentences: 2, seconds: 10, sessionId: 'bad', audioAnalyses: [{ sentenceIndex: 2, analysis }] })).rejects.toThrow('跟读录音分析无效')
     await expect(learn.addFluency({ ...retell, audioAnalyses: [{ round: 4, analysis: speakingAnalysis }] })).rejects.toThrow('复述录音分析无效')
     await expect(learn.addSpeaking({ ...debate, audioAnalysis: { ...speakingAnalysis, wordsPerMinute: 'fast' } })).rejects.toThrow('陈述录音分析无效')

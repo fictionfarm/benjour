@@ -98,10 +98,9 @@ function PageReader({ current }: { current: TextbookPage }) {
         </div>
       </div>
       {nearby.length > 0 && <aside className="textbook3-side" aria-label="本页和本单元媒体">
-        {nearby.length > 0 && <><h2>音频与视频</h2>{replay && <p className="note3">重听本单元音频，听到 80% 完成输入。</p>}<MediaList media={nearby} page={current.page ?? undefined} /></>}
+        {nearby.length > 0 && <><h2>音频与视频</h2>{replay && <p className="note3">听到 80% 完成输入</p>}<MediaList media={nearby} page={current.page ?? undefined} /></>}
       </aside>}
     </div>
-    <p className="note3 textbook5-keyboard">← → 翻页 · Home / End 到单元首尾 · 段落上回车划选</p>
   </div>
 }
 /** The textbook reader inside the v7 reading chrome (looked-up words beside the pages, focus mode). */

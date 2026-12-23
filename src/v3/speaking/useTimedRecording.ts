@@ -6,7 +6,7 @@ export interface TimedTake { seconds: number; audio?: RecordedSpeech }
 interface Opening { controller: AbortController; timeout?: number }
 
 /** Every take owns its stream. Late permission grants are cancelled after navigation or timeout. */
-export function useTimedRecording(maximum: number, onComplete: (take: TimedTake) => void) {
+export function useTimedRecording(maximum: number, onComplete: (take: TimedTake) => void, keepWarmMs = 0) {
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [seconds, setSeconds] = useState(0)
@@ -56,7 +56,7 @@ export function useTimedRecording(maximum: number, onComplete: (take: TimedTake)
       }
     }, 15_000)
     try {
-      const current = withAudio ? await startSpeechRecorder(maximum, request.controller.signal) : undefined
+      const current = withAudio ? await startSpeechRecorder(maximum, request.controller.signal, { keepWarmMs }) : undefined
       if (!alive.current || request.controller.signal.aborted || opening.current !== request) { current?.cancel(); return }
       recorder.current = current
       started.current = performance.now()

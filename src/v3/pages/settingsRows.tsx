@@ -10,3 +10,8 @@ export function Row({ name, note, error, warn, stacked, children }: { name: stri
   return <div className={`rd-settings-row${stacked ? ' is-stacked' : ''}`}><div><span>{name}</span>{error ? <small className="error3" role="alert">{error}</small> : note && <small>{note}</small>}
     {warn && <small className="rd-settings-warn" role="status">{warn}</small>}</div>{children}</div>
 }
+/** One entry of 发送给谁: the feature and who receives what on one line; opening it gives the detail.
+    `local`: nothing leaves this Mac as things are set, so the line is drawn quiet. */
+export function Send({ name, to, local, children }: { name: string; to: string; local?: boolean; children: ReactNode }) {
+  return <details className="rd-sends-item"><summary><span>{name}</span><span className="rd-sends-to" data-local={local || undefined}>{to}</span></summary><div className="rd-sends-detail">{children}</div></details>
+}

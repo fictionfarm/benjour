@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -108,7 +108,7 @@ it('keeps today section positioning ahead of saved shelf progress', () => {
   expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
   expect(screen.queryByRole('button', { name: '从头读' })).not.toBeInTheDocument()
 })
-it('makes Cahiers toolbar layers exclusive and restores each trigger on Escape', async () => {
+it('keeps the Cahiers contents, looked-up words, practice and the scanned page in one aside beside the text', async () => {
   vi.spyOn(libraryApi, 'cahiersArticle').mockResolvedValue({
     issue: { id: 'fixture-issue', documentId: 'fixture-issue', number: '11', title: 'Revue inventée' },
     article: { id: 'fixture-article', issueId: 'fixture-issue', title: 'Un cadre bleu', author: '自编', pages: [1], cadenceDays: 1, focusZh: '自编', questionZh: '自编', level: 'B1', wordCount: 8, readMinutes: 1, spreads: [{ page: 1, wordCount: 8, text: 'Nora filme un jardin. Le cadre reste bleu.' }] },
@@ -117,22 +117,26 @@ it('makes Cahiers toolbar layers exclusive and restores each trigger on Escape',
   vi.spyOn(libraryApi, 'cahiersIndex').mockResolvedValue({ issues: [], generatedAt: at, counts: { issues: 0, articles: 0, readingDays: 0 } })
   render(content('/library/cahiers/fixture-article'))
   await screen.findByRole('heading', { name: 'Un cadre bleu' })
-  const user = userEvent.setup(), contents = screen.getByRole('button', { name: '本期目录' }), more = screen.getByRole('button', { name: '更多' })
+  const user = userEvent.setup(), aside = screen.getByRole('complementary', { name: '文章辅助栏' })
+  const contents = within(aside).getByRole('button', { name: '本期目录' }), words = within(aside).getByRole('button', { name: /^查过的词/u })
+  // The contents are what the aside opens on; choosing another panel replaces them, with nothing floating over the text.
+  expect(contents).toHaveAttribute('aria-pressed', 'true')
+  expect(within(aside).getByRole('navigation', { name: '本期目录' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: '更多' })).not.toBeInTheDocument()
+  words.focus(); await user.keyboard('{Enter}')
+  expect(words).toHaveAttribute('aria-pressed', 'true'); expect(contents).toHaveAttribute('aria-pressed', 'false')
+  expect(within(aside).queryByRole('navigation', { name: '本期目录' })).not.toBeInTheDocument()
+  expect(within(aside).getByRole('region', { name: '这一页查过的词' })).toBeVisible()
   contents.focus(); await user.keyboard('{Enter}')
-  expect(screen.getByRole('navigation', { name: '本期目录' })).toBeVisible()
-  more.focus(); await user.keyboard('{Enter}')
-  expect(contents).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.queryByRole('navigation', { name: '本期目录' })).not.toBeInTheDocument()
-  expect(screen.getByRole('group', { name: '更多工具' })).toBeVisible()
-  await user.keyboard('{Escape}'); expect(more).toHaveFocus(); expect(more).toHaveAttribute('aria-expanded', 'false')
+  expect(within(aside).getByRole('navigation', { name: '本期目录' })).toBeVisible()
+  // The scanned page is one button at the foot of the aside, and pressing it again brings the text back.
+  const original = within(aside).getByRole('button', { name: '对照原刊页' })
+  original.focus(); await user.keyboard('{Enter}')
+  expect(screen.getByRole('img', { name: '原刊第 1 页' })).toBeInTheDocument()
+  expect(original).toHaveAttribute('aria-pressed', 'true'); expect(original).toHaveFocus()
   await user.keyboard('{Enter}')
-  contents.focus(); await user.keyboard('{Enter}')
-  expect(more).toHaveAttribute('aria-expanded', 'false')
-  await user.keyboard('{Escape}'); expect(contents).toHaveFocus(); expect(contents).toHaveAttribute('aria-expanded', 'false')
-  more.focus(); await user.keyboard('{Enter}')
-  screen.getByRole('button', { name: '对照原刊页' }).focus(); await user.keyboard('{Enter}')
-  expect(screen.getByRole('img', { name: '原刊第 1 页' })).toBeVisible()
-  expect(more).toHaveAttribute('aria-expanded', 'false'); expect(contents).toHaveAttribute('aria-expanded', 'false'); expect(more).toHaveFocus()
+  expect(screen.queryByRole('img', { name: '原刊第 1 页' })).not.toBeInTheDocument()
+  expect(original).toHaveAttribute('aria-pressed', 'false')
 })
 it('does not invent a practice origin on a direct vocabulary visit', async () => {
   render(content('/words'))

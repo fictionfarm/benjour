@@ -13,7 +13,7 @@ import { Worker } from 'node:worker_threads'
 import { buildEditoFeed, getEditoTranscript, streamEditoAudio, streamEditoDocument } from './edito.mjs'
 import { createEditoTranscriptStore, EditoTranscriptError } from './editoTranscripts.mjs'
 import { getPrivateMaterialCatalog, getPrivateMaterialLesson, PrivateMaterialError, streamPrivateMaterialAudio, streamPrivateMaterialDocument } from './private-materials.mjs'
-import { fetchRfiFeed, fetchRfiTranscript } from './listening.mjs'
+import { fetchRfiFeed, fetchRfiTranscript, rfiEpisodeDetails } from './listening.mjs'
 import { fetchPublicArticle } from './library.mjs'
 import { buildDailyListening, DAILY_LISTENING_SOURCES } from './daily-listening.mjs'
 import { listBlindEpisodes, nextBlindListening, withProgrammeLevel, ListeningError } from './blindListening.mjs'
@@ -36,6 +36,8 @@ import { createLearnRestore } from './learnRestore.mjs'
 import { createMaintenanceLock, createPausedExport } from './backupExport.mjs'
 import { createWordLibraryRoutes } from './wordLibrary.mjs'
 import { createExamplesRoutes } from './examples.mjs'
+import { createQuestionBankRoutes } from './questionBank.mjs'
+import { generateBankSet } from './bankGeneration.mjs'
 import { createTextbookRoutes } from './textbooks/index.mjs'
 import { createExamRoutes } from './exams/index.mjs'
 import { createTextbookProgressRoutes } from './textbook-progress.mjs'
@@ -53,6 +55,7 @@ import { WordError } from '../src/learn/words.mjs'
 import { explainReading, explanationStatus, ReadingExplainError } from './readingExplain.mjs'
 import { correctWriting, WritingCorrectionError } from './writingCorrection.mjs'
 import { speakingDebate, DebateError } from './speakingDebate.mjs'
+import { readScoreBody, SCORE_WAVE_MAX_BYTES, speakingLiveScore, speakingLiveToken } from './speakingLive.mjs'
 import { readingProviderStatus } from './readingProvider.mjs'
 import { generationServicesStatus, OFFICIAL_APIS } from './generationProvider.mjs'
 import { claudeRoute } from './claude.mjs'
@@ -61,7 +64,7 @@ import { createAiChat, createAiChatRoutes, createAiModels } from './aiChat.mjs'
 import { createEditoGuard } from './editoGuard.mjs'
 import { retiredRoute } from './retiredRoutes.mjs'
 import { staticCandidate } from './staticPath.mjs'
-import { errorStatus } from './errorStatus.mjs'
+import { errorStatus, learnerMessage } from './errorStatus.mjs'
 import { localSpeakingFindings, readSpeechBody, speakingFeedback, speakingFollowUp, SpeakingError, transcribeSpeech } from './speaking.mjs'
 import { audioAnalysisRoute, AudioAnalysisError, readAnalyzeBody } from './audioAnalysis.mjs'
 import { buildPrivateLibraryCatalog, CAHIERS_ARTICLES_PATH, cahiersArticle, cahiersArticlePaths, cahiersRoots, cahiersIndex, cahiersPageImage, dailyCahiersArticle, streamPrivateDocument } from './private-library.mjs'
@@ -192,6 +195,7 @@ const generatePruning = async () => {
 }
 const wordLibraryRoutes = createWordLibraryRoutes(learnStore)
 const examplesRoutes = createExamplesRoutes()
+const questionBankRoutes = createQuestionBankRoutes({ directory: () => learnStore.directory, readBody: bodyJson })
 const textbookRoutes = createTextbookRoutes()
 const examRoutes = createExamRoutes()
 const acfleRoutes = createAcfleRoutes()
@@ -267,6 +271,8 @@ async function api(request, response, url) {
   if (progressResult) { json(response, progressResult.status, progressResult.payload); return true }
   const exampleResult = await examplesRoutes(request, url)
   if (exampleResult) { json(response, exampleResult.status, exampleResult.payload); return true }
+  const bankResult = await questionBankRoutes(request, url)
+  if (bankResult) { json(response, bankResult.status, bankResult.payload); return true }
   if (await textbookRoutes(request, url, response)) return true
   if (await examRoutes(request, url, response)) return true
   if (await acfleRoutes(request, url, response)) return true
@@ -310,7 +316,9 @@ async function api(request, response, url) {
   }
   if (url.pathname === '/api/learn/fluency/audio-analysis' && request.method === 'POST') {
     const payload = await bodyJson(request)
-    json(response, 200, await learnStore.attachFluencyAudioAnalysis(payload.sessionId, payload.rep, payload.audioAnalysis)); return true
+    json(response, 200, payload.sentenceIndex !== undefined
+      ? await learnStore.attachShadowAudioAnalysis(payload.sessionId, payload.sentenceIndex, payload.audioAnalysis)
+      : await learnStore.attachFluencyAudioAnalysis(payload.sessionId, payload.rep, payload.audioAnalysis)); return true
   }
   if (url.pathname === '/api/learn/reading' && request.method === 'POST') {
     json(response, 201, await learnStore.addReading(await bodyJson(request))); return true
@@ -345,6 +353,20 @@ async function api(request, response, url) {
     try { json(response, 200, await speakingDebate(payload, { directory: learnStore.directory, signal: controller.signal })) }
     finally { response.off('close', cancel) }
     return true
+  }
+  // 口语答辩 with the live examiner: a single-use token only; the page never receives the key (server/speakingLive.mjs).
+  if (url.pathname === '/api/speaking/live-score' && request.method === 'POST') {
+    // The page's recording of the conversation comes in the same body (readScoreBody) and goes to Google's Files API for the mark.
+    const controller = new AbortController()
+    const cancel = () => { if (!response.writableEnded) controller.abort() }
+    response.once('close', cancel)
+    try {
+      const { input, wave } = readScoreBody(await readAnalyzeBody(request)(SCORE_WAVE_MAX_BYTES, () => new SpeakingError('录音超过 60 分钟，考官没有评分。', 413)), request.headers['content-type'])
+      json(response, 200, await speakingLiveScore(input, { directory: learnStore.directory, wave, signal: controller.signal })); return true
+    } finally { response.off('close', cancel) }
+  }
+  if (url.pathname === '/api/speaking/live-token' && request.method === 'POST') {
+    json(response, 200, await speakingLiveToken(await bodyJson(request), { directory: learnStore.directory })); return true
   }
   if (url.pathname === '/api/writing/correct' && request.method === 'POST') {
     const payload = await bodyJson(request)
@@ -384,6 +406,14 @@ async function api(request, response, url) {
         cacheOnly: url.pathname.endsWith('/cache'), level: position.current?.level ?? position.units.at(-1)?.level ?? 'A1' })
       const { audit: _audit, ...visible } = result
       return visible
+    })
+    return true
+  }
+  if (['/api/question-bank/generate', '/api/question-bank/generate/cache'].includes(url.pathname) && request.method === 'POST') {
+    const payload = await bodyJson(request)
+    await listeningResponse(request, response, async (options) => {
+      const position = await mainlineStore.position()
+      return generateBankSet(payload, { directory: learnStore.directory, ...options, cacheOnly: url.pathname.endsWith('/cache'), level: position.current?.level ?? position.units.at(-1)?.level ?? 'A1' })
     })
     return true
   }
@@ -593,6 +623,11 @@ async function api(request, response, url) {
     const transcript = await fetchRfiTranscript(payload.url)
     json(response, 200, { transcript, source: 'RFI 官方节目页' }); return true
   }
+  if (url.pathname === '/api/listening/episode' && request.method === 'POST') {
+    // The official page's own summary, presenters, subjects and transcript, for 每日盲听's panel. Nothing is sent to a model.
+    const payload = await bodyJson(request)
+    json(response, 200, await rfiEpisodeDetails(payload.url)); return true
+  }
   if (url.pathname === '/api/library/article' && request.method === 'POST') {
     const payload = await bodyJson(request)
     json(response, 200, await fetchPublicArticle(payload.url)); return true
@@ -689,7 +724,8 @@ const server = createServer(async (request, response) => {
     await pipeToResponse(createReadStream(file), response)
   } catch (error) {
     if (response.destroyed || response.writableEnded) return
-    const message = error instanceof Error ? error.message : '服务发生未知错误。'
+    const message = learnerMessage(error)
+    if (error instanceof Error && message !== error.message) console.error(error)
     // Typed errors (the AI services' ClaudeError and GenerationProviderError included) answer with their own status.
     const status = errorStatus(error, [PruningError, PrivateMaterialError, SpeakingError, AudioAnalysisError, TranslateError, LearnError, LearnFolderError, MaterialAttemptError, WordError, DebateError, WritingCorrectionError, ReadingExplainError, ListeningError, TranscriptionNoSpeechError,
       UploadedBookError, CatalogError, EditoTranscriptError, FolderBusyError])
@@ -704,6 +740,8 @@ server.listen(port, host, () => {
   // New magazine issues appear in Apple Books over iCloud; index them in the background.
   // Only inside the Mac app: a plain `node server/index.mjs` (e2e, previews) must not write the learner's real index.
   if (!dev && process.env.PARCOURS_MAC_APP === '1') {
+    // The first reading of 书库 reads every issue's masthead from its PDF (about 2 s): done now, not when the shelf opens (12-14).
+    void libraryCatalog.list().catch(() => {})
     // No Google Drive sync at startup: Drive is not built (its routes answer 410).
     void refreshCahiersIndexInWorker(cahiersRefreshTarget()).catch(() => undefined)
   }

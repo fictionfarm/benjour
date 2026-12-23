@@ -93,7 +93,7 @@ html:root .app3 .main3 .rd-drill .fluency3-question [lang="fr"] { font: 400 var(
 html:root .app3 .main3 .rd-drill .prompt3 .hint { color: var(--ui-muted); font: var(--type-small); }
 html:root .app3 .main3 .page3.rd-drill .prompt3 input { height: 28px; min-height: 28px; padding-block: 0; vertical-align: baseline; font: 400 var(--t-title)/28px var(--ui-serif); }
 /* French being read: the reading serif, 15px. */
-html:root .app3 .main3 .rd-drill :is(.speaking3-text, .speaking3-quote, .writing3-consigne, .writing3-text, .fluency3-text p, .missed3 .fr, .feedback3 .key, .book-exercise3-context p, .form3 > p.fr, .writing3-change [lang="fr"], .writing3-structure [lang="fr"], .speaking3-structure [lang="fr"], .page5-index-row [lang="fr"]) { max-width: 70ch; color: var(--ui-ink); font: var(--type-read); }
+html:root .app3 .main3 .rd-drill :is(.speaking3-text, .speaking3-quote, .writing3-consigne, .writing3-text, .fluency3-text p, .missed3 .fr, .feedback3 .key, .book-exercise3-context p, .form3 > p.fr, .writing3-change [lang="fr"], .writing3-structure [lang="fr"], .page5-index-row [lang="fr"]) { max-width: 70ch; color: var(--ui-ink); font: var(--type-read); }
 html:root .app3 .main3 .rd-drill :is(.speaking3-title, .fluency3-text h2) { margin: 0 0 var(--s-2); font: var(--type-title); }
 html:root .app3 .main3 .rd-drill .writing3-connector-help { margin: var(--s-1) 0 var(--s-2); color: var(--ui-muted); font: var(--type-small); }
 html:root .app3 .main3 .rd-drill .writing3-connector-help [lang="fr"] { color: var(--ui-ink); font: 400 var(--t-read)/1.4 var(--ui-serif); }

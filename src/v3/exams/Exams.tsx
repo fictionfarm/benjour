@@ -4,12 +4,13 @@ import { examsApi } from '@/v3/api'
 import { useTodayPlan } from '@/v3/learn/useTodayPlan'
 import { Segmented } from '@/v3/ui/Segmented'
 import { levelLine } from './LevelProgress'
-import { audienceNames, examEntries, examTitle } from './presentation'
+import { audienceNames, examEntries, examNumber, examTitle } from './presentation'
 import { sectionNames, type ExamCatalogue, type SectionCode } from './types'
 import { QuickLookup } from '../reference/QuickLookup'
 import { ReferenceTabs } from '../reference/ReferenceTabs'
 import '../pages/tools7.css'
 import '../pages/tools8.css'
+import './exams8.css'
 
 /* 考试样题 (UI v7), on the tool frame (src/v3/pages/tools7.css).
    Top row: level, kind, audience, and the one action (模拟考). Left: the papers of that level,
@@ -20,6 +21,23 @@ import '../pages/tools8.css'
 
 const LEVELS = ['A1.1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 const SECTIONS: SectionCode[] = ['co', 'ce', 'pe', 'po']
+
+const KINDS: Record<string, string> = { choice: '选择', multi: '多选', matching: '配对', boolean: '判断', judgement: '判断', open: '开放' }
+/** The paper's parts as the catalogue lists them: the exercises of each, with the kinds of question, the count and the points. */
+function paper(exam: ExamCatalogue['exams'][number]) {
+  if (exam.category !== 'paper') return []
+  return SECTIONS.map((code) => {
+    // A catalogue from an older server (or a test's short one) may list a part without its items.
+    const section = exam.sections[code], all = section?.items ?? []
+    const groups = [...new Set(all.map((item) => item.exercise))].map((name) => {
+      const items = all.filter((item) => item.exercise === name)
+      const total = section.exercises?.find((exercise) => exercise.number === name)?.total
+      const sum = items.every((item) => item.points !== null) ? items.reduce((points, item) => points + (item.points ?? 0), 0) : null
+      return { name, count: items.length, kinds: [...new Set(items.map((item) => KINDS[item.type]).filter(Boolean))].join('、'), points: total ?? sum }
+    })
+    return { code, minutes: section?.durationMinutes ?? null, groups }
+  }).filter((part) => part.groups.length > 0)
+}
 
 export function ExamsPage() {
   const [data, setData] = useState<ExamCatalogue>()
@@ -46,6 +64,8 @@ export function ExamsPage() {
   }, [retry])
 
   const groups = [['paper', '样题'], ...(level === 'B2' ? [['prep-book', '备考书']] : []), ['materials', '评分表与口试']] as [string, string][]
+  // 口语只能翻看的样题，口语那一行指向同一级里口语可练（可抽题、可和考官对话）的样题。
+  const oralPapers = entries.filter((exam) => exam.category === 'paper' && exam.sections.po?.practice)
   const mock = detail && data?.mocks?.[detail.id]
   const progress = data?.levels?.[level]
   const shown = (exam: NonNullable<typeof detail>) => SECTIONS.filter((code) => exam.category === 'prep-book' ? exam.sections[code].practice
@@ -88,7 +108,8 @@ export function ExamsPage() {
           const at = (activity: string) => `/exams/${detail.id}/${code}?activity=${encodeURIComponent(activity)}`
           return <tr key={code}>
             <th scope="row">{sectionNames[code]}</th>
-            <td>{section.missingAudio ? '缺音频' : section.practice && ['pe', 'po'].includes(code) ? '按评分表自评' : section.practice ? `自动判 ${section.autoPoints}/${section.total} 分 · ${section.autoCount} 题` : ''}</td>
+            <td>{code === 'po' && detail.category === 'paper' && !section.practice ? <span className="v8-exam-oral">不可练{oralPapers.length > 0 && <> · 可练：{oralPapers.map((exam, i) => <span key={exam.id}>{i > 0 && '、'}<button type="button" className="v8-exam-oral-link" onClick={() => setSelected(exam.id)}>{Number.isFinite(examNumber(exam)) ? `${examNumber(exam)}${exam.audience === detail.audience ? '' : `（${audienceNames[exam.audience] ?? exam.audience}）`}` : examTitle(exam)}</button></span>)}</>}</span>
+              : section.missingAudio ? '缺音频' : section.practice && ['pe', 'po'].includes(code) ? '按评分表自评' : section.practice ? `自动判 ${section.autoPoints}/${section.total} 分 · ${section.autoCount} 题` : ''}</td>
             <td className="rd-score">{history?.last && <span><Link to={at(history.last.activityId)} aria-label={`${sectionNames[code]}上次结果 ${history.last.score}/${history.last.total}`}>上次 {history.last.score}/{history.last.total}</Link>{history.last.complete ? '' : ' · 待自评'}</span>}
               {history?.best && <span>最好 {history.best.score}/{history.best.total}</span>}
               {(history?.oldCount ?? 0) > 0 && <span title="样题更新前的记录，没有计入成绩">另 {history!.oldCount} 次旧记录</span>}</td>
@@ -98,6 +119,13 @@ export function ExamsPage() {
             </td>
           </tr>
         })}</tbody></table>
+        {/* What the paper holds, part by part: each exercise with its kind of question, how many, and its points. */}
+        {paper(detail).length > 0 && <section className="v8-exam-paper" aria-label="卷面">
+          {paper(detail).map(({ code, minutes, groups }) => <div key={code}>
+            <h3><span>{sectionNames[code]}</span>{minutes !== null && <small>{minutes} 分钟</small>}</h3>
+            <ol>{groups.map((group) => <li key={group.name}><span>{/^\d/.test(group.name) ? `练习 ${group.name}` : group.name}</span><span>{[group.kinds, `${group.count} 题`].filter(Boolean).join(' · ')}</span>{group.points !== null && <span>{group.points} 分</span>}</li>)}</ol>
+          </div>)}
+        </section>}
         {detail.category !== 'prep-book' && <section className="v8-exam-foot"><h3>{level} 成绩</h3>
           <p className="rd-line">{levelLine(progress)}</p>
           {mock?.last && <p className="rd-line"><Link to={`/exams/${detail.id}/mock?mock=${encodeURIComponent(mock.last.mockId)}`}>上次模拟考 {mock.last.total}/100 · {mock.last.passed === null ? '待自评' : mock.last.passed ? '通过' : '未通过'}</Link></p>}

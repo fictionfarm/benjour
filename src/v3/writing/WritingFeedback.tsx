@@ -24,7 +24,7 @@ export function WritingFeedback({ text, corrections, structure, correctedText, d
 }) {
   return <Workspace label="习作原文" asideLabel="逐条修改与结构" footer={footer} aside={<>
     <h2>逐条修改</h2>
-    {corrections.length === 0 && <p className="note3">这次没有列出语言修改，可以直接保存。</p>}
+    {corrections.length === 0 && <p className="note3">没有要改的地方。</p>}
     <ol className="writing3-corrections">{corrections.map((correction, index) => <li key={index}>
       <p className="writing3-change"><span className="writing3-number">{index + 1}</span> <span lang="fr">{correction.original} → {correction.corrected}</span></p>
       <p className="note3">{CORRECTION_LABELS[correction.type]}{repeatedCorrection(correction, history) && ' · 这个错又出现了'}</p>
@@ -46,5 +46,5 @@ export function WritingFeedback({ text, corrections, structure, correctedText, d
       <p>{structure.adviceZh}</p>
     </section>
     {correctedText && <details className="writing3-details"><summary className="btn3 quiet">改正后的全文</summary><p className="writing3-text" lang="fr">{correctedText}</p></details>}
-  </>}><h2>习作原文</h2><MarkedWriting text={text} corrections={corrections} /></Workspace>
+  </>}><h2 className="sr-only">习作原文</h2><MarkedWriting text={text} corrections={corrections} /></Workspace>
 }

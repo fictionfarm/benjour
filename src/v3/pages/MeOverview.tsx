@@ -4,13 +4,14 @@ import { Link } from 'react-router-dom'
 import { exercisePool } from '@/learn/unitExercises.mjs'
 import { ITEMS_BY_ID } from '../learn/bank'
 import { DAY_TONES, daySummary } from '../learn/daySummary'
+import { milestones } from '../learn/milestones'
 import { pigOf, pigStage, usePigTime, MOOD_LABEL, SKILLS, skillDays } from '../learn/pig'
 import pigUrl from '../learn/pig.png'
 import { useRecords } from '../learn/recordsContext'
 import { localDate } from '../learn/schedule'
 import type { LearnRecords, SpeakingRecord, WritingRecord } from '../learn/types'
 import { debateCheck, speakingPair, writingPair, type Pair, type Then } from '../learn/progressPairs'
-import { clockLabel } from '../learn/speaking'
+import { clockLabel, examinerRate } from '../learn/speaking'
 import { useDayNames } from '../learn/useDayNames'
 import { writingReviewItems } from '../learn/writing'
 import { useTodayPlan } from '../learn/useTodayPlan'
@@ -19,6 +20,8 @@ import { useExamples } from '../examples/hooks'
 import { useWords } from '../words/hooks'
 import { ToolbarActions } from '../shell/toolbarSlots'
 import { Segmented } from '../ui/Segmented'
+import { dayTag, monthDay } from './meLabels'
+import { CanDo, PersonalBests } from './MeProgressExtras'
 import './me8.css'
 
 /* 我的 › 进步 (Neon's me.html): the month as a calendar whose days open what was done that day,
@@ -32,58 +35,55 @@ const ratio = (part: number, whole: number) => whole > 0 ? part / whole : undefi
 
 /** The measures, each computed the same way for any stretch of days. First answers are split as
     the statistics column used to split them: an item with a verb counts as conjugation, every
-    other item as grammar. Speaking is the share of assessed recordings recognised as 基本对. */
+    other item as grammar. Speaking is the mean share of the points the live examiner gave to the debates it marked. */
 function measures(records: LearnRecords, span: Window, isVerb: (itemId: string) => boolean) {
   const reading = within(records.reading, span), firsts = within(records.attempts, span).filter((attempt) => attempt.kind === 'first')
   const listening = within(records.listening, span), writing = within(records.writing, span)
   const words = reading.reduce((sum, record) => sum + record.words, 0), written = writing.reduce((sum, record) => sum + record.words, 0)
   const verbs = firsts.filter((attempt) => isVerb(attempt.itemId)), grammar = firsts.filter((attempt) => !isVerb(attempt.itemId))
-  const assessed = within(records.speaking, span).filter((record) => record.recognized !== null)
   const lookups = reading.reduce((sum, record) => sum + record.lookups, 0)
   return {
     lookups: words > 0 ? lookups / words : undefined, lookupCount: lookups, readWords: words,
     grammar: ratio(grammar.filter((attempt) => attempt.correct).length, grammar.length),
     verbs: ratio(verbs.filter((attempt) => attempt.correct).length, verbs.length),
     listening: ratio(listening.reduce((sum, record) => sum + record.correct, 0), listening.reduce((sum, record) => sum + record.total, 0)),
-    speaking: ratio(assessed.filter((record) => record.recognized === 'ok').length, assessed.length),
+    speaking: examinerRate(within(records.speaking, span)).rate ?? undefined,
     corrections: written > 0 ? writing.reduce((sum, record) => sum + record.corrections.length, 0) / written * 100 : undefined,
   }
 }
 const percent = (value: number) => `${Math.round(value * 100)}%`
 type Measures = ReturnType<typeof measures>
-const ROWS: { key: Exclude<keyof Measures, 'lookupCount' | 'readWords'>; name: string; show: (value: number, all: Measures) => string; lowerIsBetter?: boolean }[] = [
+const ROWS: { key: Exclude<keyof Measures, 'lookupCount' | 'readWords'>; name: string; show: (value: number, all: Measures) => string; lowerIsBetter?: boolean; hideEmpty?: boolean }[] = [
   // Counts, not a rounded rate: 1 lookup in 2534 words must not read as 0 (same wording as the 阅读 tab).
   { key: 'lookups', name: '阅读查词密度', show: (_value, all) => `${all.lookupCount} 次 / ${all.readWords} 词`, lowerIsBetter: true },
   { key: 'grammar', name: '语法首次正确率', show: percent },
   { key: 'verbs', name: '变位速答正确率', show: percent },
   { key: 'listening', name: '盲听正确率', show: percent },
-  { key: 'speaking', name: '口语「基本对」', show: percent },
+  { key: 'speaking', name: '口语考官评分得分率', show: percent, hideEmpty: true },
   { key: 'corrections', name: '写作每百词纠正', show: (value) => `${value.toFixed(1)} 处`, lowerIsBetter: true },
 ]
 
 const DATED = (records: LearnRecords) => [records.attempts, records.fluency, records.reading, records.listening, records.writing, records.speaking].flat().filter((record) => Number.isFinite(Date.parse(record.at)))
-const monthDay = (day: string) => `${Number(day.slice(5, 7))} 月 ${Number(day.slice(8))} 日`
+
 
 /** 进步: the month and its days, the measures, and writing or speaking then and now. */
 export function MeProgress() {
   const { records } = useRecords()
   if (!records) return null
   return <div className="v8-me-grid">
-    {/* The month takes the left column to its foot (its day list grows); the measures, the four skills and the two pieces share the right one. */}
-    <div className="v8-me-col"><Month records={records} /></div>
-    <div className="v8-me-col"><Compare records={records} /><FourSkills records={records} /><Sides records={records} /></div>
-    <Kept records={records} />
+    {/* The month, then what has piled up since the first day, to the left column's foot; the measures, the four skills and the two pieces share the right one. */}
+    <div className="v8-me-col"><Month records={records} /><Milestones records={records} /><PersonalBests records={records} /></div>
+    <div className="v8-me-col"><Compare records={records} /><FourSkills records={records} /><Sides records={records} /><CanDo /></div>
+    <Kept />
   </div>
 }
 
-/** In the toolbar: this month's days and what is kept, as plain counts. */
-function Kept({ records }: { records: LearnRecords }) {
+/** In the toolbar: what is kept, as plain counts (the month's days are in the calendar's own head). */
+function Kept() {
   const { words } = useWords()
   const { state } = useExamples()
-  const [today] = useState(() => localDate(new Date()))
-  const days = [...skillDays(records).keys()].filter((day) => day.startsWith(today.slice(0, 7))).length
   const examples = state?.examples.filter((example) => example.collected).length
-  return <ToolbarActions><span className="v8-me-kept">本月 {days} 天{words ? ` · ${words.length} 词` : ''}{examples !== undefined ? ` · ${examples} 例句` : ''}</span></ToolbarActions>
+  return <ToolbarActions><span className="v8-me-kept">{[words ? `${words.length} 词` : '', examples !== undefined ? `${examples} 例句` : ''].filter(Boolean).join(' · ')}</span></ToolbarActions>
 }
 
 /** The month as weeks from Monday; a day that has records opens what was done on it. */
@@ -139,9 +139,24 @@ function Month({ records }: { records: LearnRecords }) {
       {skills.size === 0 ? <p className="v8-day-none">学过一次之后，这里按天记下做了什么。</p>
         : lines.length === 0 ? <p className="v8-day-none">{monthDay(day)}没有学习记录</p>
         : <><p className="v8-day-date"><strong>{monthDay(day)}</strong>{day === today && <span className="v8-tag" data-tone="slate">今天</span>}</p>
-          <ul>{lines.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{line.kind}</span>
+          <ul>{lines.map((line, index) => <li key={index}><span className="v8-tag" data-tone={DAY_TONES[line.kind]}>{dayTag(line.kind)}</span>
             {line.to ? <Link to={line.to} lang={line.lang}>{line.text}</Link> : <span lang={line.lang}>{line.text}</span>}</li>)}</ul></>}
     </div>
+  </section>
+}
+
+/** 里程碑: how much in all since the first day, each count against its next round number. */
+function Milestones({ records }: { records: LearnRecords }) {
+  const rows = milestones(records)
+  const reached = rows.filter((row) => row.reached !== undefined).length
+  return <section className="v8-zone v8-me-miles" aria-label="里程碑">
+    <h2><span>里程碑</span>{reached > 0 && <small>已过 {reached} 项的第一关</small>}</h2>
+    <ul>{rows.map((row) => <li key={row.key} data-reached={row.reached !== undefined || undefined}>
+      <span className="v8-me-mile-name">{row.name}</span>
+      <strong>{row.value.toLocaleString('en-US')}<small> {row.unit}</small></strong>
+      <i aria-hidden="true"><b style={{ width: `${row.share * 100}%` }} data-none={row.share === 0 || undefined} /></i>
+      <span className="v8-me-mile-next">{row.next === undefined ? '全部达成' : `下一关 ${row.next.toLocaleString('en-US')}`}</span>
+    </li>)}</ul>
   </section>
 }
 
@@ -154,9 +169,9 @@ function FourSkills({ records }: { records: LearnRecords }) {
   const counts = new Map<string, number>()
   for (const [day, skills] of skillDays(records)) if (day >= since && day <= today) for (const skill of skills) counts.set(skill, (counts.get(skill) ?? 0) + 1)
   return <section className="v8-zone v8-me-skills" aria-label="听说读写">
-    <header className="v8-kicker"><h2>听说读写</h2><span>近 {SKILL_WEEKS} 周各学了几天</span></header>
+    <header className="v8-kicker"><h2>听说读写</h2><span>近 {total} 天里学了几天</span></header>
     <ul>{SKILLS.map((skill) => { const days = counts.get(skill) ?? 0
-      return <li key={skill}><span>{skill}</span><i aria-hidden="true"><b style={{ width: `${days / total * 100}%` }} data-none={days === 0 || undefined} /></i><span>{days} 天</span></li> })}</ul>
+      return <li key={skill}><span>{skill}</span><i aria-hidden="true"><b style={{ width: `${days / total * 100}%` }} data-none={days === 0 || undefined} /></i><span>{days} / {total}</span></li> })}</ul>
   </section>
 }
 
@@ -173,9 +188,11 @@ function Compare({ records }: { records: LearnRecords }) {
   const isVerb = (itemId: string) => Boolean(items.get(itemId)?.verb)
   const before = measures(records, then, isVerb), after = measures(records, { from: now - 14 * DAY, to: now + DAY }, isVerb)
   return <section className="v8-zone v8-me-progress" aria-label="对比">
-    <header className="v8-kicker"><h2>{monthOld ? '一个月前' : '第一周'} → 现在</h2><span>近 14 天对比{monthOld ? ' 30 天前' : '第一周'}</span></header>
-    <table className="v8-me-compare"><tbody>{ROWS.map(({ key, name, show, lowerIsBetter }) => {
+    <header className="v8-kicker"><h2>{monthOld ? '一个月前' : '第一周'} → 现在</h2><span>{monthOld ? '各取 14 天' : '第一周 · 近 14 天'}</span></header>
+    <table className="v8-me-compare"><tbody>{ROWS.map(({ key, name, show, lowerIsBetter, hideEmpty }) => {
       const a = before[key], b = after[key]
+      // No debate was marked by the examiner in either stretch: the row says nothing, so it is left out.
+      if (hideEmpty && a === undefined && b === undefined) return null
       const better = a !== undefined && b !== undefined && a !== b ? (b < a) === Boolean(lowerIsBetter) : undefined
       return <tr key={key}><th scope="row">{name}</th><td>{a === undefined ? '—' : show(a, before)}</td><td data-better={better}>{b === undefined ? '—' : show(b, after)}</td></tr>
     })}</tbody></table>
@@ -212,7 +229,7 @@ function Sides({ records }: { records: LearnRecords }) {
   const pair: Pair<WritingRecord | SpeakingRecord> | undefined = side === 'writing' ? writing : speaking
   const rate = (record: WritingRecord) => record.words > 0 ? (record.corrections.length / record.words * 100).toFixed(1) : undefined
   return <section className="v8-zone v8-me-sides" aria-label="前后产出对照">
-    <header className="v8-me-sides-head"><div><h2>前后产出对照</h2><small>同类题目，{then.monthOld ? '一个月前' : '第一周'}和现在</small></div>
+    <header className="v8-me-sides-head"><div><h2>前后产出对照</h2><small>同类题目</small></div>
       <Segmented label="对照内容" items={[['writing', '写作'], ['speaking', '口语']] as const} value={side} onChange={setChosen} /></header>
     {!pair && <p className="v8-day-none">{side === 'writing' ? '同类题目还不到两篇' : '答辩还不到两次'}</p>}
     {pair && <div className="v8-me-pair v8-scroll">

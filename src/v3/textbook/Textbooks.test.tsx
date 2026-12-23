@@ -44,7 +44,7 @@ it('uses the short title, formats section ranges, and keeps unplaced media in th
   render(<MemoryRouter><BookContext.Provider value={context()}><RecordsContext.Provider value={{ recordMaterialAttempt: vi.fn(), recordAttempt: vi.fn(), recordFluency: vi.fn(), recordReading: vi.fn(), recordListening: vi.fn(), recordSpeaking: vi.fn(), recordWriting: vi.fn(), flagItem: vi.fn(), saveSettings: vi.fn(), reload: vi.fn(), flush: vi.fn() }}><BookContents /></RecordsContext.Provider></BookContext.Provider></MemoryRouter>)
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(sourceRef.label)
   expect(screen.getByRole('region', { name: '单元内容' })).toHaveTextContent('p.22–23')
-  expect(screen.getByRole('link', { name: /La fabrique/ })).toHaveTextContent('La fabrique · p.22')
+  expect(screen.getByRole('link', { name: /La fabrique/ })).toHaveTextContent(/La fabrique\s*p\.22$/u)
   expect(screen.getByRole('link', { name: /La fabrique/ })).not.toHaveTextContent('p.22–22')
   // Every unit is in the index at once; it scrolls instead of paging.
   expect(screen.queryByRole('button', { name: '下一页' })).not.toBeInTheDocument()

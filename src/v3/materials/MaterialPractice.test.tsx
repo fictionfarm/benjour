@@ -122,7 +122,7 @@ it('hides the previous insufficient result while a retry is running', async () =
   expect(screen.getByRole('list', { name: '出题进度' })).toBeVisible()
   expect(screen.queryByText('这次没出成，可以重试出题。')).toBeNull()
   act(() => { finish(result) })
-  expect(await screen.findByText('AI 出题 · 已核对原文依据')).toBeVisible()
+  expect(await screen.findByText('AI 出题 · 已核对')).toBeVisible()
 })
 it('locks a failed answer, retries the same submission and preserves focus moved elsewhere', async () => {
   vi.mocked(requestMaterialQuestions).mockResolvedValue(result)
@@ -134,7 +134,7 @@ it('locks a failed answer, retries the same submission and preserves focus moved
   expect(screen.getByRole('alert')).toHaveTextContent('暂时未保存')
   expect(screen.getByRole('radio', { name: 'Léa' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: '重试保存' }))
-  const close = screen.getByRole('button', { name: '收起练习' }); close.focus()
+  const close = screen.getByRole('button', { name: '收起' }); close.focus()
   act(() => { finish({ ...submit.mock.calls[1][0], id: 'saved', at: '2026-11-05T00:00:00Z', material, level: 'A1', accuracy: 'original', questionType: 'comprehension', grading: 'auto', correct: true }) })
   expect(close).toHaveFocus()
   expect(submit.mock.calls[0][0]).toEqual(submit.mock.calls[1][0])

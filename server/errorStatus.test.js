@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ClaudeError } from './claude.mjs'
-import { errorStatus } from './errorStatus.mjs'
+import { errorStatus, learnerMessage } from './errorStatus.mjs'
 import { GenerationProviderError } from './generationProvider.mjs'
 
 class OwnError extends Error { constructor(message, statusCode) { super(message); this.statusCode = statusCode } }
@@ -21,5 +21,13 @@ describe('status of an error at the server\'s last catch', () => {
     expect(errorStatus(new Error('参数无效'))).toBe(422)
     expect(errorStatus(new Error('崩了'))).toBe(500)
     expect(errorStatus('not an error')).toBe(500)
+  })
+})
+
+describe('what the last catch tells the page', () => {
+  it('passes a sentence written for the learner and hides a raw exception', () => {
+    expect(learnerMessage(new Error('没有找到这本书。'))).toBe('没有找到这本书。')
+    expect(learnerMessage(new TypeError("Cannot read properties of undefined (reading 'trim')"))).toBe('本机服务出错了，这一步没有完成，请重试。')
+    expect(learnerMessage('x')).toBe('本机服务出错了，这一步没有完成，请重试。')
   })
 })

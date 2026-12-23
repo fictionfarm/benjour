@@ -89,21 +89,14 @@ test.describe('swipe parameters', () => {
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(parent)
   })
 
-  test('a two-finger swipe is followed only once it has gone 18 px sideways', async ({ page }) => {
+  test('a two-finger swipe on the trackpad never moves the page', async ({ page }) => {
     await page.goto('/#/practice/output')
     await waitForAnimationsSettled(page)
     const main = page.locator('main#main-content')
     const box = (await main.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    const shift = () => main.evaluate((node) => node.style.transform)
-    await page.mouse.wheel(6, 0)
-    await page.mouse.wheel(6, 0)
-    expect(await shift()).toBe('')
-    await page.mouse.wheel(8, 0)
-    await page.mouse.wheel(30, 0)
-    await expect.poll(shift).toContain('translate3d(-30px')
-    // Let go short of a fifth of the width: the page returns, the tab stays.
-    await expect.poll(shift, { timeout: 2000 }).toBe('')
+    for (const dx of [30, 60, 200, 400]) await page.mouse.wheel(dx, 0)
+    expect(await main.evaluate((node) => node.style.transform)).toBe('')
     await expect(page).toHaveURL(/#\/practice\/output$/u)
   })
 })
@@ -140,6 +133,9 @@ test.describe('reduced motion: the system and 设置 › 动效 fall back the sa
     await page.evaluate(() => { location.hash = '#/settings' })
     const sheet = page.locator('.v8-sheet')
     await expect(sheet).toBeVisible()
+    // Each part is read below: on a slow machine the sheet can be up before the tab thumb is placed.
+    await expect(page.locator('.v8-sheet-backdrop').first()).toBeAttached()
+    await expect(page.locator('.v8-tabs-thumb').first()).toBeAttached()
     return page.evaluate(() => {
       const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
       const sheetStyle = style('.v8-sheet'), thumb = style('.v8-tabs-thumb')

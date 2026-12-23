@@ -5,30 +5,45 @@ import { transcribeSpeech } from '../speaking.mjs'
 import { ExamError, gradingItems } from './content.mjs'
 import { runExamAI } from './ai.mjs'
 import { saveExamRecording, recordingForTranscription } from './recording.mjs'
+import { cleanLiveTurns, createLiveExaminerToken, drawnSubject, examInstruction, LiveExaminerError, livePlan, liveTranscriptText } from '../liveExaminer.mjs'
+import { oralScene, readOralDraw } from './oral-draw.mjs'
+import { mockDurations } from './mock-rules.mjs'
+import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from '../voicePreferences.mjs'
+import { levelCriteria, OralScoringError, scoreOral } from '../oralScoring.mjs'
 
 export function productionResult(history, activityId) {
   const local = history.filter((e) => e.activityId === activityId)
   return { estimate: local.findLast((e) => e.type === 'ai-estimated') ?? null,
     transcription: local.findLast((e) => e.type === 'oral-transcribed') ?? null,
-    oralFeedback: local.findLast((e) => e.type === 'oral-feedback') ?? null }
+    oralFeedback: local.findLast((e) => e.type === 'oral-feedback') ?? null,
+    audioAnalysis: local.findLast((e) => e.type === 'oral-audio-analysed') ?? null,
+    oralScore: local.findLast((e) => e.type === 'oral-scored') ?? null }
 }
 export function confirmedCriteria(input, history, result) {
   if (input.estimateId === undefined && input.criterionPoints === undefined) return null
-  const estimate = history.find((e) => e.type === 'ai-estimated' && e.activityId === result.started.activityId && e.estimateId === input.estimateId)
+  // A writing estimate, or the examiner's mark of a live oral (oral-scored, its scoreId): the learner's own figures replace it item by item.
+  const oral = result.started.section === 'po'
+  const estimate = history.find((e) => e.activityId === result.started.activityId && (oral ? e.type === 'oral-scored' && e.scoreId === input.estimateId : e.type === 'ai-estimated' && e.estimateId === input.estimateId))
   const exercise = estimate?.exercises.find((e) => e.itemId === input.itemId)
-  if (result.started.section !== 'pe' || !exercise || !Array.isArray(input.criterionPoints) || input.criterionPoints.length !== exercise.criteria.length) throw new ExamError('估分明细与练习不一致，请重新估分。')
+  if (!exercise || !Array.isArray(input.criterionPoints) || input.criterionPoints.length !== exercise.criteria.length) throw new ExamError('估分明细与练习不一致，请重新估分。')
   const criteria = exercise.criteria.map((c, i) => {
     const points = input.criterionPoints[i]
     if (!Number.isFinite(points) || points < 0 || points > c.maxPoints || !Number.isInteger(points * 2)) throw new ExamError('自评分须为 0 到满分之间的 0.5 分档位。')
     return { ...c, estimatedPoints: c.points, points }
   })
-  return { criteria, estimateId: estimate.estimateId, points: criteria.reduce((n, c) => n + c.points, 0) }
+  return { criteria, estimateId: oral ? estimate.scoreId : estimate.estimateId, points: criteria.reduce((n, c) => n + c.points, 0) }
 }
-export function createProductionActions({ directory, context, save, serial, base, recording, aiOptions = {}, transcribe = transcribeSpeech }) {
+export function createProductionActions({ directory, content, context, save, serial, base, recording, aiOptions = {}, transcribe = transcribeSpeech, liveToken = createLiveExaminerToken, score = scoreOral }) {
   async function submitted(id, code) {
     const ctx = await context(id)
     if (ctx.started.section !== code || !ctx.result.submitted) throw new ExamError('请先完成并交本项。')
     if (ctx.started.mockId && ctx.history.filter((e) => e.mockId === ctx.started.mockId && e.type === 'section-submitted').length !== 4) throw new ExamError('请完成四项后再使用 AI 或转写。', 409)
+    return ctx
+  }
+  // The live examiner (server/liveExaminer.mjs) works inside the oral exam itself, for a practice or a mock alike.
+  async function oralLive(id) {
+    const ctx = await context(id)
+    if (ctx.started.section !== 'po' || !ctx.history.some((e) => e.activityId === id && e.type === 'oral-exam-started')) throw new ExamError('请在口语考试段和考官对话。')
     return ctx
   }
   async function ai(input, code) {
@@ -76,9 +91,72 @@ export function createProductionActions({ directory, context, save, serial, base
       const previous = ctx.history.findLast((e) => e.activityId === input.activityId && e.type === 'oral-transcribed')
       const originalText = previous?.originalText ?? null
       const event = { ...base(ctx.started), type: 'oral-transcribed', text: input.text, originalText, model: previous?.model ?? null,
-        source: originalText === null ? 'manual' : 'whisper', edited: originalText !== null && input.text !== originalText, recordings: previous?.recordings ?? [] }
+        source: originalText === null ? 'manual' : previous?.source === 'live' ? 'live' : 'whisper', edited: originalText !== null && input.text !== originalText, recordings: previous?.recordings ?? [] }
       await save(event); return event
     }),
+    // A single-use token for one connection to Google's Live API; the page never receives the key.
+    // Nothing else is tried when it fails: the reason goes back as a fixed message.
+    oralLiveToken: async (input) => {
+      const ctx = await oralLive(input?.activityId)
+      if (ctx.result.submitted) throw new ExamError('本项已交卷，不能再连接考官。', 409)
+      const settings = await createLearnStore(directory).settings()
+      if (oralExaminerServiceOf(settings) !== 'google') throw new ExamError('实时口语考官没有开启。请在「设置 › 语音与朗读」把口语考官改为 Google。', 409)
+      // The examiner knows what is being examined: the oral's parts and what this practice drew and chose, read here from
+      // the content library and the exam's own records (never from the page). A continued session gets the same subject.
+      const scene = oralScene(await readOralDraw(content, ctx.manifest.id), ctx.history, input.activityId)
+      const level = ctx.manifest.level, totalSeconds = (mockDurations(ctx.manifest)?.po.exam ?? ctx.manifest.sections.po.durationMinutes ?? 10) * 60
+      try { return await liveToken({ level, instruction: examInstruction({ level, scene }), plan: livePlan({ level, scene, totalSeconds }), ...(input.handle === undefined ? {} : { handle: input.handle }) }) }
+      catch (error) { throw new ExamError(error instanceof LiveExaminerError ? error.message : '考官没有接通，请稍后重试。', error instanceof LiveExaminerError ? error.statusCode : 502) }
+    },
+    // Both sides of the live conversation, as Google transcribed them, become this oral's transcript.
+    // Each conversation of the same oral is a part (a pause or a new start begins another); a part saved again replaces itself.
+    oralLiveTranscript: (input) => serial(async () => {
+      const ctx = await oralLive(input?.activityId), turns = cleanLiveTurns(input.turns)
+      if (typeof input.partId !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/u.test(input.partId) || !turns?.length) throw new ExamError('考官对话内容无效，没有保存。')
+      const previous = ctx.history.findLast((e) => e.activityId === input.activityId && e.type === 'oral-transcribed')
+      if (previous && (previous.source !== 'live' || previous.edited)) throw new ExamError('这次口语已有转写稿，考官对话没有覆盖它。', 409)
+      const parts = [...(previous?.parts ?? []).filter((part) => part.id !== input.partId), { id: input.partId, text: liveTranscriptText(turns) }]
+      const text = parts.map((part) => part.text).join('\n')
+      if (text.length > 60000) throw new ExamError('考官对话过长，没有保存。', 413)
+      const event = { ...base(ctx.started), type: 'oral-transcribed', text, originalText: text, model: LIVE_EXAMINER_MODEL, edited: false, source: 'live', recordings: [], parts }
+      await save(event); return event
+    }),
+    // The examiner's mark, after the oral is handed in (用户 2026-12-13 定：考官必须按评分表打分). Only for an oral held
+    // with the live examiner, by Google Gemini like the examiner itself. The paper's own oral rubric when its text is in
+    // the content library; otherwise the level's general oral items, and the record says which. It is the first result:
+    // the learner can still change every figure (self-graded), and the two stay apart in the record.
+    // The same request gives the structure of what was said and, from the recordings, pronunciation and fluency
+    // (用户 2026-12-14 定：评分、结构、发音合在一起): no separate analysis runs before it.
+    oralScore: async (input) => {
+      const ctx = await submitted(input?.activityId, 'po'), section = ctx.manifest.sections.po
+      const own = ctx.history.filter((e) => e.activityId === input.activityId)
+      const transcript = own.findLast((e) => e.type === 'oral-transcribed')
+      if (transcript?.source !== 'live') throw new ExamError('只有和实时考官对话的口语才由考官评分。', 409)
+      const previous = own.findLast((e) => e.type === 'oral-scored')
+      // A result from before 2026-12-14 has no structure: it is asked for again, once, in the new form.
+      if (previous && input.redo !== true && previous.transcriptAt === transcript.at && previous.structure && (previous.recordings ?? []).join() === ctx.result.recordings.join()) return previous
+      const items = gradingItems(ctx.manifest, 'po').filter((item) => !item.referenceOnly && Number.isFinite(item.points) && item.points > 0).map(({ itemId, exercise, points }) => ({ itemId, exercise, points }))
+      if (!items.length) throw new ExamError('这套题的口语没有可评分的练习。', 409)
+      const rubricText = typeof section.rubricText === 'string' ? section.rubricText.trim() : ''
+      const rubric = rubricText ? { kind: 'paper', examId: section.rubricSource ?? ctx.manifest.id } : { kind: 'level', level: ctx.manifest.level }
+      // The examiner never reads the subject aloud, so the transcript need not name it: the mark gets what was drawn too.
+      const drawn = drawnSubject(oralScene(await readOralDraw(content, ctx.manifest.id), ctx.history, input.activityId))
+      const promptText = [typeof section.promptText === 'string' ? section.promptText.trim() : '', drawn].filter(Boolean).join('\n\n')
+      const settings = await createLearnStore(directory).settings()
+      let output
+      try {
+        const waves = []
+        for (const name of ctx.result.recordings) waves.push(await recording(name))
+        output = await score({ level: ctx.manifest.level, items, rubricText, official: rubricText ? null : Object.fromEntries(items.map((item) => [item.itemId, levelCriteria(ctx.manifest.level, item.points)])),
+          promptText, transcript: transcript.text, waves, effort: settings.reasoningEffort }, {}, aiOptions.scoringDeps ?? {})
+      } catch (error) { throw new ExamError(error instanceof OralScoringError ? error.message : '考官评分失败，请重试。', error instanceof OralScoringError ? error.statusCode : 502) }
+      return serial(async () => {
+        await submitted(input.activityId, 'po')
+        const event = { ...base(ctx.started), type: 'oral-scored', scoreId: randomUUID(), provider: 'gemini', model: output.model, attempts: output.attempts, rubric,
+          exercises: output.exercises, summaryZh: output.summaryZh, structure: output.structure, speech: output.speech ?? null, transcriptAt: transcript.at, recordings: ctx.result.recordings, heard: output.heard ?? 0 }
+        await save(event); return event
+      })
+    },
     oralExam: (input) => serial(async () => {
       const ctx = await context(input?.activityId)
       if (ctx.started.mockId || ctx.started.section !== 'po' || ctx.result.submitted) throw new ExamError('请在口语分项准备时进入考试。')

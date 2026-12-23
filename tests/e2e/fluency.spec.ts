@@ -246,7 +246,14 @@ test('practice entries, recent daily statistics and best reading speed', async (
   for (const [name, href] of [['变位速答', '#/fluency?mode=conjugation'], ['跟读', '#/fluency?mode=shadow'], ['重复朗读', '#/fluency?mode=reread']]) {
     await expect(drills.getByRole('link', { name: new RegExp(`^${name} `) })).toHaveAttribute('href', href)
   }
-  await expect(drills.getByRole('link', { name: /^变位速答 / })).toContainText('近 14 天 1 题 · 正确率 100%')
+  // The last two weeks of conjugation stand under the rounds, a bar a day.
+  await expect(page.getByRole('region', { name: '近 14 天变位' })).toContainText('1 题 · 正确率 100% · 每题 2.0 秒')
+  // Nothing on 今天 is repeated here (顺手练变位 stays there); under the rounds are virelangues, said against the clock.
+  await expect(page.getByRole('region', { name: '顺手练变位' })).toHaveCount(0)
+  const twisters = page.getByRole('region', { name: '绕口令' })
+  await twisters.getByRole('button', { name: '开始计时' }).click()
+  await twisters.getByRole('button', { name: '说完了' }).click()
+  await expect(twisters.getByRole('status').last()).toContainText('秒')
   await expect(drills.getByRole('link', { name: /^重复朗读 / })).toContainText('最好每分钟 142 词')
   // The daily records are in 我的 › 档案 › 说.
   await nav(page).getByRole('link', { name: '我的', exact: true }).click()

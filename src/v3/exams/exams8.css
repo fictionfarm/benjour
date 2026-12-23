@@ -41,7 +41,9 @@ html:root .app3 .main3 .page3.rd-exam .exam6-card h3 { margin: 12px 0 6px; color
 html:root .app3 .main3 .page3.rd-exam .exam6-card h3 > .btn3 { height: 24px; padding: 0 8px; color: var(--ink-2); font: 600 var(--t-meta)/1 var(--font-sans); letter-spacing: 0; }
 html:root .app3 .main3 .page3.rd-exam .exam6-card :is(p, .note3) { margin: 0 0 6px; color: var(--ink-2); font: 400 var(--t-meta)/1.55 var(--font-sans); }
 html:root .app3 .main3 .page3.rd-exam .exam6-card .note3 { color: var(--muted); }
-html:root .app3 .main3 .page3.rd-exam .exam6-answer { margin: 0 0 6px; padding: 10px 12px; border: 0.5px solid var(--line); border-radius: 11px; background: rgba(255, 255, 255, 0.72); box-shadow: none; }
+/* One question a row, divided by a hairline: no card inside the card. */
+html:root .app3 .main3 .page3.rd-exam .exam6-answer { margin: 0; padding: 10px 0; border: 0; border-top: 0.5px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+html:root .app3 .main3 .page3.rd-exam .exam6-card h3 + .exam6-answer { border-top: 0; padding-top: 2px; }
 html:root .app3 .main3 .page3.rd-exam .exam6-answer :is(input:not([type='checkbox'], [type='radio']), textarea) { box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--field-bg, #fff); box-shadow: inset 0 1px 2.5px rgba(58, 54, 48, 0.055); font: 400 15px/1.5 var(--font-serif); }
 html:root .app3 .main3 .page3.rd-exam .exam6-answer :is(input, textarea):focus-visible { outline: none; border-color: rgba(78, 95, 110, 0.5); box-shadow: 0 0 0 3px var(--slate-ring); }
 html:root .app3 .main3 .page3.rd-exam select { height: 28px; padding: 0 26px 0 11px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background-color: rgba(255, 255, 255, 0.86); color: var(--ink); font: 500 var(--t-meta)/1 var(--font-sans); }
@@ -54,3 +56,100 @@ html:root .app3 .main3 .page3.rd-exam .mock6-durations { font-variant-numeric: t
 html:root .app3 .main3 .page3.rd-exam .exam6-reader [role='tab'] { border-bottom: 0; border-image: none; background-image: none; text-decoration: none; }
 html:root .app3 .main3 .page3.rd-exam .exam6-reader [role='tab']::after { content: none; }
 html:root .app3 .main3 .page3.rd-exam .exam6-columns > .panel5 { align-self: stretch; max-height: none; margin: 0; }
+
+/* 实时口语考官（LiveExaminer.tsx）：答题卡里上面是计时和结束按钮，下面的对话记录占满剩下的高度（样式在 live/live9.css）。 */
+
+/* 口语抽题（OralDraw.tsx）：准备和考试时都在答题卡里，小字号；考试段不挤占考官对话。 */
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8 { flex: none; display: grid; gap: 8px; margin: 4px 0 10px; }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8 > .btn3 { justify-self: start; }
+html:root .app3 .main3 .page3.rd-exam .oral8-outline { display: grid; margin: 0; padding: 0; list-style: none; }
+html:root .app3 .main3 .page3.rd-exam .oral8-outline li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; color: var(--ink-2); font: 400 var(--t-meta)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .oral8-outline li + li { box-shadow: inset 0 0.5px 0 var(--line); }
+html:root .app3 .main3 .page3.rd-exam .oral8-outline li > span:last-child { color: var(--muted); white-space: nowrap; }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8-plain { margin: 0; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8-part h3 { margin: 0 0 6px; }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8-part h3 > span { font-weight: 400; }
+html:root .app3 .main3 .page3.rd-exam .oral8-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+html:root .app3 .main3 .page3.rd-exam .oral8-cards li { padding: 4px 10px; border: 0.5px solid var(--line-strong); border-radius: 8px; background: #fffefb; color: var(--ink); font: 400 var(--t-meta)/1.4 var(--font-serif); }
+html:root .app3 .main3 .page3.rd-exam .oral8-item { margin: 0 0 6px; padding: 8px 10px; border: 0.5px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.72); }
+html:root .app3 .main3 .page3.rd-exam .oral8-item[data-chosen] { border-color: rgba(78, 95, 110, 0.45); box-shadow: 0 0 0 2px var(--slate-ring); }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8-item p { margin: 0 0 4px; color: var(--ink); font: 400 var(--t-meta)/1.5 var(--font-serif); }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8-item .oral8-title { font-weight: 600; }
+html:root .app3 .main3 .page3.rd-exam :is(.exam6-card, .live9-subject) .oral8-item .oral8-role { color: var(--muted); }
+html:root .app3 .main3 .page3.rd-exam .oral8-item .row3 { gap: 6px; }
+html:root .app3 .main3 .page3.rd-exam .oral8-mark { color: var(--muted); font: 500 var(--t-micro)/24px var(--font-sans); }
+
+/* 考试列表（Exams.tsx）：口语只能翻看时，口语那一行指向同级口语可练的样题。 */
+html:root .main3 .v8-ref-page .rd-sections .v8-exam-oral { color: var(--muted); }
+html:root .main3 .v8-ref-page .rd-sections .v8-exam-oral-link { padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+html:root .main3 .v8-ref-page .rd-sections .v8-exam-oral-link:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--slate-ring); }
+
+/* ---------- 写作与口语的两栏（ExamStage.tsx，与口语答辩同一套 live9）----------
+   左栏：抽到的题固定在上，下面在「对话 / 转写稿 / 你的作文」与考生册、评分表之间切换；右栏：进行中是计时和结束，交卷后是评分。 */
+html:root .app3 .main3 .page3.rd-exam .exam9-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject { max-height: 40%; padding: 12px 18px 10px; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .oral8 { margin: 0; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .oral8-part h3 { margin: 0 0 4px; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .oral8-item { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .oral8-item + .oral8-item { margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .oral8-item[data-chosen] { box-shadow: none; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .oral8-item p { font-size: 14px; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-subject .note3 { margin: 0; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-tabs { flex: none; display: flex; padding: 10px 16px 0; }
+html:root .app3 .main3 .page3.rd-exam .exam9-tabs .filter5 { margin: 0; padding: 2px; border-radius: var(--r-pill); background: rgba(58, 54, 48, 0.06); }
+html:root .app3 .main3 .page3.rd-exam .exam9-tabs [role='tab'] { height: 24px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); box-shadow: none; font: 500 var(--t-meta)/1 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-tabs [role='tab'][aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 0 0 0.5px rgba(58, 54, 48, 0.1), 0 1px 2px rgba(58, 54, 48, 0.08); }
+html:root .app3 .main3 .page3.rd-exam .exam9-tabs [role='tab']::after { content: none; }
+html:root .app3 .main3 .page3.rd-exam .exam9-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+html:root .app3 .main3 .page3.rd-exam .exam9-body:is([data-tab='candidate'], [data-tab='rubric']) { gap: 6px; padding: 8px 16px 14px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-source { flex: none; margin: 0; color: var(--muted); font: 400 var(--t-micro)/1.5 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 18px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-essay h3 { margin: 0 0 4px; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+html:root .app3 .main3 .page3.rd-exam .exam9-essay p[lang='fr'] { max-width: 34em; color: var(--ink); font: 400 var(--t-lead)/1.7 var(--font-serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+html:root .app3 .main3 .page3.rd-exam .exam9-transcript > label { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+html:root .app3 .main3 .page3.rd-exam .exam9-transcript textarea { flex: 1 1 auto; min-height: 9em; box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--field-bg, #fff); box-shadow: inset 0 1px 2.5px rgba(58, 54, 48, 0.055); color: var(--ink); font: 400 15px/1.6 var(--font-serif); letter-spacing: 0; resize: none; }
+html:root .app3 .main3 .page3.rd-exam .exam9-transcript textarea:focus-visible { outline: none; border-color: rgba(78, 95, 110, 0.5); box-shadow: 0 0 0 3px var(--slate-ring); }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .row3 { align-items: center; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .btn3 { min-height: 26px; }
+/* Right: the marks. One panel, sections divided by a hairline. */
+html:root .app3 .main3 .page3.rd-exam .exam9-total { display: flex; align-items: baseline; gap: 4px; color: var(--muted); font: 400 var(--t-heading)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+html:root .app3 .main3 .page3.rd-exam .exam9-total > strong { color: var(--ink); font: 600 44px/1 var(--font-sans); letter-spacing: -0.02em; }
+html:root .app3 .main3 .page3.rd-exam .exam9-total > .v8-tag { margin-left: 8px; align-self: center; }
+html:root .app3 .main3 .page3.rd-exam .exam9-ask { display: flex; flex-direction: column; gap: 6px; }
+html:root .app3 .main3 .page3.rd-exam .live9.exam9 .live9-review { gap: 14px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-item { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3.rd-exam .exam9-item > h3 { color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.04em; }
+html:root .app3 .main3 .page3.rd-exam .exam9-item > h3 > .exam9-awarded { color: var(--sage); font-weight: 500; letter-spacing: 0; }
+html:root .app3 .main3 .page3.rd-exam .exam9-manual { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink-2); font: 400 var(--t-meta)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-regrade > summary { width: fit-content; color: var(--ink-2); font: 500 var(--t-meta)/1.6 var(--font-sans); cursor: default; }
+html:root .app3 .main3 .page3.rd-exam .exam9-regrade > summary:hover { color: var(--ink); }
+html:root .app3 .main3 .page3.rd-exam .exam9-regrade[open] > summary { margin-bottom: 6px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-regrade > .exam9-manual { margin-top: 8px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-editor { display: flex; flex-direction: column; gap: 6px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-editor > h4 { color: var(--ink); font: 600 var(--t-body)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-editor > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: center; padding: 8px 0; border: 0; box-shadow: none; }
+html:root .app3 .main3 .page3.rd-exam .exam9-editor > ul > li + li { border-top: 0.5px solid var(--line); }
+html:root .app3 .main3 .page3.rd-exam .exam9-criterion { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; color: var(--ink); font: 500 var(--t-body)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-criterion > span[lang='fr'] { color: var(--muted); font: 400 var(--t-micro)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-editor > ul > li > .live9-meta { grid-column: 1 / -1; }
+html:root .app3 .main3 .page3.rd-exam .exam9-advice-line { color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-confirm { justify-content: space-between; }
+html:root .app3 .main3 .page3.rd-exam .exam9-improve { display: grid; gap: 8px; margin-top: 4px; color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-improve p[lang='fr'] { color: var(--ink); font: 400 14px/1.6 var(--font-serif); }
+html:root .app3 .main3 .page3.rd-exam .exam9-advice .live9-structure dd ul { display: grid; gap: 3px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-advice > .live9-section { padding-top: 14px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-recorder { display: flex; flex-direction: column; gap: 12px; }
+html:root .app3 .main3 .page3.rd-exam .exam9-recorder .live9-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 500 var(--t-meta)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .exam9-recorder .live9-status > span { width: 7px; height: 7px; border-radius: 50%; background: var(--rose-mid); box-shadow: 0 0 0 3px var(--rose-soft, rgba(190, 120, 120, 0.18)); }
+/* 模拟考：各项时长与进度是一张两列的表，规则是一个小字列表。 */
+html:root .app3 .main3 .page3.rd-exam .mock6-durations { margin: 0 0 12px; padding: 0; list-style: none; }
+html:root .app3 .main3 .page3.rd-exam .mock6-durations > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 0; color: var(--ink); font: 400 var(--t-body)/1.4 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .mock6-durations > li + li { box-shadow: inset 0 0.5px 0 var(--line); }
+html:root .app3 .main3 .page3.rd-exam .mock6-durations > li > span:last-child { color: var(--muted); font-size: var(--t-meta); }
+html:root .app3 .main3 .page3.rd-exam .mock6-durations > li[data-done] > span:last-child { color: var(--sage); }
+html:root .app3 .main3 .page3.rd-exam .mock6-durations > li[aria-current] > span:first-child { font-weight: 600; }
+html:root .app3 .main3 .page3.rd-exam .mock6-rules { display: grid; gap: 4px; margin: 0; padding-left: 16px; list-style: disc; }
+html:root .app3 .main3 .page3.rd-exam .mock6-rules > li { color: var(--muted); font: 400 var(--t-meta)/1.6 var(--font-sans); }
+html:root .app3 .main3 .page3.rd-exam .mock6-next { box-sizing: border-box; padding: 14px 20px; border: 0.5px solid var(--line); border-radius: var(--r-panel); background: rgba(255, 255, 255, 0.7); box-shadow: none; }
+html:root .app3 .main3 .page3.rd-exam .mock6-next .mock6-durations { margin: 0; }
+html:root .app3 .main3 .page3.rd-exam > .page5-head [data-failed] { color: var(--rose); }

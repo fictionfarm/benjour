@@ -3,7 +3,7 @@
 set -euo pipefail
 mainline_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mainline_runtime="${1:?usage: copy_mainline_content.sh RuntimeApp-directory}"
-mkdir -p "$mainline_runtime/content/grammar" "$mainline_runtime/content/mainline" "$mainline_runtime/content/writing"
+mkdir -p "$mainline_runtime/content/grammar" "$mainline_runtime/content/mainline" "$mainline_runtime/content/writing" "$mainline_runtime/content/speaking"
 for mainline_file in connecteurs-a1a2.json connecteurs.json; do
   cp "$mainline_root/content/writing/$mainline_file" "$mainline_runtime/content/writing/$mainline_file"
 done
@@ -13,3 +13,5 @@ done
 for mainline_file in units-grammar.json units-grammar-a2.json units-grammar-b1.json units-grammar-b2.json book-chapters.json prompts.json; do
   cp "$mainline_root/content/mainline/$mainline_file" "$mainline_runtime/content/mainline/$mainline_file"
 done
+# 口语答辩 with the live examiner looks its own practice material up on the server (server/speakingLive.mjs).
+cp "$mainline_root/content/speaking/documents.json" "$mainline_runtime/content/speaking/documents.json"

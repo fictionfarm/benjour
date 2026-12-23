@@ -64,7 +64,7 @@ export function AudioAnalysisResult({ analysis, heading }: { analysis: AudioAnal
       {analysis.suggestionsZh.map((tip, index) => <li key={index}>{tip}</li>)}
     </ul> : <p className="note3">本次没有把握给出具体练习建议。</p>}
 
-    <p className="note3">音频分析由 Google Gemini（{analysis.model}）生成，可能有错。</p>
+    <p className="note3">Google Gemini（{analysis.model}）生成，可能有错。</p>
   </div>
 }
 
@@ -79,10 +79,12 @@ export interface AudioAnalysisPanelProps {
   disabled?: boolean
   /** Shared status from parent so multiple panels on one screen query /api/audio/status once. */
   status?: AudioAnalysisStatusState
+  /** False where several panels share a page: the page says once that the recording goes to Google. */
+  note?: boolean
 }
 
-/** Explicit opt-in recording analysis: sends audio to Google Gemini only when the learner clicks 分析录音. */
-export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis, onAnalysis, label, disabled = false, status: sharedStatus }: AudioAnalysisPanelProps) {
+/** Recording analysis: sends audio to Google Gemini only when the learner clicks 分析录音. (A live examiner conversation has its own single result: ../live/OralResult.) */
+export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis, onAnalysis, label, disabled = false, status: sharedStatus, note = true }: AudioAnalysisPanelProps) {
   const ownStatus = useAudioAnalysisStatus(sharedStatus === undefined)
   const status = sharedStatus ?? ownStatus
   const [pendingBlob, setPendingBlob] = useState<Blob>()
@@ -124,15 +126,14 @@ export function AudioAnalysisPanel({ blob, mode, referenceText, prompt, analysis
     <div className="row3 audio-analysis3-actions">
       {unconfigured ? <>
         <SettingsLink className="btn3">到设置填写 Gemini 密钥</SettingsLink>
-        <span className="note3">填了 Gemini 密钥才能分析；点「分析录音」后，录音会发给 Google。</span>
+        {note && <span className="note3">填了 Gemini 密钥才能分析；点「分析录音」后，录音会发给 Google。</span>}
       </> : <>
         <button type="button" className="btn3" disabled={disabled || pending || checking} aria-label={label ? `${buttonText}（${label}）` : undefined} onClick={() => void run()}>
           {buttonText}
         </button>
-        <span className="note3">{checking ? '正在检查 Gemini 密钥状态…' : '点后录音会发给 Google。'}</span>
+        {(checking || note) && <span className="note3">{checking ? '正在检查 Gemini 密钥…' : '点后录音会发给 Google。'}</span>}
       </>}
     </div>
-    {pending && <p className="note3" role="status">正在发送给 Google Gemini 分析这段录音…</p>}
     {activeError && <div className="error3" role="alert">
       <p>{activeError.message}</p>
       {(activeError.code === 'missing_key' || activeError.code === 'invalid_key') && <p className="row3"><SettingsLink className="btn3">到设置检查 Gemini 密钥</SettingsLink></p>}

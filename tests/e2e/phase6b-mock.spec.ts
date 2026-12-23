@@ -34,7 +34,8 @@ async function keyboardClick(page: Page, name: string) {
 }
 async function gradeSection(page: Page, name: string, points: string[]) {
   await page.getByRole('tab', { name: new RegExp(`^${name} `) }).click()
-  const inputs = page.getByRole('region', { name: '自评答题卡' }).getByRole('combobox')
+  // 听力/阅读 mark in the answer card; 写作/口语 in the right column of their two-column result.
+  const inputs = page.locator('#mock-result-panel').getByRole('combobox')
   await expect(inputs).toHaveCount(points.length)
   for (let i = 0; i < points.length; i++) {
     await expect(inputs.nth(i)).toBeEnabled(); await inputs.nth(i).selectOption(points[i]); await expect(inputs.nth(i)).toHaveValue(points[i])
@@ -105,7 +106,7 @@ test('阶段 6b-1 四项模拟考：超时、暂停、草稿重开、口语双�
   await expect(page.getByRole('heading', { name: '模拟考结果 · 通过' })).toBeVisible()
   const result = await read()
   expect(result.passed).toBe(true); expect(result.total).toBe(65); expect(result.pause.count).toBe(1)
-  await expect(page.getByText(/暂停 1 次，共/)).toBeVisible()
+  await expect(page.getByText(/暂停 1 次/)).toBeVisible()
   await capture(page, 'result')
   await page.reload(); await expect(page.getByRole('heading', { name: '模拟考结果 · 通过' })).toBeVisible()
   await page.getByRole('link', { name: '返回考试与参考' }).click()

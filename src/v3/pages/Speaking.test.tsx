@@ -57,7 +57,8 @@ async function statement() {
   fireEvent.click(await screen.findByRole('button', { name: '准备好了，开始陈述' }))
   const field = await record('陈述', 125)
   fireEvent.change(field, { target: { value: corrected } })
-  fireEvent.click(screen.getByRole('button', { name: '基本对' }))
+  // The transcription is taken as usable: nothing asks how well it was recognised.
+  expect(screen.queryByRole('group', { name: '识别得怎么样？' })).not.toBeInTheDocument()
 }
 async function analyze() {
   fireEvent.click(screen.getByRole('button', { name: '检查结构，开始追问' }))
@@ -72,7 +73,7 @@ describe('speaking flow', () => {
     expect(screen.getByText(/以前选的 Codex 不再提供/u)).toHaveTextContent('里重选一个服务后，可以检查结构和追问。')
     expect(screen.getByRole('link', { name: '设置 › AI 服务' })).toHaveAttribute('href', '#/settings')
     expect(screen.queryByRole('button', { name: /检查结构/u })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     // Free practice: 完成 is the default button, 再练一题 the second choice.
     expect(screen.getByRole('button', { name: '完成' })).toHaveClass('primary')
     expect(screen.getByRole('button', { name: '再练一题' })).not.toHaveClass('primary')
@@ -87,7 +88,7 @@ describe('speaking flow', () => {
     const field = screen.getByRole('textbox', { name: '陈述文字' })
     expect(field).toHaveFocus()
     expect(screen.getByRole('button', { name: '检查结构，开始追问' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '跳过分析和追问' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '直接看小结' })).toBeDisabled()
     fireEvent.change(field, { target: { value: corrected } })
     expect(screen.queryByRole('group', { name: '识别得怎么样？' })).not.toBeInTheDocument()
     expect(api.speakingApi.debate).not.toHaveBeenCalled()
@@ -134,7 +135,7 @@ describe('speaking flow', () => {
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     await screen.findByRole('heading', { name: /^今天$/ })
     expect(records.speaking).toHaveLength(1)
-    expect(records.speaking[0]).toMatchObject({ transcript: corrected, recognized: 'ok', seconds: 125, followUps: [
+    expect(records.speaking[0]).toMatchObject({ transcript: corrected, recognized: null, seconds: 125, followUps: [
       { questionFr: result.followUps[0].questionFr, answerTranscript: 'Première réponse corrigée.' },
       { questionFr: result.followUps[1].questionFr, answerTranscript: 'Deuxième réponse corrigée.' },
     ] })
@@ -150,7 +151,7 @@ describe('speaking flow', () => {
     await record('陈述')
     expect(await screen.findByRole('alert')).toHaveTextContent('还没有安装本机转写模型')
     expect(screen.getByRole('link', { name: '到设置安装转写模型' })).toHaveAttribute('href', '#/settings')
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     await screen.findByRole('heading', { name: '写与说' })
     expect(records.speaking[0]).toMatchObject({ recognized: null, structure: null, transcript: '', followUps: [] })
@@ -191,7 +192,7 @@ describe('speaking flow', () => {
     open('/speaking?mode=practice')
     fireEvent.click(await screen.findByRole('button', { name: '直接输入陈述' }))
     fireEvent.change(screen.getByRole('textbox', { name: '陈述文字' }), { target: { value: corrected } })
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     fireEvent.click(screen.getByRole('button', { name: '再练一题' }))
     await screen.findByRole('button', { name: '准备好了，开始陈述' })
     expect(records.speaking).toHaveLength(1)
@@ -293,6 +294,8 @@ describe('speaking boundary cases', () => {
     await screen.findByRole('button', { name: '停止' })
     fireEvent.click(screen.getByRole('button', { name: '停止' }))
     await screen.findByText('正在本机转写…')
+    // The status shows before the recording is ready to send: wait for the request itself.
+    await waitFor(() => expect(api.speakingApi.transcribe).toHaveBeenCalled())
     const signal = vi.mocked(api.speakingApi.transcribe).mock.calls[0][1]
     fireEvent.click(screen.getByRole('button', { name: '直接输入陈述' }))
     const field = screen.getByRole('textbox', { name: '陈述文字' })
@@ -304,27 +307,24 @@ describe('speaking boundary cases', () => {
     await analyze()
     expect(api.speakingApi.debate).toHaveBeenCalledWith(expect.any(String), expect.any(String), corrected, expect.any(AbortSignal))
   })
-  it('preserves edited text but clears an earlier recognition rating when switching to typing', async () => {
+  it('preserves edited text when switching to typing', async () => {
     open('/speaking?mode=practice'); await statement()
     fireEvent.click(screen.getByRole('button', { name: '直接输入陈述' }))
     expect(screen.getByRole('textbox', { name: '陈述文字' })).toHaveValue(corrected)
     expect(screen.queryByRole('group', { name: '识别得怎么样？' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '跳过分析和追问' }))
+    fireEvent.click(screen.getByRole('button', { name: '直接看小结' }))
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     await screen.findByRole('heading', { name: '写与说' })
     expect(records.speaking[0]).toMatchObject({ transcript: corrected, recognized: null, seconds: 0 })
   })
-  it('clears the previous recognition choice on rerecord and sends only the new corrected take', async () => {
+  it('sends only the new corrected take after a rerecord', async () => {
     open(); await statement()
     fireEvent.click(screen.getByRole('button', { name: '重录' }))
     await screen.findByRole('button', { name: '停止' }); clock += 60000
     fireEvent.click(screen.getByRole('button', { name: '停止' }))
     const field = await screen.findByRole('textbox', { name: '陈述文字' })
     await waitFor(() => expect(field).toBeEnabled())
-    expect(await screen.findByRole('button', { name: '基本对' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: '检查结构，开始追问' })).toBeDisabled()
     fireEvent.change(field, { target: { value: 'Nouvelle prise confirmée.' } })
-    fireEvent.click(screen.getByRole('button', { name: '有不少不对' }))
     await analyze()
     expect(api.speakingApi.debate).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'Nouvelle prise confirmée.', expect.any(AbortSignal))
   })
@@ -335,7 +335,6 @@ describe('speaking boundary cases', () => {
     fireEvent.click(screen.getByRole('button', { name: '检查结构，开始追问' }))
     expect(screen.getByRole('textbox', { name: '陈述文字' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '重录' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '基本对' })).toBeDisabled()
     finish(result)
     await screen.findByRole('heading', { name: '结构检查' })
   })
@@ -356,7 +355,7 @@ describe('speaking boundary cases', () => {
     expect(api.speakingApi.debate).not.toHaveBeenCalled()
     expect(api.learnApi.addSpeaking).not.toHaveBeenCalled()
   })
-  it('shows recognition history without counting unassessed recordings and includes retell rounds', async () => {
+  it('still shows recognition ratings kept from before, names nothing for a record without one, and includes retell rounds', async () => {
     const base = { kind: 'debate' as const, documentId: 's-01', transcript: '', structure: null, followUps: [], seconds: 125, at: new Date().toISOString() }
     records.speaking = [{ ...base, sessionId: 's-ok', recognized: 'ok' }, { ...base, sessionId: 's-poor', recognized: 'poor' }, { ...base, sessionId: 's-none', recognized: null }]
     records.fluency = [{ kind: 'retell', source: 'speaking', sourceId: 's-01', rounds: [240, 180, 120], sessionId: 'f-test', at: new Date().toISOString() }]
@@ -365,8 +364,8 @@ describe('speaking boundary cases', () => {
     await screen.findByText('「基本对」的比例：50%（2 次已评价）')
     // 说 lists the retells first, then the debates.
     const history = [...screen.getByRole('tabpanel').querySelectorAll<HTMLElement>('.speaking3-history')].at(-1)!
-    for (let page = 0; page < 3 && !within(history).queryByText(/2 分 05 秒 · 未评价识别/); page++) fireEvent.click(within(history).getByRole('button', { name: '下一页' }))
-    expect(screen.getByText(/2 分 05 秒 · 未评价识别/)).toBeInTheDocument()
+    for (let page = 0; page < 3 && !within(history).queryByText(/2 分 05 秒$/); page++) fireEvent.click(within(history).getByRole('button', { name: '下一页' }))
+    expect(within(history).getByText(/2 分 05 秒$/)).toBeInTheDocument()
     expect(screen.getByText(/4 分 00 秒 \/ 3 分 00 秒 \/ 2 分 00 秒/)).toBeInTheDocument()
   })
 })

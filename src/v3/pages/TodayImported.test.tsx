@@ -41,7 +41,7 @@ it('without an imported magazine the strip holds the book, the Cahiers and the r
   const magazine = vi.spyOn(importedReadingApi, 'magazineDaily').mockRejectedValue(new Error('书库里还没有整理好的杂志文章。'))
   open()
   await waitFor(() => expect(magazine).toHaveBeenCalledWith(TODAY, true))
-  expect(rows()).toEqual(['读书 · 文学', '今天的一篇 · 电影手册', '今日电台 · 盲听'])
+  expect(rows()).toEqual(['文学', '电影手册', '电台盲听'])
 })
 
 it('shows the day’s imported article under the magazine’s own title, in the place of the Cahiers', async () => {
@@ -50,7 +50,7 @@ it('shows the day’s imported article under the magazine’s own title, in the 
   const link = await screen.findByRole('link', { name: /Un article inventé/u })
   expect(link).toHaveAttribute('href', `/library/magazines/${article}`)
   expect(within(link).getByText('Revue inventée', { selector: '.v8-today-kind span' })).toBeInTheDocument()
-  expect(rows()).toEqual(['读书 · 文学', '今天的一篇 · Revue inventée', '今日电台 · 盲听'])
+  expect(rows()).toEqual(['文学', 'Revue inventée', '电台盲听'])
 })
 
 it('leaves out a magazine article the learner withdrew', async () => {
@@ -60,14 +60,14 @@ it('leaves out a magazine article the learner withdrew', async () => {
   await waitFor(() => expect(magazine).toHaveBeenCalled())
   await Promise.resolve()
   expect(screen.queryByRole('link', { name: /Un article inventé/u })).not.toBeInTheDocument()
-  expect(rows()).toEqual(['读书 · 文学', '今天的一篇 · 电影手册', '今日电台 · 盲听'])
+  expect(rows()).toEqual(['文学', '电影手册', '电台盲听'])
 })
 
 it('the book item follows the latest book read, an organised import included', () => {
   vi.spyOn(importedReadingApi, 'magazineDaily').mockRejectedValue(new Error('none'))
   setup([{ docId: novel.id, to: 10, at: '2026-10-28T12:00:00Z' }, { docId: 'daudet-chevre', to: 5, at: '2026-10-27T12:00:00Z' }], [novel])
   open()
-  const books = screen.getByRole('link', { name: /继续阅读/u })
+  const books = screen.getByRole('link', { name: /^文学/u })
   expect(books).toHaveAttribute('href', `/library/literature/${novel.id}?paragraph=9&from=today`)
   expect(within(books).getByText(/第 10 \/ 40 段/u)).toBeInTheDocument()
   expect(within(books).getAllByText(/自己导入/u).length).toBeGreaterThan(0)

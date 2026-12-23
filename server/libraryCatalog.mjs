@@ -10,7 +10,8 @@
 //   library-overrides.json  { [id]: { title?, author? } }   titles and authors edited for bundled items (and Édito)
 //   library-authors.json    { [articleId]: { author, line, at } }  bylines found by 「补全作者」
 // Covers are kept in the cache folder (libraryCovers.mjs), never in a backup.
-import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, statSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { readBodyText } from './requestBody.mjs'
@@ -34,6 +35,8 @@ const pad = (value, size) => String(value).padStart(size, '0')
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1']
 const CAHIERS = 'Cahiers du cinéma'
 const PAUSED = '正在导出备份或从备份恢复，书库暂时不能改动，请稍候。'
+/** How long the covers of one shelf share a reading of the catalogue (recentGather). */
+const RECENT_MS = 2000
 
 // ---- Titles of imported issues and books (§2) -----------------------------------------------------------
 
@@ -179,21 +182,30 @@ const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
  * Mac; the catalogue then leaves that kind out.
  */
 export function defaultSources() {
+  let cahiersMemo
   return {
     /**
      * Issues in index order: { id, title, number, pageCount, month (yyyymm or 0), path?, articles: [{ …index article, texts }],
      * pageTexts: [{ page, text }] (each indexed page once, in page order: the masthead fallback) }.
+     * The same array again means nothing in it changed: the catalogue keeps what it worked out from it (bundledIssues).
      */
     async cahiers() {
       const library = await import('./private-library.mjs')
       const { issueSortKey } = await import('./cahiersIndex.mjs')
-      return library.cahiersIndex().issues.map((issue) => {
+      // The same array while the reading index files and the issues' PDFs on this Mac are unchanged, so the
+      // catalogue can keep what it worked out from them (bundledIssues); a refresh, or a PDF that comes or goes, reads it again.
+      const indexes = library.cahiersArticlePaths().filter((path) => existsSync(path))
+      const key = indexes.map((path) => { const info = statSync(path); return `${path}:${info.size}:${info.mtimeMs}` }).join('|')
+      if (key && cahiersMemo?.key === key && cahiersMemo.rows.every((row) => library.cahiersArchiveIssue(row.id)?.path === row.path)) return cahiersMemo.rows
+      const rows = library.cahiersIndex().issues.map((issue) => {
         const raw = library.cahiersArchiveIssue(issue.id)
         const spreads = new Map((raw?.articles ?? []).map((article) => [article.id, (article.spreads ?? []).map((spread) => spread.text)]))
         const authors = new Map((raw?.articles ?? []).map((article) => [article.id, library.cahiersIndexAuthor(article)]))
         return { id: issue.id, title: issue.title, number: issue.number ?? '', pageCount: issue.pageCount, path: raw?.path, month: raw?.fileName ? issueSortKey(raw.fileName) : 0,
           articles: issue.articles.map((article) => ({ ...article, rawAuthor: authors.get(article.id), texts: spreads.get(article.id) ?? [] })), pageTexts: indexPageTexts(raw) }
       })
+      cahiersMemo = key ? { key, rows } : undefined
+      return rows
     },
     async literature() {
       const root = new URL('../content/literature/', import.meta.url)
@@ -317,7 +329,7 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
       const rule = indexed ? undefined : bylineFromLines(lines, { accept: (name) => knownPerson(name, known) })
       const found = indexed ? { author: indexed, authorSource: 'index' } : rule ? { author: rule.author, authorSource: 'rule' }
         : filled ? { author: filled, authorSource: 'model' } : { author: '', authorSource: undefined }
-      return { id: article.id, title: clean(article.title), section: clean(article.section ?? ''), level: article.level ?? '', pages: article.pages, readMinutes: article.readMinutes, lines, ...found }
+      return { id: article.id, title: clean(article.title), section: clean(article.section ?? ''), level: article.level ?? '', pages: article.pages, readMinutes: article.wordCount === 0 ? 0 : article.readMinutes, lines, ...found }
     })
   }
 
@@ -330,19 +342,30 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
   }
   // The people an issue's masthead lists (comité de rédaction, « Ont collaboré à ce numéro »): from the PDF's pages, and
   // from the index page texts when the PDF has no text layer. A PDF that cannot be read gives the index's people only.
-  const mastheadOf = async (issue) => {
-    const texts = issue.path ? await edgeTexts({ path: issue.path }).catch(() => []) : []
+  const mastheadOf = async (issue, onUnread) => {
+    const texts = issue.path ? await edgeTexts({ path: issue.path }).catch(() => { onUnread?.(); return [] }) : []
     return mastheadPeople([...texts, ...(issue.pageTexts ?? []).map((page) => page.text)].join('\n'))
   }
 
+  // (12-14) Working out the bylines of every bundled article took about 0.25 s of each catalogue read and of each
+  // cover asked for. Kept while the source hands back the same issues (defaultSources keeps them while the index
+  // and the PDFs are unchanged), the PDFs keep their size and change time, and 补全作者's results are the same.
+  let bundledMemo
   async function bundledIssues(stored) {
     const issues = await settle(() => sources.cahiers(), [])
+    const prints = await Promise.all(issues.map((issue) => (issue.path ? fileFingerprint(issue.path).catch(() => 'missing') : '')))
+    const key = JSON.stringify([stored, prints])
+    if (bundledMemo?.issues === issues && bundledMemo.key === key) return bundledMemo.value
     // The index authors that are only a name, and every name on a masthead (12-06 复验: new writers were refused).
     const names = issues.flatMap((issue) => issue.articles.map((article) => indexAuthor(article.author)))
     const listed = []
-    for (let at = 0; at < issues.length; at += 4) listed.push(...await Promise.all(issues.slice(at, at + 4).map((issue) => mastheadOf(issue).catch(() => []))))
+    let unread = false
+    for (let at = 0; at < issues.length; at += 4) listed.push(...await Promise.all(issues.slice(at, at + 4).map((issue) => mastheadOf(issue, () => { unread = true }).catch(() => { unread = true; return [] }))))
     const known = knownPeople([...names, ...listed.flat()])
-    return { known, issues: await Promise.all(issues.map(async (issue, position) => ({ ...issue, position, articles: await issueArticles(issue, stored, known) }))) }
+    const value = { known, issues: await Promise.all(issues.map(async (issue, position) => ({ ...issue, position, articles: await issueArticles(issue, stored, known) }))) }
+    // A masthead that could not be read this time is tried again on the next read.
+    bundledMemo = unread ? undefined : { issues, key, value }
+    return value
   }
 
   /** Imported books: summary, record and (when organised) the AI result. */
@@ -486,6 +509,23 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
     return { entry, stored }
   }
 
+  // A shelf asks for dozens of covers at once: they share one reading of the catalogue (in flight, or finished
+  // less than RECENT_MS ago) instead of one each. Only covers use it; an id it does not know is looked up afresh
+  // (a book imported a moment ago), and an edit made here drops it.
+  let recent
+  function recentGather() {
+    if (recent && (recent.pending || Date.now() - recent.at < RECENT_MS)) return recent.promise
+    const entry = { pending: true, at: 0 }
+    entry.promise = gather().then((value) => { entry.pending = false; entry.at = Date.now(); return value },
+      (error) => { if (recent === entry) recent = undefined; throw error })
+    recent = entry
+    return entry.promise
+  }
+  async function findForCover(id) {
+    const entry = (await recentGather()).entries.find((candidate) => candidate.item.id === id)
+    return entry ? { entry } : find(id)
+  }
+
   // ---- Contents (§1 GET /:id) ----
 
   function magazineContents(articles) {
@@ -560,7 +600,7 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
 
   async function cover(id) {
     if (!covers) return undefined
-    const { entry } = await find(id)
+    const { entry } = await findForCover(id)
     if (entry.doc) return undefined
     if (entry.imported) {
       const kept = await covers.any(id)
@@ -627,6 +667,7 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
         return rest
       }))
     }
+    recent = undefined
     return { item: (await find(id)).entry.item }
   }
 
@@ -768,6 +809,14 @@ export function createLibraryCatalog({ learnDirectory, books, covers, sources = 
 
 // ---- Routes ------------------------------------------------------------------------------------------------
 
+/** A cover's validator: from its bytes, so it changes exactly when the JPEG does. */
+export const coverEtag = (jpeg) => `"${createHash('sha1').update(jpeg).digest('base64url').slice(0, 22)}"`
+/** If-None-Match as browsers send it: one tag, a list, weak tags or `*`. */
+export function etagMatches(header, etag) {
+  if (typeof header !== 'string' || !header.trim()) return false
+  return header.split(',').some((tag) => { const value = tag.trim().replace(/^W\//u, ''); return value === '*' || value === etag })
+}
+
 const jsonRequest = (request) => /^application\/json(?:\s*;|$)/iu.test(String(request.headers['content-type'] ?? '').trim())
 function send(response, status, payload) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -805,7 +854,12 @@ export function createLibraryCatalogRoutes(catalog) {
       if (action === 'cover' && request.method === 'GET') {
         const jpeg = await catalog.cover(id)
         if (!jpeg) { send(response, 404, { error: '这一项没有封面。' }); return true }
-        response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': jpeg.length, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' })
+        // (12-14) Revalidated on each use (a cover made again from a changed source shows at once), but by its
+        // ETag: a cover the page already has costs a 304 and no body.
+        const etag = coverEtag(jpeg)
+        const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, 'X-Content-Type-Options': 'nosniff' }
+        if (etagMatches(request.headers['if-none-match'], etag)) { response.writeHead(304, headers); response.end(); return true }
+        response.writeHead(200, { ...headers, 'Content-Type': 'image/jpeg', 'Content-Length': jpeg.length })
         response.end(jpeg); return true
       }
       if (action === 'authors' && request.method === 'GET') { send(response, 200, await catalog.authorsPreview(id)); return true }

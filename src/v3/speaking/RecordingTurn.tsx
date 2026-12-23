@@ -21,7 +21,6 @@ function TypedTurn({ transcript, onTranscript, label, disabled }: RecordingTurnP
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { input.current?.focus() }, [])
   return <div className="speaking3-turn">
-    <p className="note3">直接输入文字，不做语音识别评价。</p>
     <label className="writing3-label" htmlFor="speaking-transcript">{label}文字</label>
     <textarea id="speaking-transcript" ref={input} lang="fr" value={transcript} maxLength={6000} disabled={disabled} onChange={(event) => onTranscript(event.target.value)} />
   </div>
@@ -63,7 +62,7 @@ function RecordedTurn({ maximum, target, take, onTake, transcript, onTranscript,
     return () => controller.abort()
   }, [take, attempt])
   return <div className="speaking3-turn">
-    <p className="note3">{target ? `目标 ${clockLabel(target)} · ` : ''}最长 {clockLabel(maximum)}，到时自动停止。录音只在本次练习中保留。</p>
+    <p className="note3">{target ? `目标 ${clockLabel(target)} · ` : ''}最长 {clockLabel(maximum)} · 录音离开本页即删</p>
     {timer.running && <p role="timer" aria-label={`${label}录音用时`} className="speaking3-clock">{clockLabel(Math.floor(timer.seconds))}</p>}
     <p className="row3">
       {timer.running ? <button ref={stopButton} type="button" className={`btn3${primaryAction ? ' primary' : ''}`} onClick={() => void timer.stop()}>停止</button>
@@ -75,7 +74,7 @@ function RecordedTurn({ maximum, target, take, onTake, transcript, onTranscript,
       : timer.error}{microphoneHint}</p>}
     {take?.audio && !timer.running && <>
       <AudioPlayback blob={take.audio.playback} label={`回放${label}`} />
-      <p className="note3" role="status">{transcribing ? '正在本机转写…' : transcriptHelp ?? '可以改正识别错误；后面的分析使用你确认的文字。'}</p>
+      <p className="note3" role="status">{transcribing ? '正在本机转写…' : transcriptHelp ?? '本机转写，可以改错'}</p>
       {error && <div className="error3" role="alert"><p>{error}</p><p className="row3"><button type="button" className="btn3" disabled={disabled || transcribing} onClick={() => { setError(undefined); setAttempt((value) => value + 1) }}>重试转写</button>{modelHint && <SettingsLink className="btn3">到设置安装转写模型</SettingsLink>}</p></div>}
       <label className="writing3-label" htmlFor="speaking-transcript">{label}文字</label>
       <textarea id="speaking-transcript" ref={input} lang="fr" value={transcript} maxLength={6000} disabled={disabled || transcribing} onChange={(event) => onTranscript(event.target.value)}

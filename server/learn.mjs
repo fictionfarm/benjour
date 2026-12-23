@@ -321,13 +321,31 @@ export function validateSpeaking(payload) {
   if (!payload || payload.kind !== 'debate' || !['ok', 'poor', null].includes(payload.recognized)) throw new LearnError('答辩记录无效。')
   const documentId = text(payload.documentId, '材料编号', 80)
   const sessionId = text(payload.sessionId, '练习编号', 80)
-  const transcript = text(payload.transcript, '陈述', 6000)
+  // A debate held with the live examiner (口语考官 = Google) keeps both sides of the conversation as its transcript,
+  // so it may be longer, and its time is the whole conversation (src/v3/pages/Speaking.tsx).
+  if (payload.live !== undefined && payload.live !== true) throw new LearnError('答辩记录无效。')
+  const live = payload.live === true
+  const transcript = text(payload.transcript, '陈述', live ? 40_000 : 6000)
   if (!documentId.trim() || !sessionId.trim()) throw new LearnError('答辩编号无效。')
   if (payload.structure !== null && !validDebateStructure(payload.structure)) throw new LearnError('答辩结构无效。')
   let audioAnalysis
   if (payload.audioAnalysis !== undefined) {
     if (!validAudioAnalysis(payload.audioAnalysis)) throw new LearnError('陈述录音分析无效。')
     audioAnalysis = copyAudioAnalysis(payload.audioAnalysis)
+  }
+  // The examiner's mark of a live debate (server/speakingLive.mjs, speakingLiveScore): kept as it was given, never recomputed.
+  let score
+  if (payload.score !== undefined) {
+    const value = payload.score, half = (n) => Number.isFinite(n) && n >= 0 && Number.isInteger(n * 2)
+    const line = (s, max) => typeof s === 'string' && s.trim() && s.length <= max
+    if (!live || !value || typeof value !== 'object' || !['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(value.level) || !line(value.model, 120) || !line(value.adviceZh, 12000)
+      || !Array.isArray(value.criteria) || !value.criteria.length || value.criteria.length > 40
+      || !value.criteria.every((c) => c && line(c.nameFr, 300) && line(c.nameZh, 300) && line(c.reasonZh, 12000) && half(c.maxPoints) && c.maxPoints > 0 && half(c.points) && c.points <= c.maxPoints)
+      || (value.heard !== undefined && typeof value.heard !== 'boolean')
+      || value.maxPoints !== value.criteria.reduce((sum, c) => sum + c.maxPoints, 0) || value.points !== value.criteria.reduce((sum, c) => sum + c.points, 0)) throw new LearnError('答辩评分无效。')
+    score = { level: value.level, points: value.points, maxPoints: value.maxPoints, model: value.model, adviceZh: value.adviceZh,
+      ...(value.heard === undefined ? {} : { heard: value.heard }),
+      criteria: value.criteria.map((c) => ({ nameFr: c.nameFr, nameZh: c.nameZh, maxPoints: c.maxPoints, points: c.points, reasonZh: c.reasonZh })) }
   }
   if (!Array.isArray(payload.followUps) || payload.followUps.length > 2) throw new LearnError('答辩追问无效。')
   const followUps = payload.followUps.map((item) => {
@@ -340,9 +358,9 @@ export function validateSpeaking(payload) {
     }
     return { questionFr, answerTranscript: text(item.answerTranscript, '回答', 6000), ...(followUpAnalysis !== undefined ? { audioAnalysis: followUpAnalysis } : {}) }
   })
-  return { ...learningContext(payload), kind: 'debate', documentId, seconds: number(payload.seconds, '陈述用时', 0, 240), transcript,
+  return { ...learningContext(payload), kind: 'debate', documentId, seconds: number(payload.seconds, '陈述用时', 0, live ? 3600 : 240), transcript, ...(live ? { live } : {}),
     recognized: payload.recognized, structure: payload.structure === null ? null : copyDebateStructure(payload.structure),
-    ...(audioAnalysis !== undefined ? { audioAnalysis } : {}), followUps, sessionId }
+    ...(audioAnalysis !== undefined ? { audioAnalysis } : {}), ...(score ? { score } : {}), followUps, sessionId }
 }
 
 export function createLearnStore(directory = learnDirectory(), { now = () => new Date() } = {}) {
@@ -459,7 +477,17 @@ export function createLearnStore(directory = learnDirectory(), { now = () => new
       // Audio analysis run after a reread rep was saved is an append-only attachment.
       // It never rewrites old fluency rows or changes their practice timestamp.
       for (const patch of await readLines(paths.fluencyAudioAnalyses)) {
-        if (typeof patch?.sessionId !== 'string' || !Number.isInteger(patch?.rep) || !validAudioAnalysis(patch?.audioAnalysis)) continue
+        if (typeof patch?.sessionId !== 'string' || !validAudioAnalysis(patch?.audioAnalysis)) continue
+        // 跟读 is analysed on the summary page, after its record was saved: one attachment per sentence, the last one wins.
+        if (Number.isInteger(patch.sentenceIndex)) {
+          const shadow = fluency.find((record) => record.kind === 'shadow' && record.sessionId === patch.sessionId)
+          if (shadow && patch.sentenceIndex >= 0 && patch.sentenceIndex < shadow.sentences) {
+            shadow.audioAnalyses = [...(shadow.audioAnalyses ?? []).filter((entry) => entry.sentenceIndex !== patch.sentenceIndex),
+              { sentenceIndex: patch.sentenceIndex, analysis: copyAudioAnalysis(patch.audioAnalysis) }].sort((a, b) => a.sentenceIndex - b.sentenceIndex)
+          }
+          continue
+        }
+        if (!Number.isInteger(patch.rep)) continue
         const row = fluency.find((record) => record.kind === 'reread' && record.sessionId === patch.sessionId && record.rep === patch.rep)
         if (row) row.audioAnalysis = copyAudioAnalysis(patch.audioAnalysis)
       }
@@ -551,6 +579,19 @@ export function createLearnStore(directory = learnDirectory(), { now = () => new
       await ready()
       await appendFile(paths.fluencyAudioAnalyses, `${JSON.stringify({ sessionId: id, rep: repNumber, audioAnalysis })}\n`)
       return { ...validateFluency(record), at: record.at, ...sentAs(record), audioAnalysis }
+    },
+    async attachShadowAudioAnalysis(sessionId, sentenceIndex, analysis) {
+      const id = text(sessionId, '练习编号', 80)
+      if (!id.trim()) throw new LearnError('练习编号无效。')
+      if (!validAudioAnalysis(analysis)) throw new LearnError('录音分析结果无效。')
+      const record = (await readLines(paths.fluency)).find((row) => row?.kind === 'shadow' && row.sessionId === id)
+      if (!record) throw new LearnError('跟读记录不存在，无法保存录音分析。', 404)
+      const clean = validateFluency(record)
+      const index = number(sentenceIndex, '句子序号', 0, clean.sentences - 1, true)
+      const audioAnalysis = copyAudioAnalysis(analysis)
+      await ready()
+      await appendFile(paths.fluencyAudioAnalyses, `${JSON.stringify({ sessionId: id, sentenceIndex: index, audioAnalysis })}\n`)
+      return (await this.records()).fluency.find((row) => row.kind === 'shadow' && row.sessionId === id)
     },
     async addFluency(payload) {
       const clientId = clientIdOf(payload)
@@ -656,7 +697,7 @@ export function createLearnStore(directory = learnDirectory(), { now = () => new
       next.generationService = payload.generationService
     }
     // 设置 › 语音与朗读: this Mac or Google for the learner's own recordings and for clicked read-aloud (voicePreferences.mjs).
-    for (const [field, label] of [['transcriptionService', '语音转写'], ['speechService', '法语朗读']]) {
+    for (const [field, label] of [['transcriptionService', '语音转写'], ['speechService', '法语朗读'], ['oralExaminerService', '口语考官']]) {
       if (payload[field] === undefined) continue
       if (!isVoiceService(payload[field])) throw new LearnError(`${label}的服务无效，请在设置中重新选择。`)
       next[field] = payload[field]

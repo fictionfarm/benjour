@@ -75,7 +75,7 @@ for (const [code, name] of [['co', '听力'], ['ce', '阅读']] as const) {
     await page.getByRole('button', { name: '放大原页' }).click()
     await page.getByLabel('原页图片，可滚动查看').focus(); await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: '放大原页' })).toHaveAttribute('aria-pressed', 'false')
-    await page.getByRole('checkbox', { name: '显示计时（到时不强制交卷）' }).check()
+    await page.getByRole('checkbox', { name: '显示计时' }).check()
     await page.getByRole('button', { name: '开始答题', exact: true }).focus(); await page.keyboard.press('Enter')
     // The preview already has a heading called 答题卡. Wait for the started form
     // and its focus handoff before touching the player, which reloads on start.
@@ -148,7 +148,7 @@ test('阶段 6a 样题：写作口语保留原页与评分表并开放分项入�
 test('阶段 6a 样题：计时到期仅提示，不强制交卷', async ({ page }) => {
   await page.clock.install()
   await page.goto(`/#/exams/${id}/ce`)
-  await page.getByRole('checkbox', { name: '显示计时（到时不强制交卷）' }).check()
+  await page.getByRole('checkbox', { name: '显示计时' }).check()
   await page.getByRole('button', { name: '开始答题', exact: true }).click()
   await expect(page.getByRole('heading', { name: '答题卡', exact: true })).toBeVisible()
   // The fixture states an A1-plausible 30 minutes; the importer drops implausible durations.

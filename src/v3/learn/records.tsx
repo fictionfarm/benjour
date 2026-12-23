@@ -143,6 +143,13 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     if (record.activityId) await syncMainline()
   }, [outbox, track, syncMainline])
 
+  const attachShadowAudioAnalysis = useCallback(async (sessionId: string, sentenceIndex: number, analysis: AudioAnalysis) => {
+    const updated = await track(learnApi.attachShadowAudioAnalysis(sessionId, sentenceIndex, analysis))
+    setRecords((current) => current && {
+      ...current,
+      fluency: current.fluency.map((row) => row.kind === 'shadow' && row.sessionId === sessionId ? updated : row),
+    })
+  }, [track])
   const attachFluencyAudioAnalysis = useCallback(async (sessionId: string, rep: number, analysis: AudioAnalysis) => {
     const updated = await track(learnApi.attachFluencyAudioAnalysis(sessionId, rep, analysis))
     setRecords((current) => current && {
@@ -227,7 +234,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     return [...prepared, ...results].every((result) => result.status === 'fulfilled') && outbox.size === 0 && !syncFailed.current
   }, [outbox, syncMainline])
 
-  const value = useMemo(() => ({ records, error, recordMaterialAttempt, recordAttempt, recordFluency, attachFluencyAudioAnalysis, recordReading, recordListening, recordWriting, recordSpeaking, flagItem, saveSettings, flush, registerBeforeFlush, readingSaveError, retryReading, reload, addMainlineEvent, mainlineSaveError, syncMainline, unsavedRecords: (outboxState?.waiting ?? 0) + (outboxState?.stuck ?? 0), outboxState, retryRecords, discardRejectedRecords, holdRecordQueue }),
-    [records, error, recordMaterialAttempt, recordAttempt, recordFluency, attachFluencyAudioAnalysis, recordReading, recordListening, recordWriting, recordSpeaking, flagItem, saveSettings, flush, registerBeforeFlush, readingSaveError, retryReading, reload, addMainlineEvent, mainlineSaveError, syncMainline, outboxState, retryRecords, discardRejectedRecords, holdRecordQueue])
+  const value = useMemo(() => ({ records, error, recordMaterialAttempt, recordAttempt, recordFluency, attachFluencyAudioAnalysis, attachShadowAudioAnalysis, recordReading, recordListening, recordWriting, recordSpeaking, flagItem, saveSettings, flush, registerBeforeFlush, readingSaveError, retryReading, reload, addMainlineEvent, mainlineSaveError, syncMainline, unsavedRecords: (outboxState?.waiting ?? 0) + (outboxState?.stuck ?? 0), outboxState, retryRecords, discardRejectedRecords, holdRecordQueue }),
+    [records, error, recordMaterialAttempt, recordAttempt, recordFluency, attachFluencyAudioAnalysis, attachShadowAudioAnalysis, recordReading, recordListening, recordWriting, recordSpeaking, flagItem, saveSettings, flush, registerBeforeFlush, readingSaveError, retryReading, reload, addMainlineEvent, mainlineSaveError, syncMainline, outboxState, retryRecords, discardRejectedRecords, holdRecordQueue])
   return <RecordsContext.Provider value={value}>{children}</RecordsContext.Provider>
 }

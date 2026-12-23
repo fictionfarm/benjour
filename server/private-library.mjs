@@ -406,6 +406,8 @@ function findCahiersHeading(text, keys, author) {
  */
 export function relocateCahiersHeading(article) {
   const title = String(article?.title ?? '').trim()
+  // An index cut by the contents page already holds the review's headline (cahiers-segment.mjs); its text has no heading in it.
+  if (title && typeof article?.headline === 'string' && article.headline.trim() && !article.film) return { ...article, title: article.headline.trim(), film: title }
   // Interviews close on « Entretien réalisé par … » and photo captions; their heading is already right.
   if (!title || title.includes(' · ') || /\bEntretien avec\b/iu.test(title) || !Array.isArray(article.spreads)) return article
   const words = title.split(/\s+/u)
@@ -590,6 +592,30 @@ export async function cahiersArticleSource(id) {
   throw new Error('没有找到这篇电影手册文章。')
 }
 
+/**
+ * An article of an issue cut by its contents page: the index already holds its title, its author and each
+ * story of its pages with what it is, so nothing is taken from the neighbours or guessed from the layout
+ * again. Only the text layer's own damage (lost ligatures, words split in two) is repaired.
+ */
+async function sommaireArticle(id, indexed, printedLetters = false) {
+  const pages = indexed.spreads.map((spread) => spread.blocks ?? (spread.text ? [{ type: 'text', text: spread.text }] : []))
+  const flat = pages.flat()
+  const texts = flat.map((block) => readerText(block.text, { printedLetters }))
+  // Letters and spaces read from the glyphs need no repair, and a guess could only spoil a right word.
+  const mended = printedLetters ? texts : (await repairedArticleTexts(id, texts)).map((text) => rejoinShortSplits(rejoinSplitCapitals(text, attestedWord), attestedWord, commonerThan))
+  let at = 0
+  const withHeadings = indexed.kind === 'rubrique'
+  const inText = (block) => block.type === 'text' || block.type === 'question' || (withHeadings && block.type === 'heading')
+  const spreads = indexed.spreads.map((spread, index) => {
+    const blocks = pages[index].map((block) => ({ type: block.type, text: mended[at++] })).filter((block) => block.text)
+    const text = blocks.filter(inText).map((block) => block.text).join('\n')
+    return { ...spread, text, ...(spread.blocks ? { blocks } : {}) }
+  })
+  const article = { ...indexed, spreads }
+  // A review is listed under its film; on the page it carries a headline of its own.
+  return article.headline && !article.film ? { ...article, title: article.headline, film: article.title } : article
+}
+
 /** The article for reading: indexed reading order with the text-layer repairs applied. */
 export async function cahiersArticle(id) {
   if (!/^article-[a-f0-9]{14}$/.test(id)) throw new Error('电影手册文章编号无效。')
@@ -602,6 +628,14 @@ export async function cahiersArticle(id) {
       continue
     }
     const indexedArticle = normalizeCahiersArticle(issue.articles[localIndex])
+    if (issue.segmentation === 'sommaire') {
+      return {
+        issue: { id: issue.id, title: issue.title, number: issue.number, documentId: issue.id, ...(issue.textSource === 'ocr' ? { textSource: 'ocr' } : {}) },
+        article: await sommaireArticle(id, issue.articles[localIndex], Boolean(issue.printedLetters)),
+        originalUrl: `/api/library/private/document?id=${encodeURIComponent(issue.id)}`,
+        sequence: { index: offset + localIndex + 1, total: archive.counts.articles },
+      }
+    }
     let article = indexedArticle
     try {
       const path = indexedIssuePath(issue)
@@ -676,7 +710,9 @@ export async function dailyCahiersArticle(date, decisions = []) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('每日阅读日期无效。')
   const archive = articleArchive()
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
-  const all = archive.issues.filter((issue) => !materialWithdrawn(decisions, 'magazine', issue.id)).flatMap((issue) => issue.articles).filter((article) => !materialWithdrawn(decisions, 'magazine', article.id))
+  // An index cut by the contents page says what each piece is; rankings and picture pages are not a day's reading.
+  const readable = (article) => !['list', 'visual'].includes(article.kind)
+  const all = archive.issues.filter((issue) => !materialWithdrawn(decisions, 'magazine', issue.id)).flatMap((issue) => issue.articles).filter((article) => readable(article) && !materialWithdrawn(decisions, 'magazine', article.id))
   if (!all.length) throw new Error('暂时没有推荐文章，可从书架手动打开。')
   // A daily read fits a 15–35 minute day: prefer pieces of roughly 3–8 minutes.
   // Editorials and reviews are continuous prose; news briefs mix captions and listings into the text.
@@ -684,7 +720,7 @@ export async function dailyCahiersArticle(date, decisions = []) {
     || (!article.section && / de [A-ZÀ-Ý]/u.test(article.title))
   // Scanned issues are read by OCR and carry more errors; the daily read comes from issues with a text layer.
   const scanned = new Set(archive.issues.filter((issue) => issue.textSource === 'ocr').flatMap((issue) => issue.articles.map((article) => article.id)))
-  const fitting = all.filter((article) => article.wordCount >= 400 && article.wordCount <= 1500 && prose(article) && !scanned.has(article.id))
+  const fitting = all.filter((article) => article.wordCount >= 400 && article.wordCount <= 1500 && prose(article) && (article.kind ?? 'article') === 'article' && !scanned.has(article.id))
   // The first thing seen should read cleanly: it opens on a sentence (no running head or another
   // article's tail) and closes on the end mark ■, so its page range in the index is right.
   const complete = fitting.filter((article) => {

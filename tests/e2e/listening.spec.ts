@@ -69,7 +69,8 @@ async function mockServices(page: Page) {
   await page.route('**/api/learn/records', (route) => route.fulfill({ json: state }))
   await page.route('**/api/listening/next**', async (route) => {
     const source = new URL(route.request().url()).searchParams.get('source') ?? 'daily'
-    calls.selections.push(source)
+    // A look at what would play (preview=1: 每日盲听's panel, 先只听) chooses nothing and is not a selection.
+    if (new URL(route.request().url()).searchParams.get('preview') !== '1') calls.selections.push(source)
     if (new URL(route.request().url()).searchParams.has('activity')) {
       const material = source === 'rfi-journal-facile' ? exam : short
       const records = state as unknown as LearnRecords

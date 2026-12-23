@@ -28,7 +28,8 @@ function setup({ provider, settings = { generationService: 'deepseek' }, generat
   // A book with no page to show (audio only, or HTML pages) carries its cover beside the manifest.
   mkdirSync(join(assets, 'none-1'), { recursive: true }); writeFileSync(join(assets, 'none-1', 'cover.jpg'), 'jpg inventé')
   const sources = {
-    cahiers: async () => issues ?? [
+    // A new array each time, as defaultSources gives once the index changed: the catalogue keeps what it worked out from the same array.
+    cahiers: async () => (issues ? structuredClone(issues) : null) ?? [
       { id: BUNDLED_NOV, title: 'Cahiers du cinéma · Novembre 2026', number: '836', pageCount: 100, month: 202611, path: issuePdf, articles: [
         // The local rules read Jean Dupont here; the index names him in October, so he is someone it knows (认人).
         article('article-00000000000001', { section: 'Éditorial', texts: ['Par Jean Dupont\nLe cinéma revient.'] }),
@@ -439,6 +440,69 @@ describe('covers', () => {
   })
 })
 
+describe('reading the catalogue again (12-14)', () => {
+  it('keeps the bylines worked out from the same issues; 补全作者 results, a changed PDF, new issues or an unread masthead work them out again', async () => {
+    const root = temp(), learn = join(root, 'learn'), pdf = join(root, 'revue.pdf')
+    mkdirSync(learn); writeFileSync(pdf, 'pdf inventé')
+    // Counts each time the catalogue works the articles out (it reads `articles` only then).
+    let workedOut = 0
+    const issueWith = (path) => {
+      const articles = [article('article-00000000000001', { texts: ['Par Jean Dupont\nLe cinéma revient.'] }), article('article-00000000000002', { author: 'Jean Dupont' })]
+      const issue = { id: BUNDLED_NOV, title: 'T', number: '836', month: 202611, path, pageTexts: [] }
+      Object.defineProperty(issue, 'articles', { enumerable: true, get() { workedOut++; return articles } })
+      return issue
+    }
+    let issues = [issueWith(pdf)], unreadable = false
+    const render = { firstPage: async () => Buffer.from('png'), jpeg: async (bytes) => bytes,
+      edgeTexts: async () => { if (unreadable) throw new Error('illisible'); return ['Revue'] } }
+    const catalog = createLibraryCatalog({ learnDirectory: () => learn, render,
+      sources: { cahiers: async () => issues, literature: async () => [], textbooks: async () => [], edito: async () => [], credits: async () => ({}) } })
+    const authors = async () => (await catalog.detail(BUNDLED_NOV)).contents.sections[0].articles.map((entry) => entry.author)
+    expect(await authors()).toEqual(['Jean Dupont', 'Jean Dupont'])
+    const once = workedOut
+    expect(once).toBeGreaterThan(0)
+    await catalog.list(); await catalog.list()
+    expect(workedOut).toBe(once)
+    // 补全作者's results are part of what the articles are worked out from.
+    writeFileSync(join(learn, 'library-authors.json'), JSON.stringify({ 'article-00000000000003': { author: 'Léa Songe', line: 'x', at: '2026-12-14T08:00:00Z' } }))
+    await catalog.list()
+    expect(workedOut).toBeGreaterThan(once)
+    let before = workedOut
+    await catalog.list()
+    expect(workedOut).toBe(before)
+    utimesSync(pdf, new Date('2026-01-01'), new Date('2026-01-02'))
+    await catalog.list()
+    expect(workedOut).toBeGreaterThan(before)
+    before = workedOut
+    issues = [issueWith(pdf)]
+    await catalog.list()
+    expect(workedOut).toBeGreaterThan(before)
+    // A masthead that could not be read is not kept: the next read tries again.
+    issues = [issueWith(join(root, 'autre.pdf'))]; writeFileSync(join(root, 'autre.pdf'), 'pdf inventé'); unreadable = true
+    await catalog.list()
+    before = workedOut
+    await catalog.list()
+    expect(workedOut).toBeGreaterThan(before)
+  })
+  it('lets the covers of one shelf share a reading of the catalogue, and still finds a book added since', async () => {
+    const { catalog, books } = setup()
+    const spy = vi.spyOn(books, 'list')
+    const jpegs = await Promise.all([BUNDLED_NOV, 'textbook-latelier-b1', 'textbook-latelier-a1-cahier', 'edito-student', BUNDLED_NOV].map((id) => catalog.cover(id)))
+    expect(jpegs.every(Boolean)).toBe(true)
+    expect(spy).toHaveBeenCalledTimes(1)
+    await catalog.cover('textbook-latelier-b1')
+    expect(spy).toHaveBeenCalledTimes(1)
+    // Not in the shared reading: looked up afresh (a 404 only once that also does not know it).
+    await expect(catalog.cover('book-00000000000000ab')).rejects.toMatchObject({ statusCode: 404 })
+    expect(spy).toHaveBeenCalledTimes(2)
+    // An edit made here drops the shared reading.
+    await catalog.update('literature-conte-zola', { title: 'Autre titre' })
+    const calls = spy.mock.calls.length
+    await catalog.cover(BUNDLED_NOV)
+    expect(spy.mock.calls.length).toBe(calls + 1)
+  })
+})
+
 describe('电影手册 issues and routes', () => {
   it('lists bundled issues first and organised imports by month, one per issue number', async () => {
     const { catalog, books } = setup()
@@ -465,6 +529,12 @@ describe('电影手册 issues and routes', () => {
       expect((await (await fetch(`${base}/api/library/catalog`)).json()).items.length).toBe(8)
       const cover = await fetch(`${base}/api/library/catalog/${BUNDLED_NOV}/cover`)
       expect([cover.status, cover.headers.get('content-type'), cover.headers.get('cache-control')]).toEqual([200, 'image/jpeg', 'private, no-cache'])
+      // (12-14) A cover the page already has comes back as a 304 without its bytes.
+      const etag = cover.headers.get('etag')
+      expect(etag).toMatch(/^"[\w-]{22}"$/u)
+      const again = await fetch(`${base}/api/library/catalog/${BUNDLED_NOV}/cover`, { headers: { 'If-None-Match': `"autre", W/${etag}` } })
+      expect([again.status, again.headers.get('etag'), again.headers.get('cache-control'), (await again.arrayBuffer()).byteLength]).toEqual([304, etag, 'private, no-cache', 0])
+      expect((await fetch(`${base}/api/library/catalog/${BUNDLED_NOV}/cover`, { headers: { 'If-None-Match': '"autre"' } })).status).toBe(200)
       expect((await fetch(`${base}/api/library/catalog/literature-conte-zola/cover`)).status).toBe(404)
       expect((await fetch(`${base}/api/library/catalog/nope-1`)).status).toBe(404)
       const patched = await fetch(`${base}/api/library/catalog/literature-conte-zola`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ author: 'Quelqu’un Autre' }) })

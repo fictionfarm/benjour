@@ -37,7 +37,9 @@ export async function deepSeekKeyRoute({ pathname, method, body, contentType }, 
     }
   }
   if (method === 'POST') {
-    const key = typeof (await body())?.key === 'string' ? (await body()).key.trim() : ''
+    // Read once: the request stream is spent after the first read, and a second one answers {}.
+    const rawKey = (await body())?.key
+    const key = typeof rawKey === 'string' ? rawKey.trim() : ''
     if (!KEY_PATTERN.test(key)) return { status: 400, payload: { error: '这不像 DeepSeek API 密钥，请从 DeepSeek 开放平台重新复制。' } }
     try { await (deps.save ?? saveDeepSeekKey)(key) } catch { return { status: 500, payload: { error: '没有把 DeepSeek 密钥保存到钥匙串，请重试。' } } }
     return { status: 200, payload: await state() }

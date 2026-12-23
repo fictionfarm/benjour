@@ -38,7 +38,9 @@ export function splitMessages(messages = []) {
   const text = (content) => typeof content === 'string' ? content : JSON.stringify(content)
   return {
     system: messages.filter((message) => message.role === 'system').map((message) => text(message.content)).join('\n\n'),
-    turns: messages.filter((message) => message.role === 'user' || message.role === 'assistant').map((message) => ({ role: message.role, content: text(message.content) })),
+    turns: messages.filter((message) => message.role === 'user' || message.role === 'assistant').map((message) => ({ role: message.role, content: text(message.content),
+      // Files already uploaded to the service ([{ mimeType, uri }]); only a service whose `completion` reads them sends them.
+      ...(Array.isArray(message.files) && message.files.length ? { files: message.files } : {}) })),
   }
 }
 

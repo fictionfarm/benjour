@@ -25,7 +25,7 @@ export const gemini = createOfficialApi({
   modelPath: (model) => `/models/${encodeURIComponent(model)}`,
   completion: ({ model, system, turns, json, effort, maxTokens }) => ({ path: `/models/${encodeURIComponent(model)}:generateContent`, body: {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
-    contents: turns.map((turn) => ({ role: turn.role === 'assistant' ? 'model' : 'user', parts: [{ text: turn.content }] })),
+    contents: turns.map((turn) => ({ role: turn.role === 'assistant' ? 'model' : 'user', parts: [...(turn.files ?? []).map((file) => ({ fileData: { mimeType: file.mimeType, fileUri: file.uri } })), { text: turn.content }] })),
     generationConfig: { maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}),
       ...(thinkingLevel(effort) ? { thinkingConfig: { thinkingLevel: thinkingLevel(effort) } } : {}) },
   } }),

@@ -17,24 +17,26 @@ import './exams8.css'
 
 const errorText = (e: unknown) => e instanceof Error ? e.message : '操作失败，请重试。'
 export function AnswerField({ item, value, onChange, category }: { item: ExamItem; value: string; onChange: (v: string) => void; category?: Exam['category'] }) {
-  const label = category === 'prep-book' ? prepItemLabel(item) : `练习 ${item.exercise} 第 ${item.number} 题`
+  // Under its exercise's heading a question shows only its own number; the full name stays for assistive technology.
+  const full = category === 'prep-book' ? prepItemLabel(item) : `练习 ${item.exercise} 第 ${item.number} 题`
+  const label = category === 'prep-book' ? full : `第 ${item.number} 题`
   const [choice, ...reason] = value.split('\n')
-  if (item.type === 'matching') return <label>{label}<select value={value} onChange={(e) => onChange(e.target.value)}><option value="">选择对应项</option>{item.options.map((v) => <option key={v} value={v}>{optionLabel(v)}</option>)}</select></label>
-  if (item.type === 'multi' && item.options.length) return <fieldset><legend>{label} · 可多选</legend>
+  if (item.type === 'matching') return <label>{label}<select aria-label={full} value={value} onChange={(e) => onChange(e.target.value)}><option value="">选择</option>{item.options.map((v) => <option key={v} value={v}>{optionLabel(v)}</option>)}</select></label>
+  if (item.type === 'multi' && item.options.length) return <fieldset aria-label={`${full} · 可多选`}><legend>{label} · 可多选</legend>
     <div className="row3">{item.options.map((v) => <button className="btn3" key={v} type="button" aria-pressed={value.split(',').includes(v)} onClick={() => { const selected = new Set(value.split(',').filter(Boolean)); if (selected.has(v)) selected.delete(v); else selected.add(v); onChange([...selected].sort().join(',')) }}>{v}</button>)}</div>
   </fieldset>
-  if ((item.type === 'choice' || item.type === 'boolean' || item.type === 'judgement') && item.options.length) return <fieldset><legend>{label}</legend>
+  if ((item.type === 'choice' || item.type === 'boolean' || item.type === 'judgement') && item.options.length) return <fieldset aria-label={full}><legend>{label}</legend>
     <div className="row3">{item.options.map((v) => <button className="btn3" key={v} type="button" aria-pressed={choice === v} onClick={() => onChange(item.requiresJustification ? [v, ...reason].join('\n') : v)}>{optionLabel(v)}</button>)}</div>
     {item.requiresJustification && <label>理由<textarea value={reason.join('\n')} onChange={(e) => onChange(`${choice}\n${e.target.value}`)} maxLength={5500} /></label>}
   </fieldset>
-  return <label>{label}<textarea value={value} onChange={(e) => onChange(e.target.value)} maxLength={6000} /></label>
+  return <label>{label}<textarea aria-label={full} value={value} onChange={(e) => onChange(e.target.value)} maxLength={6000} /></label>
 }
 function Elapsed({ at, minutes, timed }: { at: string; minutes: number | null; timed: boolean }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   if (!timed) return null
   const seconds = Math.max(0, Math.floor((now - Date.parse(at)) / 1000))
-  return <p className="note3 number5">已用 {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}{minutes !== null && seconds >= minutes * 60 && <span role="status"> · 官方时长已到，可以继续作答或交卷。</span>}</p>
+  return <p className="note3 number5">已用 {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}{minutes !== null && seconds >= minutes * 60 && <span role="status"> · 官方时长已到</span>}</p>
 }
 function readDraft(id: string) {
   try { const value: unknown = JSON.parse(sessionStorage.getItem(`exam6:${id}`) ?? '{}'); return value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((v) => typeof v === 'string') ? value as Record<string, string> : {} } catch { return {} }
@@ -138,9 +140,9 @@ function ExamPractice({ id, code }: { id: string; code: SectionCode }) {
   }
   return <div className="page3 exam6-practice page5-fixed rd-exam">
     <PageHead title={`${sectionNames[code]}${submitted ? '结果' : section.practice ? '作答' : '题目与评分表'}`} subtitle={exam.title} headingRef={heading}
-      info={<><span>{exam.category === 'prep-book' ? '备考书练习 · 每题 1 分' : section.durationMinutes !== null ? <>官方时长 <span className="number5">{section.durationMinutes}</span> 分钟</> : '官方时长未识别，请以原页为准。'}</span>
-        {section.practice && !result && <label><input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} /> 显示计时（到时不强制交卷）</label>}
-        {result && !result.submitted && <><label><input type="checkbox" checked={result.started.timed && showClock} disabled={!result.started.timed} onChange={(e) => setShowClock(e.target.checked)} /> 显示计时（到时不强制交卷）</label><Elapsed at={result.started.at} timed={result.started.timed && showClock} minutes={section.durationMinutes} /></>}
+      info={<><span>{exam.category === 'prep-book' ? '每题 1 分' : section.durationMinutes !== null ? <>官方时长 <span className="number5">{section.durationMinutes}</span> 分钟</> : '时长见原页'}</span>
+        {section.practice && !result && <label><input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} /> 显示计时</label>}
+        {result && !result.submitted && <><label><input type="checkbox" checked={result.started.timed && showClock} disabled={!result.started.timed} onChange={(e) => setShowClock(e.target.checked)} /> 显示计时</label><Elapsed at={result.started.at} timed={result.started.timed && showClock} minutes={section.durationMinutes} /></>}
         {/* The score is the answer card's heading; the head does not repeat it. */}
       </>}
       actions={<div className="row3 exam5-head-actions">
@@ -151,7 +153,7 @@ function ExamPractice({ id, code }: { id: string; code: SectionCode }) {
         {submitted && <Link className="btn3 primary" to={`/exams?exam=${encodeURIComponent(exam.id)}`}>回到考试与参考</Link>}
       </div>} />
     {error && <p className="error3 exam5-error" role="alert">{error}</p>}
-    {draftError && <p className="error3 exam5-error" role="alert">作答草稿未能保存在当前窗口，请保持此页打开并交卷。</p>}
+    {draftError && <p className="error3 exam5-error" role="alert">草稿没能暂存，请保持此页打开并交卷。</p>}
     <div className={`exam6-columns${section.practice ? '' : ' is-browse'}`}>
       <Panel tone="paper" className="exam6-reader" aria-label="原卷">
         <FilterTabs label="查看材料" value={tab} onChange={(value) => setTab(value as typeof tab)} items={[
@@ -161,9 +163,8 @@ function ExamPractice({ id, code }: { id: string; code: SectionCode }) {
         ]} />
         <div className="exam5-material-notes">
           {section.note && <p className="note3">{section.note}</p>}
-          {!section.pagesLocated && tab === 'candidate' && <p className="note3">该项页码未定位，请在考生册原页中查找本项。</p>}
-          {['pe', 'po'].includes(code) && <p className="note3">可翻看题目和评分表，尚不支持判分。</p>}
-          {code === 'co' && !section.audio.length && <p className="note3">本套没有导入 MP3，仍可翻看或自行核对。</p>}
+          {!section.pagesLocated && tab === 'candidate' && <p className="note3">这一项的页码没有定位，请在考生册里翻找。</p>}
+          {code === 'co' && !section.audio.length && <p className="note3">这套没有音频，只能翻看。</p>}
         </div>
         <div id="exam6-pages" role="tabpanel" aria-labelledby={`exam5-${tab}`}>
           {tab === 'transcript' && submitted?.transcripts?.length ? <details className="prep6-transcripts"><summary>识别文字，待核对</summary>{submitted.transcripts.map((t) => <section key={t.id}><h3>{unit} {t.exercises.join('、')}</h3><p lang="fr">{t.text}</p></section>)}</details> : null}<PageViewer key={`${tab}:${pageTarget.revision}`} initialIndex={tab === 'candidate' ? pageTarget.index : 0} exam={id} pages={pages} label={{ candidate: '考生册', transcript: '听力原文', answer: '官方答案页', rubric: '评分表' }[tab]} /></div>
@@ -176,21 +177,21 @@ function ExamPractice({ id, code }: { id: string; code: SectionCode }) {
         })}</ul>
       </Panel>}
       {result && <Panel tone="rose" ref={card} className="exam6-card" aria-label="答题卡" data-primary>
-        {submitted ? <><h2 className="exam6-score">得分 {submitted.score}/{submitted.total}{!submitted.complete && ' · 待自评'}</h2><p>自动判分 {submitted.automatic} + 自评 {submitted.manual}</p><p className="note3">用时 {Math.floor(submitted.elapsedSeconds / 60)} 分 {submitted.elapsedSeconds % 60} 秒</p>
+        {submitted ? <><h2 className="exam6-score">得分 {submitted.score}/{submitted.total}{!submitted.complete && ' · 待自评'}</h2><p className="note3">自动判分 {submitted.automatic} + 自评 {submitted.manual} · 用时 {Math.floor(submitted.elapsedSeconds / 60)} 分 {submitted.elapsedSeconds % 60} 秒</p>
           {submitted.items.map((item) => <div className="exam6-answer" key={item.itemId}><h3>{exam.category === 'prep-book' ? prepItemLabel(item) : `${unit} ${item.exercise} · 第 ${item.number} 题`}{item.points !== null && item.points > 0 && ` · ${item.points} 分`}</h3>
             <ItemFeedback item={item} />
-            {!item.auto && !item.referenceOnly && item.points !== null && <label>{exam.category === 'prep-book' ? prepSelfLabel(item) : `第 ${item.number} 题自评分`}<select aria-label={exam.category === 'prep-book' ? prepSelfLabel(item) : `${unit} ${item.exercise} 第 ${item.number} 题自评分`} disabled={busy} value={item.awarded ?? ''} onChange={(e) => { if (e.target.value !== '') void grade(item.itemId, Number(e.target.value)) }}><option value="">待自评</option>{Array.from({ length: item.points * 2 + 1 }, (_, i) => i / 2).map((score) => <option key={score} value={score}>{score} / {item.points}</option>)}</select></label>}
-          </div>)}</> : <div id="exam5-answers" ref={answerCard}><h2>答题卡</h2>
+            {!item.auto && !item.referenceOnly && item.points !== null && <label>自评分<select aria-label={exam.category === 'prep-book' ? prepSelfLabel(item) : `${unit} ${item.exercise} 第 ${item.number} 题自评分`} disabled={busy} value={item.awarded ?? ''} onChange={(e) => { if (e.target.value !== '') void grade(item.itemId, Number(e.target.value)) }}><option value="">待自评</option>{Array.from({ length: item.points * 2 + 1 }, (_, i) => i / 2).map((score) => <option key={score} value={score}>{score} / {item.points}</option>)}</select></label>}
+          </div>)}</> : <div id="exam5-answers" ref={answerCard}><h2 className="sr-only">答题卡</h2>
           {confirmSubmit && <div role="group" aria-label="交卷确认">
             <p role="status">还有 {unanswered} 题没答。</p>
             <div className="row3"><button ref={continueButton} className="btn3" type="button" onClick={() => { setConfirmSubmit(false); answerCard.current?.querySelector<HTMLElement>('fieldset button, textarea, select')?.focus() }}>继续作答</button>
               <button className="btn3" type="button" disabled={busy} onClick={() => void submit()}>仍然交卷</button></div>
           </div>}
-          {!section.scoreVerified && <p className="note3">部分分值还需核对。交卷后可看已提取的参考答案和官方原页；按练习总分自评，无法分清的剩余部分一起自评。</p>}
+          {!section.scoreVerified && <p className="note3">部分分值没有核对：交卷后对照官方答案页，按练习总分自评。</p>}
           {groups.map((group) => {
             const exercise = section.exercises.find((e) => e.number === group)
             return <section key={group} aria-label={`${unit} ${group}`}><h3><button className="btn3 quiet" type="button" disabled={!exercise?.page} onClick={() => showExercise(exercise?.page ?? null, group)}>{unit} {group}{exercise?.total !== null && exercise?.total !== undefined ? ` · ${exercise.total} 分` : ''}</button></h3>
-              {section.items.filter((item) => item.exercise === group).map((item) => <div key={item.itemId} className="exam6-answer"><AnswerField category={exam.category} item={item} value={answers[item.itemId] ?? ''} onChange={(value) => change(item.itemId, value)} />{item.requiresJustification && <p className="note3">判断与理由按官方规则一起自评</p>}</div>)}
+              {section.items.filter((item) => item.exercise === group).map((item) => <div key={item.itemId} className="exam6-answer"><AnswerField category={exam.category} item={item} value={answers[item.itemId] ?? ''} onChange={(value) => change(item.itemId, value)} />{item.requiresJustification && <p className="note3">判断与理由一起自评</p>}</div>)}
             </section>
           })}
         </div>}

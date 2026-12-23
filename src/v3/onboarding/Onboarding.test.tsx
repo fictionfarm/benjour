@@ -138,7 +138,7 @@ it("uses ten pages without skip or traffic lights, hides the first back button a
   ).toHaveAttribute("aria-modal", "true");
   expect(
     screen.getByText(
-      "你也可以叫我本本猪，我是一只会说法语的荷兰猪，我们从学会配置开始。",
+      "也可以叫我本本猪，一只会说法语的荷兰猪。先把助手配好。",
     ),
   ).toBeVisible();
   expect(
@@ -258,7 +258,7 @@ it("names the drafting service the settings choose; DeepSeek doing both is one c
   const cards = screen.getAllByRole("region");
   expect(cards.filter((card) => card.classList.contains("onboarding-status-card"))).toHaveLength(1);
   const deepseek = screen.getByRole("region", { name: "DeepSeek" });
-  expect(deepseek).toHaveTextContent("划词翻译、段落讲解，也负责出题、批改和重新讲解；可在设置里改用 Claude");
+  expect(deepseek).toHaveTextContent("划词翻译、段落讲解、出题、批改和重新讲解；可在设置里改用 Claude");
   expect(within(deepseek).getByRole("status")).toHaveTextContent("已就绪");
   expect(screen.queryByText(/Codex 是|gpt-6/u)).toBeNull();
   // Drafting not ready shows in the one card, with its own re-check of both.

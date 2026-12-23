@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useRecords } from '../learn/recordsContext'
 import { recordId } from '../learn/outbox'
 import { clockLabel, debateRetellSource, defaultRetellSource, durationLabel, retellSummary, RETELL_SECONDS, SPEAKING_DOCUMENTS, type RetellSource } from '../learn/speaking'
-import { AudioPlayback } from '../speaking/AudioPlayback'
+import { RecordingPlayButton } from '../speaking/RecordingPlayButton'
 import { AudioAnalysisPanel } from '../speaking/AudioAnalysisPanel'
 import { useAudioAnalysisStatus } from '../speaking/useAudioAnalysisStatus'
 import { useTimedRecording, type TimedTake } from '../speaking/useTimedRecording'
@@ -69,12 +69,11 @@ function RetellRunner({ initial }: { initial: RetellSource }) {
       <p className="row3"><button type="button" className={`btn3${activity.task ? ' primary' : ''}`} disabled={pending} onClick={() => void save()}>{pending ? '正在保存…' : error ? '重试保存' : '完成'}</button>
         {!activity.task && <button type="button" className="btn3 primary" disabled={pending} onClick={() => void save(true)}>再来一轮</button>}</p></>}</>}>
     {stage === 'choose' && <>
-      <p className="note3">默认只计时，不转写；勾选录音后，可在小结里按需点「分析录音」。</p>
-      <label className="speaking3-select">选择复述内容<select disabled={Boolean(activity.task)} value={`${source.source}:${source.sourceId}`} onChange={(event) => setSource(event.target.value === `${initial.source}:${initial.sourceId}` ? initial : debateRetellSource(SPEAKING_DOCUMENTS.find((doc) => `speaking:${doc.id}` === event.target.value)!))}>
-        <option value={`${initial.source}:${initial.sourceId}`}>{initial.source === 'textbook' ? '本单元音频：' : '最近练过或默认：'}{initial.title}</option>
+      <label className="speaking3-select"><span className="sr-only">选择复述内容</span><select disabled={Boolean(activity.task)} value={`${source.source}:${source.sourceId}`} onChange={(event) => setSource(event.target.value === `${initial.source}:${initial.sourceId}` ? initial : debateRetellSource(SPEAKING_DOCUMENTS.find((doc) => `speaking:${doc.id}` === event.target.value)!))}>
+        <option value={`${initial.source}:${initial.sourceId}`}>{initial.source === 'textbook' ? '本单元音频：' : ''}{initial.title}</option>
         {SPEAKING_DOCUMENTS.filter((doc) => initial.source !== 'speaking' || doc.id !== initial.sourceId).map((doc) => <option key={doc.id} value={`speaking:${doc.id}`}>{doc.level} · {doc.titleFr}</option>)}
       </select></label>
-      <p><label><input type="checkbox" checked={record} onChange={(event) => setRecord(event.target.checked)} /> 录音，方便本次回放</label></p>
+      <p><label><input type="checkbox" aria-label="录音，方便本次回放" checked={record} onChange={(event) => setRecord(event.target.checked)} /> 录音</label></p>
       {activity.task?.media[0] && <button className="btn3" type="button" onClick={() => {
         const medium = activity.task!.media[0]
         void player.play({ src: assetUrl(activity.bookId, 'media', medium.file), title: mediaLabel(medium), key: sessionId,
@@ -84,20 +83,19 @@ function RetellRunner({ initial }: { initial: RetellSource }) {
     </>}
 
     {stage === 'summary' && <>
-      <ol className="missed3">{rounds.map((take, index) => {
+      <ol className="missed3 retell8-rounds">{rounds.map((take, index) => {
         const round = (index + 1) as 1 | 2 | 3
-        return <li key={index}><p>第 {round} 轮 · {durationLabel(take.seconds)}</p>
+        return <li key={index}><p className="retell8-round">{take.audio && <RecordingPlayButton blob={take.audio.playback} label={`回放第 ${round} 轮`} />}<span>第 {round} 轮 · {durationLabel(take.seconds)}</span></p>
           {take.audio && <>
-            <AudioPlayback blob={take.audio.playback} label={`回放第 ${round} 轮`} />
             <AudioAnalysisPanel blob={take.audio.playback} mode="retell"
               referenceText={source.source === 'textbook' ? undefined : source.text}
               prompt={source.title} analysis={analyses[round]}
               onAnalysis={(value) => setAnalyses((current) => ({ ...current, [round]: value }))}
-              label={`第 ${round} 轮`} disabled={pending} status={audioStatus} />
+              label={`第 ${round} 轮`} disabled={pending} status={audioStatus} note={false} />
           </>}
         </li>
       })}</ol>
-      <p>{retellSummary(rounds.map((take) => take.seconds))}</p><p className="note3">录音只在本次练习中保留。</p>
+      <p>{retellSummary(rounds.map((take) => take.seconds))}</p>{rounds.some((take) => take.audio) && <p className="note3">录音离开本页即删 · 点「分析录音」才发给 Google</p>}
       {error && <p className="error3" role="alert">{error}</p>}
 
     </>}
@@ -110,7 +108,7 @@ function RetellRound({ round, record, source, onComplete }: { round: number; rec
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => { button.current?.focus() }, [timer.running])
   return <Workspace label="复述计时" asideLabel="同一份内容" aside={<><p className="v8-zone-title">复述内容</p><h2 lang="fr">{source.title}</h2><p className="speaking3-text" lang="fr">{source.text}</p></>} footer={<>    <p><button ref={button} type="button" className="btn3 primary" disabled={timer.busy} onClick={() => { if (timer.running) void timer.stop(); else void timer.start(record) }}>{timer.running ? '提前结束' : timer.busy ? '正在打开麦克风…' : '开始'}</button></p></>}>
-    <h2>第 {round + 1} 轮 · {maximum / 60} 分钟</h2>
+    <h2 className="sr-only">第 {round + 1} 轮 · {maximum / 60} 分钟</h2>
     <p className="speaking3-clock" role="timer" aria-label="复述倒计时">{clockLabel(Math.max(0, Math.ceil(maximum - timer.seconds)))}</p>
     <p className="note3" role="status">{timer.running ? record ? '录音中' : '计时中' : ''}</p>
     {timer.error && <p className="error3" role="alert">{timer.error}</p>}

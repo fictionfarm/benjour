@@ -154,8 +154,7 @@ test('step5b: today → keyboard debate → confirmed text → two spoken follow
   const field = await take(page, '陈述', 120, true)
   await field.press('ControlOrMeta+A'); await page.keyboard.insertText(confirmed)
   expect(calls.debates).toHaveLength(0)
-  await activate(page, page.getByRole('button', { name: '基本对' }))
-  await screenshotsAndAxe(page, 'transcript-confirmation', page.getByRole('group', { name: '识别得怎么样？' }))
+  await expect(page.getByRole('group', { name: '识别得怎么样？' })).toHaveCount(0)
   await activate(page, page.getByRole('button', { name: '检查结构，开始追问' }))
   await expect(page.getByRole('heading', { name: '结构检查' })).toBeFocused()
   expect(calls.debates[0].transcript).toBe(confirmed)
@@ -178,7 +177,7 @@ test('step5b: today → keyboard debate → confirmed text → two spoken follow
   expect(calls.debates).toHaveLength(1)
   expect(calls.transcriptions).toBe(3)
   expect(calls.speech).toEqual(feedback.followUps.map((item) => item.questionFr))
-  expect(state.speaking[0]).toMatchObject({ recognized: 'ok', transcript: confirmed, followUps: [
+  expect(state.speaking[0]).toMatchObject({ recognized: null, transcript: confirmed, followUps: [
     { questionFr: feedback.followUps[0].questionFr, answerTranscript: 'Ils peuvent sortir de la salle.' },
     { questionFr: feedback.followUps[1].questionFr, answerTranscript: 'Je lui demande de sortir.' },
   ] })
@@ -189,7 +188,9 @@ test('step5b: today → keyboard debate → confirmed text → two spoken follow
   // The records are in 我的 › 档案.
   await activate(page, page.getByRole('navigation', { name: '本区页签' }).getByRole('link', { name: '档案', exact: true }))
   await selectTabWithKeyboard(page, page.getByRole('tablist', { name: '记录分类' }), '说')
-  await expect(page.getByText('「基本对」的比例：100%（1 次已评价）')).toBeVisible()
+  // The debate is listed with its length (the statement and both follow-ups); no recognition ratio is made any more.
+  await expect(page.getByRole('region', { name: '最近 14 天的答辩' }).getByRole('listitem')).toHaveText(/Téléphones interdits en salle.*· 2 分 \d{2} 秒$/)
+  await expect(page.getByText(/「基本对」的比例/)).toHaveCount(0)
 })
 
 test('step5b: missing transcription model permits recording-only completion and points to settings', async ({ page }) => {
@@ -200,7 +201,7 @@ test('step5b: missing transcription model permits recording-only completion and 
   await take(page, '陈述', 10)
   await expect(page.getByRole('alert')).toContainText('还没有安装本机转写模型')
   await expect(page.getByRole('link', { name: '到设置安装转写模型' })).toHaveAttribute('href', '#/settings')
-  await activate(page, page.getByRole('button', { name: '跳过分析和追问' }))
+  await activate(page, page.getByRole('button', { name: '直接看小结' }))
   await activate(page, page.getByRole('button', { name: '完成', exact: true }))
   await expectOutputTab(page)
   expect(state.speaking[0]).toMatchObject({ recognized: null, transcript: '', structure: null, followUps: [] })
@@ -262,8 +263,8 @@ for (const mode of ['pending', 'denied'] as const) {
     })
     expect(JSON.stringify(calls.recordings)).not.toContain('audio')
     await page.goto('/#/me/archive'); await page.getByRole('tablist', { name: '记录分类' }).getByRole('tab', { name: '说', exact: true }).click()
-    await expect(page.getByText(/0 分 00 秒 · 未评价识别/)).toBeVisible()
-    await expect(page.getByText('还没有识别评价。')).toBeVisible()
+    await expect(page.getByText(/0 分 00 秒$/)).toBeVisible()
+    await expect(page.getByText(/「基本对」的比例/)).toHaveCount(0)
   })
 }
 
@@ -324,7 +325,6 @@ test('step5b: model and save failures can be retried, microphone permission fail
   await activate(page, (await output(page)).getByRole('button', { name: '开始', exact: true }))
   await activate(page, page.getByRole('button', { name: '准备好了，开始陈述' }))
   await take(page, '陈述', 5)
-  await activate(page, page.getByRole('button', { name: '有不少不对' }))
   await activate(page, page.getByRole('button', { name: '检查结构，开始追问' }))
   await expect(page.getByRole('alert')).toContainText('额度已经用完')
   await activate(page, page.getByRole('button', { name: '重试结构检查' }))

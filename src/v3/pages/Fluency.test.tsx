@@ -1,5 +1,5 @@
 import { PlayerProvider } from '../shell/PlayerProvider'
-import { act, cleanup, configure, fireEvent, getConfig, render, screen } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, getConfig, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode, useContext } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -8,10 +8,13 @@ import { conjugate, withSubject, type Person, type Tense } from '@/learn/conjuga
 import * as api from '../api'
 import * as fluency from '../learn/fluency'
 import { RecordsContext } from '../learn/recordsContext'
-import type { FluencyInput, LearnRecords } from '../learn/types'
+import type { AudioAnalysis, FluencyInput, LearnRecords } from '../learn/types'
+import { startSpeechRecorder } from '../speaking/recorder'
 import { FluencyPage } from './Fluency'
 import { StepProvider } from '../shell/StepProvider'
 import { StepContext } from '../shell/stepContext'
+
+vi.mock('../speaking/recorder', () => ({ startSpeechRecorder: vi.fn() }))
 
 /** The question counter is in the toolbar (useLearningStep), not on the page; this stands in for it. */
 function StepText() { const { step } = useContext(StepContext); return step ? <p data-testid="step">{step.title} · {step.progress}</p> : null }
@@ -43,12 +46,14 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); configure(originalConfig); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+const shadowAttach = vi.fn<(sessionId: string, sentenceIndex: number, analysis: AudioAnalysis) => Promise<void>>().mockResolvedValue(undefined)
 function Where() { const location = useLocation(); return <p data-testid="where">{location.search}</p> }
-function open(mode: string, save = vi.fn<(record: FluencyInput) => Promise<void>>().mockResolvedValue(undefined), strict = false, changes: Partial<LearnRecords> = {}) {
+function open(mode: string, save = vi.fn<(record: FluencyInput) => Promise<void>>().mockResolvedValue(undefined), strict = false, changes: Partial<LearnRecords> = {},
+  attachFluencyAudioAnalysis?: (sessionId: string, rep: number, analysis: AudioAnalysis) => Promise<void>) {
   const records: LearnRecords = { directory: '/tmp/test', attempts: [], flags: [], fluency: [], reading: [], listening: [], writing: [], speaking: [], settings: { dailyMinutes: 15 }, ...changes }
   const page = <PlayerProvider><MemoryRouter initialEntries={[`/fluency?mode=${mode}`]}>
     <RecordsContext.Provider value={{
-      records, recordFluency: save, recordReading: vi.fn(), recordListening: vi.fn(), recordWriting: vi.fn(), recordSpeaking: vi.fn(), recordMaterialAttempt: vi.fn(), recordAttempt: vi.fn(), flagItem: vi.fn(), saveSettings: vi.fn(), flush: vi.fn(), reload: vi.fn(),
+      records, recordFluency: save, attachFluencyAudioAnalysis, attachShadowAudioAnalysis: shadowAttach, recordReading: vi.fn(), recordListening: vi.fn(), recordWriting: vi.fn(), recordSpeaking: vi.fn(), recordMaterialAttempt: vi.fn(), recordAttempt: vi.fn(), flagItem: vi.fn(), saveSettings: vi.fn(), flush: vi.fn(), reload: vi.fn(),
     }}><StepProvider><StepText /><Where /><main id="main-content"><FluencyPage /></main></StepProvider></RecordsContext.Provider>
   </MemoryRouter></PlayerProvider>
   render(strict ? <StrictMode>{page}</StrictMode> : page)
@@ -168,8 +173,9 @@ describe('fluency components (DOM simulation, not browser acceptance)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('语音模型缺失')
     expect(screen.getByRole('button', { name: '重听' })).toBeEnabled()
     await user.keyboard('{Enter}')
-    // The toolbar's step and the line over the sentence both count it.
-    expect(document.querySelector('.v8-kicker')).toHaveTextContent(/2 \/ 7/)
+    // The toolbar's step counts the sentences; the line over the sentence names the text and does not count again.
+    expect(document.querySelector('.fluency3-sentence')).toHaveTextContent(fluency.TEXTS[0].sentences[1])
+    expect(document.querySelector('.v8-kicker')).not.toHaveTextContent(/\d \/ \d/)
   })
 
   it('autoplays each sentence once in StrictMode, supports replay and stops the previous audio', async () => {
@@ -330,5 +336,112 @@ describe('library URL practice', () => {
     open(mode)
     expect(screen.getByRole('heading', { name: '暂时不能练这一组变位' })).toBeVisible()
     expect(screen.getByRole('link', { name: '打开动词表' })).toHaveAttribute('href', '/verbs')
+  })
+})
+
+describe('recording analysis comes on the summary page', () => {
+  const analysis = (wordsPerMinute: number): AudioAnalysis => ({
+    transcript: 'Le chat invente une chanson.', wordsPerMinute, pauses: { count: 1, longestSeconds: 0.8, fillers: [] },
+    pronunciation: [], referenceDiffs: [], suggestionsZh: ['句尾放慢一点。'], model: 'gemini-test', analyzedAt: '2026-12-13T09:00:00.000Z',
+  })
+  const ready: api.AudioAnalysisStatus = { configured: true, provider: 'gemini', model: 'gemini-test', maxSeconds: 420, maxBytes: 1024 * 1024, message: '已找到 Gemini 密钥。' }
+  const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  beforeEach(() => {
+    vi.mocked(startSpeechRecorder).mockReset().mockImplementation(() => Promise.resolve({
+      stop: vi.fn().mockResolvedValue({ wav: new Blob(['w']), playback: new Blob(['p'], { type: 'audio/wav' }), durationMs: 2000, metrics: { durationMs: 2000, voicedMs: 1500, pauseCount: 0, pauseRatio: 0 } }),
+      cancel: vi.fn(), level: () => 0,
+    }))
+    vi.spyOn(api.audioAnalysisApi, 'status').mockResolvedValue(ready)
+  })
+  const record = async () => {
+    fireEvent.click(screen.getByRole('button', { name: '录音跟读' })); await flush()
+    fireEvent.click(screen.getByRole('button', { name: '停止录音' })); await flush()
+  }
+
+  it('shadow: no analysis while practising; 分析全部录音 goes through every recorded sentence, and a failed one is retried alone', async () => {
+    const analyze = vi.spyOn(api.audioAnalysisApi, 'analyze')
+      .mockResolvedValueOnce(analysis(101))
+      .mockRejectedValueOnce(new api.ApiError('无法连接 Google Gemini，请检查网络后重试。', 502, 'network_error'))
+      .mockResolvedValueOnce(analysis(103))
+    const { save } = open('shadow')
+    await flush()
+    const sentences = fluency.TEXTS[0].sentences
+    await record()
+    expect(screen.getByRole('button', { name: '重录本句' })).toBeInTheDocument()
+    expect(screen.getByLabelText('回放第 1 句跟读')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /分析/u })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下一句' })); await flush()
+    fireEvent.click(screen.getByRole('button', { name: '下一句' })); await flush()
+    await record()
+    while (screen.queryByRole('button', { name: '下一句' })) { fireEvent.click(screen.getByRole('button', { name: '下一句' })); await flush() }
+    fireEvent.click(screen.getByRole('button', { name: '完成跟读' })); await flush()
+
+    expect(screen.getByRole('heading', { name: '流利度小结' })).toBeInTheDocument()
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shadow' }))
+    expect(save.mock.calls.at(-1)![0]).not.toHaveProperty('audioAnalyses')
+    const rows = within(document.querySelector('.fluency3-review')!).getAllByRole('listitem')
+    expect(rows).toHaveLength(sentences.length)
+    expect(rows[1]).toHaveTextContent(sentences[1])
+    expect(rows[1].querySelector('audio')).toBeNull()
+    expect(within(rows[0]).getByLabelText('回放第 1 句跟读')).toBeInTheDocument()
+    expect(analyze).not.toHaveBeenCalled()
+    expect(screen.getByText('点后录音会发给 Google。')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '分析全部录音' }))
+    await flush(); await flush()
+    expect(analyze).toHaveBeenCalledTimes(2)
+    expect(analyze.mock.calls.map(([input]) => [input.mode, input.referenceText])).toEqual([['shadow', sentences[0]], ['shadow', sentences[2]]])
+    // The list says what each analysis came to; the panel beside it holds the chosen sentence's own — the failed one first.
+    const panel = screen.getByRole('region', { name: '录音分析' })
+    expect(rows[0]).toHaveTextContent('没有明显问题')
+    expect(rows[2]).toHaveTextContent('分析失败')
+    expect(within(panel).getByRole('region', { name: '第 3 句的分析' })).toBeInTheDocument()
+    expect(within(panel).getByRole('alert')).toHaveTextContent('无法连接 Google Gemini')
+    expect(screen.getByRole('button', { name: '分析全部录音' })).toBeEnabled()
+    fireEvent.click(within(rows[0]).getByRole('button', { name: sentences[0] }))
+    expect(within(panel).getByText('101 词/分钟')).toBeInTheDocument()
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(within(rows[2]).getByRole('button', { name: sentences[2] }))
+
+    fireEvent.click(within(panel).getByRole('button', { name: '重试分析（第 3 句）' }))
+    await flush()
+    expect(analyze).toHaveBeenCalledTimes(3)
+    expect(analyze.mock.calls[2][0].referenceText).toBe(sentences[2])
+    expect(within(panel).getByText('103 词/分钟')).toBeInTheDocument()
+    expect(rows[2]).toHaveTextContent('没有明显问题')
+    fireEvent.click(within(rows[0]).getByRole('button', { name: sentences[0] }))
+    expect(within(panel).getByText('101 词/分钟')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '分析全部录音' })).not.toBeInTheDocument()
+    // Each sentence's analysis is attached to the saved 跟读 record, by sentence.
+    expect(shadowAttach.mock.calls.map(([, index]) => index)).toEqual([0, 2])
+  })
+
+  it('reread: no analysis under each pass; the summary analyses every recorded pass and attaches it to that repetition', async () => {
+    const analyze = vi.spyOn(api.audioAnalysisApi, 'analyze').mockResolvedValueOnce(analysis(120)).mockResolvedValueOnce(analysis(130))
+    const attach = vi.fn<(sessionId: string, rep: number, value: AudioAnalysis) => Promise<void>>().mockResolvedValue(undefined)
+    open('reread', undefined, false, {}, attach)
+    fireEvent.click(screen.getByRole('checkbox', { name: '录音，方便回放和分析' }))
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole('button', { name: '开始计时' })); await flush()
+      fireEvent.click(screen.getByRole('button', { name: '读完了' })); await flush()
+    }
+    expect(screen.getByLabelText('回放第 2 遍朗读')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /分析/u })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '完成朗读，看小结' })); await flush()
+
+    expect(analyze).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '分析全部录音' }))
+    await flush(); await flush()
+    expect(analyze.mock.calls.map(([input]) => input.mode)).toEqual(['reread', 'reread'])
+    // Each pass's row carries its pace; the panel shows the chosen pass in full.
+    const rows = within(document.querySelector('.fluency3-review')!).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('120 词/分钟')
+    expect(rows[1]).toHaveTextContent('130 词/分钟')
+    const panel = screen.getByRole('region', { name: '录音分析' })
+    expect(within(panel).getByText('120 词/分钟')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '看第 2 遍的分析' }))
+    expect(within(panel).getByText('130 词/分钟')).toBeInTheDocument()
+    expect(attach.mock.calls.map(([, rep, value]) => [rep, value.wordsPerMinute])).toEqual([[1, 120], [2, 130]])
   })
 })

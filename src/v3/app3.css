@@ -236,7 +236,6 @@ button:disabled { cursor: default; opacity: .45; }
 .speaking3 [aria-pressed='true'] { border-color: var(--v-ink); }
 .speaking3-select { display: grid; gap: 8px; }
 .speaking3-select select { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--v-line); border-radius: 6px; background: var(--v-paper); color: var(--v-ink); font: inherit; }
-.speaking3-structure [lang='fr'] { font-size: 22px; }
 .speaking3-history li { flex-direction: column; gap: 6px; }
 .speaking3-history [lang='fr'] { font-size: 20px; }
 .speaking3-turn .writing3-label { margin-top: 16px; }

@@ -11,13 +11,14 @@ import type { TenseReference } from './words/types'
 // The new app's calls to the local service. Nothing here touches the old app's archive.
 import type { CahiersArchiveIndex, CahiersArticleReading, SelectionTranslation } from '@/lib/api'
 import type { TranslateServices } from './reading/SelectionTranslate'
-import type { Attempt, AudioAnalysis, AudioAnalysisMode, Flag, FluencyInput, FluencyRecord, LearnRecords, LearnSettings, ListeningInput, ListeningRecord, ReadingInput, ReadingRecord, WritingInput, WritingRecord, WritingResult, SpeakingInput, SpeakingRecord, DebateResult } from './learn/types'
+import type { Attempt, AudioAnalysis, AudioAnalysisMode, DebateReview, Flag, FluencyInput, FluencyRecord, LearnRecords, LearnSettings, ListeningInput, ListeningRecord, ReadingInput, ReadingRecord, WritingInput, WritingRecord, WritingResult, SpeakingInput, SpeakingRecord, DebateResult } from './learn/types'
 import type { BlindListening, ListeningBook, ListeningQuestions, ListeningRetellFeedback } from './learn/listening'
 import type { MainlineEvent, SessionCandidates, SessionSelection } from '@/learn/coreSession.mjs'
 import type { Textbook } from './textbook/types'
 import type { AcfleItem } from '@/learn/acfle.mjs'
 import type { BookItem } from '@/learn/books.mjs'
-import type { Exam, ExamCatalogue, ExamResult, SectionCode, MockState, WritingEstimate, OralTranscript, OralFeedback, CriterionConfirmation } from './exams/types'
+import type { Exam, ExamCatalogue, ExamResult, OralScore, SectionCode, MockState, WritingEstimate, OralTranscript, OralFeedback, CriterionConfirmation } from './exams/types'
+import type { LiveTicket, LiveTurn } from './exams/liveSession'
 
 /** The local service said no: its message, and the HTTP status that says what kind of no
     (409: something is not set up yet). */
@@ -55,6 +56,7 @@ export const learnApi = {
   addAttempt: (attempt: Omit<Attempt, 'at'>) => fetchJson<Attempt>('/api/learn/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
   addFlag: (flag: Omit<Flag, 'at'>) => fetchJson<Flag>('/api/learn/flags', { method: 'POST', body: JSON.stringify(flag) }),
   addFluency: (record: FluencyInput) => fetchJson<FluencyRecord>('/api/learn/fluency', { method: 'POST', body: JSON.stringify(record) }),
+  attachShadowAudioAnalysis: (sessionId: string, sentenceIndex: number, audioAnalysis: AudioAnalysis) => fetchJson<FluencyRecord>('/api/learn/fluency/audio-analysis', { method: 'POST', body: JSON.stringify({ sessionId, sentenceIndex, audioAnalysis }) }),
   attachFluencyAudioAnalysis: (sessionId: string, rep: number, audioAnalysis: AudioAnalysis) => fetchJson<FluencyRecord>('/api/learn/fluency/audio-analysis', { method: 'POST', body: JSON.stringify({ sessionId, rep, audioAnalysis }) }),
   addReading: (record: ReadingInput) => fetchJson<ReadingRecord>('/api/learn/reading', { method: 'POST', body: JSON.stringify(record), keepalive: record.kind === 'free' }),
   addListening: (record: ListeningInput) => fetchJson<ListeningRecord>('/api/learn/listening', { method: 'POST', body: JSON.stringify(record) }),
@@ -70,6 +72,12 @@ export const examsApi = {
   oralTranscribe: (activityId: string) => fetchJson<OralTranscript>('/api/learn/exams/oral-transcribe', { method: 'POST', body: JSON.stringify({ activityId }) }),
   oralTranscript: (activityId: string, text: string) => fetchJson<OralTranscript>('/api/learn/exams/oral-transcript', { method: 'POST', body: JSON.stringify({ activityId, text }) }),
   oralExam: (activityId: string) => fetchJson<{ at: string }>('/api/learn/exams/oral-exam', { method: 'POST', body: JSON.stringify({ activityId }) }),
+  // The live examiner (设置 › 语音与朗读 › 口语考官): a single-use token for one connection to Google, then both sides as transcribed.
+  oralLiveToken: (activityId: string, handle?: string) => fetchJson<LiveTicket>('/api/learn/exams/oral-live-token', { method: 'POST', body: JSON.stringify({ activityId, ...(handle ? { handle } : {}) }) }),
+  /** The whole oral with the live examiner, the candidate's side, analysed by Google Gemini; asked for by the result page itself once the exam is handed in. */
+  /** The examiner's mark of an oral held with the live examiner, by Google Gemini against the paper's oral rubric; asked for by the result page itself. */
+  oralScore: (activityId: string, redo = false) => fetchJson<OralScore>('/api/learn/exams/oral-score', { method: 'POST', body: JSON.stringify({ activityId, ...(redo ? { redo: true } : {}) }) }),
+  oralLiveTranscript: (activityId: string, partId: string, turns: LiveTurn[]) => fetchJson<OralTranscript>('/api/learn/exams/oral-live-transcript', { method: 'POST', body: JSON.stringify({ activityId, partId, turns }) }),
   practiceRecording: (activityId: string, blob: Blob) => fetchJson<{ recording: string }>(`/api/learn/exams/practice-recording?activity=${encodeURIComponent(activityId)}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'audio/wav' } }),
   mock: (mockId: string, signal?: AbortSignal) => fetchJson<MockState>(`/api/learn/exams/mock?mock=${encodeURIComponent(mockId)}`, { signal }),
   mockStart: (mockId: string, sourceRef: SourceRef) => fetchJson<MockState>('/api/learn/exams/mock-start', { method: 'POST', body: JSON.stringify({ mockId, sourceRef }) }),
@@ -108,7 +116,9 @@ export const listeningApi = {
   catalogue: (signal?: AbortSignal) => fetchJson<ListeningBook[]>('/api/listening/catalogue', { signal }),
   material: (textbook: string, media: string, signal?: AbortSignal) => fetchJson<BlindListening>(`/api/listening/material?${new URLSearchParams({ textbook, media })}`, { signal }),
   /** What the next free pick would be, without choosing it: the server writes nothing (`preview=1`). */
-  preview: (signal?: AbortSignal) => fetchJson<BlindListening>('/api/listening/next?preview=1', { signal }),
+  preview: (signal?: AbortSignal, sourceId?: string) => fetchJson<BlindListening>(`/api/listening/next?${new URLSearchParams({ preview: '1', ...(sourceId ? { source: sourceId } : {}) })}`, { signal }),
+  /** What the episode's official page says about it: summary, presenters, subjects, and its transcript in paragraphs. */
+  episode: (pageUrl: string, signal?: AbortSignal) => fetchJson<EpisodeDetails>('/api/listening/episode', { method: 'POST', signal, body: JSON.stringify({ url: pageUrl }) }),
   /** A programme's recent episodes, newest first, as its RFI feed lists them. */
   episodes: (sourceId: string, signal?: AbortSignal) => fetchJson<{ episodes: RadioEpisode[] }>(`/api/listening/episodes?${new URLSearchParams({ source: sourceId })}`, { signal }).then((result) => result.episodes),
   next: (sourceId?: string, signal?: AbortSignal, activityId?: string, episodeId?: string) => {
@@ -325,7 +335,24 @@ export const speakingApi = {
   debate: (document: string, question: string, transcript: string, signal?: AbortSignal) => fetchJson<DebateResult>('/api/speaking/debate', {
     method: 'POST', body: JSON.stringify({ document, question, transcript }), signal,
   }),
+  /** A single-use token for 口语答辩 with the live examiner; the server looks the material up by id (server/speakingLive.mjs). */
+  /**
+   * The result after a live debate, in one request to Google Gemini: the mark, the structure and, from the recording,
+   * pronunciation and fluency. `recording` (the learner's side, WAVE) goes in the same body, after the JSON and its
+   * 4-byte length: the model hears it.
+   */
+  liveScore: (scene: DebateLiveScene, turns: LiveTurn[], recording: Blob | undefined, signal?: AbortSignal) => {
+    const text = new TextEncoder().encode(JSON.stringify({ ...scene, turns }))
+    if (!recording) return fetchJson<DebateReview>('/api/speaking/live-score', { method: 'POST', signal, body: text, headers: { 'Content-Type': 'application/json' } })
+    const length = new Uint8Array(4)
+    new DataView(length.buffer).setUint32(0, text.length)
+    return fetchJson<DebateReview>('/api/speaking/live-score', { method: 'POST', signal, body: new Blob([length, text, recording]), headers: { 'Content-Type': 'application/octet-stream' } })
+  },
+  liveToken: (scene: DebateLiveScene, handle?: string) => fetchJson<LiveTicket>('/api/speaking/live-token', { method: 'POST', body: JSON.stringify({ ...scene, ...(handle ? { handle } : {}) }) }),
 }
+/** Which debate material the live examiner is for: one of the app's own documents, a mainline unit prompt, or (material prompts) only the level. */
+/** Which material a live debate is about; the server looks the text up itself. `promptId`: a speaking prompt made from a book, textbook, magazine or RFI material. */
+export type DebateLiveScene = { documentId: string } | { bookId: string; unit: string; level: string } | { promptId: string } | { level: string }
 
 async function changeWords<T>(url: string, method: string, payload?: unknown): Promise<T> {
   const result = await fetchJson<T>(url, { method, body: payload === undefined ? undefined : JSON.stringify(payload) })
@@ -364,4 +391,5 @@ export const examplesApi = {
   }),
 }
 
-export interface RadioEpisode { id: string; title: string; publishedAt?: string; duration?: string; practiced: boolean }
+export interface RadioEpisode { id: string; title: string; publishedAt?: string; duration?: string; audioUrl?: string; practiced: boolean }
+export interface EpisodeDetails { transcript: string; title: string; description: string; authors: string[]; tags: string[]; paragraphs: string[] }

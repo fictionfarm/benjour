@@ -12,6 +12,7 @@ export interface RecordsState {
   recordAttempt: (attempt: Omit<Attempt, 'at'>) => Promise<void>
   recordFluency: (record: FluencyInput) => Promise<void>
   /** Attaches Gemini audio analysis to an already-saved reread repetition (append-only on disk). */
+  attachShadowAudioAnalysis?: (sessionId: string, sentenceIndex: number, analysis: AudioAnalysis) => Promise<void>
   attachFluencyAudioAnalysis?: (sessionId: string, rep: number, analysis: AudioAnalysis) => Promise<void>
   recordReading: (record: ReadingInput) => Promise<void>
   recordListening: (record: ListeningInput) => Promise<void>

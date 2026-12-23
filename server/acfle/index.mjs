@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
-import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import { contentDirectory } from '../contentStore.mjs'
+import { keptFile } from '../keptFile.mjs'
 import { contentSectionRoot } from '../contentLibrary.mjs'
 import { safePath } from '../textbooks/paths.mjs'
 import { prepareAcfle } from './grade.mjs'
@@ -25,11 +25,19 @@ async function read(root, name) {
   try { return await file.readFile('utf8') } finally { await file.close() }
 }
 
+/** The bank's text, hash and parsed items: kept while the file is unchanged (keptFile.mjs); the items are only read. */
+const parsedBanks = new WeakMap()
+async function bank(root) {
+  const file = await keptFile(await safePath(root, 'exercises.json'), () => read(root, 'exercises.json'))
+  if (!parsedBanks.has(file)) parsedBanks.set(file, JSON.parse(file.raw))
+  return { sha256: file.sha256, items: parsedBanks.get(file) }
+}
+
 /** Only explicitly reviewed exercise IDs qualify; candidates are never read. */
-function reviewedIds(map, unit, raw) {
+function reviewedIds(map, unit, sha256) {
   if (map.schemaVersion !== 1 || map.status !== 'approved' || map.reviewedBy !== 'Claude' ||
       typeof map.reviewedAt !== 'string' || !Number.isFinite(Date.parse(map.reviewedAt)) ||
-      map.exercisesSha256 !== createHash('sha256').update(raw).digest('hex')) return []
+      map.exercisesSha256 !== sha256) return []
   const ids = map.units?.[unit]
   if (ids === undefined) return []
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !ID.test(id))) throw new Error('单元审核映射无效')
@@ -41,18 +49,17 @@ export async function readAcfleUnit(directory, unit, random = Math.random) {
   if (!UNIT.test(unit)) throw new TypeError('无效的 ac-fle 单元编号')
   // The bundled content library's ac-fle bank wins over the local archive's copy.
   const root = contentSectionRoot(directory, 'acfle', 'exercises.json')
-  let map, raw
+  let map, items, sha256
   try {
-    map = JSON.parse(await read(root, 'unit-map.json'))
-    raw = await read(root, 'exercises.json')
+    map = JSON.parse(await read(root, 'unit-map.json'));
+    ({ items, sha256 } = await bank(root))
   } catch (error) { if (error.code === 'ENOENT') return []; throw error }
-  const items = JSON.parse(raw)
   if (!Array.isArray(items) || items.some((item) => !ID.test(item?.id))) throw new Error('题库结构无效')
-  const ids = reviewedIds(map, unit, raw), lookup = new Map(items.map((item) => [item.id, item]))
+  const ids = reviewedIds(map, unit, sha256), lookup = new Map(items.map((item) => [item.id, item]))
   if (ids.some((id) => !lookup.has(id))) throw new Error('审核映射含不存在的题目')
   const allIds = new Set(Object.values(map.units ?? {}).flat())
   const familyIds = [...new Set(items.filter((item) => allIds.has(item.id) && verifiedAcfle(item)).map((item) => `acfle:${item.sourceRef.id}`))]
-  const topics = await readTopicMap(root, { source: 'acfle', familyIds, hashes: { exercisesSha256: createHash('sha256').update(raw).digest('hex') } })
+  const topics = await readTopicMap(root, { source: 'acfle', familyIds, hashes: { exercisesSha256: sha256 } })
   return ids.map((id) => lookup.get(id)).filter(verifiedAcfle).map((item) => {
     const { grammarTopic: _ignored, ...question } = item
     const topic = topics.get(`acfle:${item.sourceRef.id}`)

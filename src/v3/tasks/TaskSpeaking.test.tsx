@@ -55,7 +55,7 @@ it('requires confirmation, never autosaves raw ASR or flushes it, checks confirm
   expect(screen.getByText(/录音不保存、不发送/u)).toBeVisible()
   const field = await record(user)
   expect(field).toHaveValue(asr)
-  expect(startSpeechRecorder).toHaveBeenCalledWith(240, expect.any(AbortSignal))
+  expect(startSpeechRecorder).toHaveBeenCalledWith(240, expect.any(AbortSignal), { keepWarmMs: 0 })
   fireEvent.change(field, { target: { value: corrected } })
   await new Promise((resolve) => setTimeout(resolve, 850))
   await callbacks.at(-1)!()
@@ -72,7 +72,7 @@ it('requires confirmation, never autosaves raw ASR or flushes it, checks confirm
   expect(call[2]?.source === 'spoken' && call[2].seconds).toBeGreaterThan(0)
   await waitFor(() => expect(tasksApi.check).toHaveBeenLastCalledWith(base.taskId, corrected, expect.any(AbortSignal)), { timeout: 3000 })
   expect(screen.getByText(/现在 12 词 · 3 句$/u)).toBeVisible()
-  expect(screen.getByText('检查没有发现问题')).toBeVisible()
+  expect(screen.getByText('符合要求')).toBeVisible()
   await user.click(screen.getByRole('button', { name: '请 AI 批改' }))
   expect(tasksApi.mark).toHaveBeenCalledWith(base.taskId, false, expect.any(AbortSignal))
   expect(JSON.stringify(vi.mocked(tasksApi.draft).mock.calls)).not.toContain('audio')
@@ -149,6 +149,6 @@ it('switches legacy written to spoken, preserves the written version and require
 it.each([['A1', '1:00'], ['A2', '1:00'], ['B1', '1:30'], ['B2', '2:00'], ['C1', '2:00']] as const)('uses the %s speaking target and four-minute maximum', (level, target) => {
   const data = fixture(); data.task.level = level
   setup(data)
-  expect(screen.getByText(`目标 ${target} · 最长 4:00，到时自动停止。录音只在本次练习中保留。`)).toBeVisible()
+  expect(screen.getByText(`目标 ${target} · 最长 4:00 · 录音离开本页即删`)).toBeVisible()
   expect(document.querySelectorAll('.btn3.primary')).toHaveLength(1)
 })

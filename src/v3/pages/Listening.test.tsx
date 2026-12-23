@@ -225,7 +225,7 @@ describe('blind listening v2 flow (DOM simulation)', () => {
     render(<StrictMode><App /></StrictMode>)
     fireEvent.click(await screen.findByRole('button', { name: '出一组新题' }))
     expect(await screen.findByRole('heading', { name: '只听音频' })).toBeVisible()
-    expect(screen.getByText(/这段音频太短，不出题/)).toBeVisible()
+    expect(screen.getByText(/音频太短，不出题/)).toBeVisible()
     expect(screen.queryByRole('button', { name: '重试出题' })).not.toBeInTheDocument()
     expect(listeningApi.questions).toHaveBeenCalledOnce()
     expect(learnApi.addListening).not.toHaveBeenCalled()
@@ -322,7 +322,9 @@ describe('blind listening v2 flow (DOM simulation)', () => {
     await user.click(first)
     const ready = screen.getByRole('complementary', { name: '就绪' })
     await vi.waitFor(() => expect(within(ready).getByRole('link', { name: '开始盲听' })).toHaveAttribute('href', '#/listening?textbook=latelier-a1&media=audio-0&questions=new'))
-    expect(within(ready).getByRole('link', { name: '先只听' })).toHaveAttribute('href', '#/listening?textbook=latelier-a1&media=audio-0&listen=1')
+    // 先只听 plays here and goes nowhere: it is a button, not a second way into the session page.
+    expect(within(ready).queryByRole('link', { name: '先只听' })).toBeNull()
+    expect(within(ready).getByRole('button', { name: '先只听' })).toBeEnabled()
     await user.click(screen.getByRole('radio', { name: 'RFI 电台' }))
     expect(within(screen.getByRole('navigation', { name: 'RFI 节目' })).getByRole('button', { name: '每日盲听' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: '每日盲听' })).toBeVisible()
@@ -341,10 +343,17 @@ describe('blind listening v2 flow (DOM simulation)', () => {
     vi.mocked(listeningApi.catalogue).mockResolvedValue([])
     window.location.hash = '/listening?group=rfi'
     render(<StrictMode><App /></StrictMode>)
+    // 每日盲听 has no list (the day's episode is shown instead); a programme's own list starts with its next episode.
+    expect(screen.queryByRole('button', { name: /^下一期/u })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Journal en français facile' }))
+    vi.mocked(listeningApi.preview).mockResolvedValue(material)
     fireEvent.contextMenu(await screen.findByRole('button', { name: /^下一期/u }), { clientX: 120, clientY: 80 })
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['开始盲听', '先只听（不答题）'])
     fireEvent.click(screen.getByRole('menuitem', { name: '先只听（不答题）' }))
-    await vi.waitFor(() => expect(window.location.hash).toBe('#/listening?mode=practice&listen=1'))
+    // It plays in place: the next episode is looked up without choosing it, and the page stays.
+    await vi.waitFor(() => expect(listeningApi.preview).toHaveBeenCalledWith(undefined, 'rfi-journal-facile'))
+    expect(window.location.hash).toBe('#/listening?group=rfi')
+    expect(listeningApi.next).not.toHaveBeenCalled()
   })
 
   it('opens on the RFI programmes when a material prompt returns there', async () => {
@@ -779,7 +788,7 @@ it('11c offers two explicit choices and redoes checked old questions without gen
   const user = userEvent.setup()
   expect(await screen.findByRole('button', { name: '重做上次的题' })).toBeVisible()
   expect(screen.getByRole('button', { name: '出一组新题' })).toBeVisible()
-  expect(screen.getByText('新题预计约 7 分钟。')).toBeVisible()
+  expect(screen.getByText('新题预计约 7 分钟')).toBeVisible()
   expect(listeningApi.questions).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: '重做上次的题' }))
   await screen.findByRole('button', { name: '播放第一遍' }); ready()
@@ -799,7 +808,8 @@ it('11c offers two explicit choices and redoes checked old questions without gen
 it('11c explains missing old questions before explicitly starting a new group', async () => {
   window.location.hash = '/listening?mode=today'
   render(<StrictMode><App /></StrictMode>)
-  expect(await screen.findByText('没有可重做的本机题组，会重新出题。')).toBeVisible()
+  // With nothing to redo the page offers a new group only; no sentence says so.
+  expect(await screen.findByRole('button', { name: '出一组新题' })).toBeVisible()
   expect(screen.queryByRole('button', { name: '重做上次的题' })).toBeNull()
   expect(listeningApi.questions).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: '出一组新题' }))

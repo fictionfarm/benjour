@@ -114,8 +114,8 @@ function ListeningLoadStatus({ error, today = false, retry }: { error?: string; 
     <h1 className={today ? undefined : 'sr-only'}>盲听</h1>
     {error ? <div role="alert"><p className="error3">{error}</p>
       {retry && <button className="btn3" type="button" onClick={retry}>重新读取节目</button>}
-    </div> : <p role="status" className="note3">正在读取盲听节目…</p>}
-    <p><Link className="btn3 quiet" to={today ? '/' : '/listening'}>{today ? '回到今天' : '回到盲听'}</Link></p>
+      <p><Link className="btn3 quiet" to={today ? '/' : '/listening'}>{today ? '回到今天' : '回到盲听'}</Link></p>
+    </div> : <p role="status" className="note3 v8-late">正在读取盲听节目…</p>}
   </div>
 }
 
@@ -332,22 +332,23 @@ function ListeningSession({ material, today, dailyPractice = false, onSaved, rep
   }
 
   const preparation = <>
-      {stage !== 'retell' && questions && (prepared?.result?.retellComparison === false || !prepared?.result?.points?.length) && <p className="note3">这组没有核对过的复述要点，复述只保存，不对照。</p>}
       {!questions && !questionError && <ListeningPreparation key={questionAttempt} effort={effort}
         progress={progress?.attempt === questionAttempt ? progress.value : undefined}
         onListenOnly={() => { budget.setLimit(Infinity); setListenOnly(true) }} />}
       {questionError && <div role="alert">{retired && !questions ? <CodexRetired then="可以出题" /> : <p className="error3">{questionError}</p>}<div className="row3">{!(retired && !questions) && <button type="button" className="btn3" onClick={() => { setQuestionMode('new'); setQuestionAttempt((value) => value + 1) }}>重试出题</button>}<button type="button" className="btn3 quiet" onClick={() => { budget.setLimit(Infinity); setListenOnly(true) }}>先只听</button></div></div>}
   </>
 
+  // Started from the catalogue, the choice of question group is shown only when there is one to make: while this Mac
+  // is asked, the page stays as it was while the episode was read (a chooser shown for a moment reads as a second jump).
+  if (!questionMode && !listenOnly && start === 'auto' && !entry && !entryError) return <ListeningLoadStatus today={today} />
   if (!questionMode && !listenOnly) return <div className="page3 session3 listening3 page5-fixed rd-listen rd-listen-entry">
     <PageHead title="盲听" hideTitle={!today} headingRef={heading} subtitle={material.source.name} />
     <Panel tone="rose" className="page5-stack" data-primary>
-      <h2>选择题组</h2>
+      <h2>题组</h2>
       {material.lastResult && <p>上次 {material.lastResult.correct}/{material.lastResult.total}</p>}
       {!entry && !entryError && <p role="status">正在读取本机题组…</p>}
       {entryError && <p role="alert">{entryError} <button className="btn3" onClick={() => setEntryAttempt((n) => n + 1)}>重新读取</button></p>}
       {entry && <>
-        {!entry.previousKey && <p className="note3">没有可重做的本机题组，会重新出题。</p>}
         <div className="row3">
           {entry.previousKey && <button type="button" className="btn3 primary" disabled={entryBusy} onClick={() => {
             setEntryBusy(true); setEntryError('')
@@ -359,7 +360,7 @@ function ListeningSession({ material, today, dailyPractice = false, onSaved, rep
           }}>重做上次的题</button>}
           <button type="button" className={`btn3${entry.previousKey ? '' : ' primary'}`} disabled={entryBusy} onClick={() => setQuestionMode('new')}>出一组新题</button>
         </div>
-        <p className="note3">新题预计约 {Math.max(1, Math.round((entry.estimatedSeconds ?? listeningPreparationSeconds(effort)) / 60))} 分钟。</p>
+        <p className="note3">新题预计约 {Math.max(1, Math.round((entry.estimatedSeconds ?? listeningPreparationSeconds(effort)) / 60))} 分钟</p>
       </>}
       <button type="button" className="btn3 quiet" onClick={() => { budget.setLimit(Infinity); setListenOnly(true) }}>先只听</button>
     </Panel>
@@ -390,6 +391,14 @@ function ListeningSession({ material, today, dailyPractice = false, onSaved, rep
           : <button ref={resultButton} type="button" className="btn3 primary" onClick={showResult}>{material.textbook ? '交卷，查看结果与原文' : replayed ? '查看结果与原文' : '跳过，查看结果'}</button>}
       </div>
     </div></>}
+    {/* The round's result beside its detail, as the saved result is laid out: what it came to on the left, each answer and the text on the right. */}
+    {!listenOnly && stage === 'result' && questions && <div className="listening8-outcome">
+      <p className="fluency3-score" role="status">{questions.length} 题，答对 {correct} 题。</p>
+      <p role="status" aria-label="各类答题结果">{listeningCategoryResults(questions, answers)}</p>
+      {prepared?.result?.warnings?.map((warning, i) => <p key={i} className="note3">{warning}</p>)}
+      <ListeningRetellResult retell={retell} feedback={feedback} points={prepared?.result?.points ?? []} pending={feedbackPending} error={feedbackError}
+        retryDisabled={saving || feedbackPending} onRetry={() => void retryFeedback()} onLocate={locate} />
+    </div>}
     {!listenOnly && !material.textbook && stage === 'result' && !practiceOpen && <p><button ref={practiceTrigger} type="button" className="btn3" onClick={() => setPracticeOpen(true)}>对原文出题</button></p>}
     </ScrollArea>
     {!listenOnly && !material.textbook && stage === 'result' && practiceOpen && <MaterialPractice input={{ kind: 'rfi', pageUrl: material.episode.pageUrl }}
@@ -400,7 +409,7 @@ function ListeningSession({ material, today, dailyPractice = false, onSaved, rep
       preparation={preparation} preparingSince={progress?.attempt === questionAttempt ? progress.value.startedAt : undefined} preparationError={questionError}
       onSubmit={submitRetell} onSkip={() => submitRetell({ mode: 'skipped' })} /> : <><ScrollArea className="page5-scroll" label="听力作答与结果">
     {listenOnly ? <>
-      <p>{material.listenOnly || prepared?.result?.listenOnly ? '这段音频太短，不出题。' : '这次先只听，不答题。'}{material.textbook && '听到 80% 会自动记为已听。'}</p>
+      {(material.listenOnly || prepared?.result?.listenOnly || material.textbook) && <p>{(material.listenOnly || prepared?.result?.listenOnly) && '音频太短，不出题。'}{material.textbook && '听到 80% 记为已听。'}</p>}
       <p><Link className="btn3" to={homeOf(today, material)}>{today ? '回到今天' : '回到盲听目录'}</Link></p>
     </> : <>
 
@@ -409,11 +418,6 @@ function ListeningSession({ material, today, dailyPractice = false, onSaved, rep
     {stage === 'questions' && question && <ListeningQuestionForm key={index} question={question} number={index + 1} total={questions.length} onConfirm={confirm} />}
 
     {stage === 'result' && questions && <>
-      <p className="fluency3-score" role="status">{questions.length} 题，答对 {correct} 题。</p>
-      <p role="status" aria-label="各类答题结果">{listeningCategoryResults(questions, answers)}</p>
-      {prepared?.result?.warnings?.map((warning, i) => <p key={i} className="note3">{warning}</p>)}
-      <ListeningRetellResult retell={retell} feedback={feedback} points={prepared?.result?.points ?? []} pending={feedbackPending} error={feedbackError}
-        retryDisabled={saving || feedbackPending} onRetry={() => void retryFeedback()} onLocate={locate} />
       <p lang="fr" className="listening3-programme">{material.episode.title}</p>
       <ListeningAnswers questions={questions} answers={answers} onLocate={locate} />
       {prepared?.result?.transcript ? <section className="listening3-transcript"><h2>{prepared.result.transcript.accuracy === 'asr' ? '机器转写 · 仅供大意题参考' : material.textbook ? '教材原文' : '官方文稿'}</h2>

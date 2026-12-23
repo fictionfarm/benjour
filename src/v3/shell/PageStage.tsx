@@ -1,6 +1,6 @@
 import { Component, createRef, type ReactNode } from 'react'
 import { prefersReducedMotion } from './appearance'
-import { capturePage, emitTabDrag, moveBetween, PAGE_EASE, PAGE_FLICK, PAGE_PUSH, PAGE_RESIST, PAGE_SWIPE, PAGE_UNDER, DRAG_CLICK_GUARD, SWIPE_LEAD, onWords, restoreScroll, scrollsSideways, type Move, type Place } from './pageMotion'
+import { capturePage, emitTabDrag, moveBetween, PAGE_EASE, PAGE_FLICK, PAGE_PUSH, PAGE_RESIST, PAGE_SWIPE, PAGE_UNDER, DRAG_CLICK_GUARD, onWords, restoreScroll, scrollsSideways, type Move, type Place } from './pageMotion'
 
 interface Props {
   /** Changes when another page is shown. */
@@ -18,7 +18,8 @@ type Snapshot = { ghost: HTMLElement | null; move: Move | undefined } | null
 /** How many pages' still copies are kept for the swipe preview. */
 const STILLS = 12
 
-/** The frame the page lives in. It plays the push between pages and follows a sideways swipe.
+/** The frame the page lives in. It plays the push between pages and follows a sideways drag with the pointer.
+    A two-finger swipe on the trackpad does nothing (2026-12-14: it turned pages by accident in the middle of an exercise).
     A class, for getSnapshotBeforeUpdate: the one moment the page being left is still in the DOM. */
 export class PageStage extends Component<Props> {
   private body = createRef<HTMLDivElement>()
@@ -36,7 +37,6 @@ export class PageStage extends Component<Props> {
 
   componentDidMount() {
     const body = this.body.current
-    body?.addEventListener('wheel', this.wheel, { passive: false })
     body?.addEventListener('pointerdown', this.down)
     body?.addEventListener('pointermove', this.move)
     body?.addEventListener('pointerup', this.up)
@@ -44,7 +44,6 @@ export class PageStage extends Component<Props> {
   }
   componentWillUnmount() {
     const body = this.body.current
-    body?.removeEventListener('wheel', this.wheel)
     body?.removeEventListener('pointerdown', this.down)
     body?.removeEventListener('pointermove', this.move)
     body?.removeEventListener('pointerup', this.up)
@@ -138,42 +137,6 @@ export class PageStage extends Component<Props> {
     this.body.current?.removeAttribute('data-moving')
   }
 
-  private wheel = (event: WheelEvent) => {
-    const { before, after } = this.props, drag = this.drag, body = this.body.current, main = this.main()
-    if (!body || !main || event.ctrlKey || (!before && !after) || prefersReducedMotion()) return
-    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.4
-    if (drag.locked) {
-      // The trackpad keeps sending the swipe's momentum after the page has changed: swallow it.
-      if (sideways) event.preventDefault()
-      window.clearTimeout(drag.unlock)
-      drag.unlock = window.setTimeout(() => { drag.locked = false }, 180)
-      return
-    }
-    if (!drag.tracking) {
-      if (!sideways || this.running || scrollsSideways(event.target, event.deltaX, body)) { drag.lead = 0; return }
-      // The swipe is followed once it has gone 18 px sideways (Neon's threshold, counted over the
-      // gesture and not per event: a slow swipe sends 3 to 10 px at a time and must still be followed).
-      drag.lead += event.deltaX
-      window.clearTimeout(drag.calm)
-      drag.calm = window.setTimeout(() => { drag.lead = 0 }, 120)
-      event.preventDefault()
-      if (Math.abs(drag.lead) < SWIPE_LEAD) return
-      drag.lead = 0
-      drag.tracking = true
-      drag.offset = 0
-      return
-    }
-    event.preventDefault()
-    const target = this.follow(drag.offset - event.deltaX)
-    window.clearTimeout(drag.idle)
-    if (target && Math.abs(drag.offset) > body.clientWidth * PAGE_SWIPE) {
-      drag.locked = true
-      drag.unlock = window.setTimeout(() => { drag.locked = false }, 180)
-      this.leave(target)
-      return
-    }
-    drag.idle = window.setTimeout(this.settle, 120)
-  }
   /** The page follows the hand by `offset`; returns the page that lies that way, if any. */
   private follow(offset: number) {
     const { before, after, tabs } = this.props, drag = this.drag, body = this.body.current, main = this.main()

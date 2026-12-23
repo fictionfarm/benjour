@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { frenchSpacing } from '@/lib/frenchSpacing'
 import { Link, useNavigate } from 'react-router-dom'
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { materialWithdrawn } from '@/learn/pruning.mjs'
@@ -69,12 +70,13 @@ function Textbooks({ query }: { query: string }) {
     tag={lead === mainline ? { text: '当前主线', tone: 'slate' } : lead.done > 0 ? { text: '正在读', tone: 'oat' } : undefined}
     leadTitle={lead === mainline && plan?.position.current ? `${lead.title} · Unité ${plan.position.current.unit}` : lead.title}
     tagOf={(item) => item === mainline ? '主线中' : belowStart(item.id) ? '起点以下 · 已跳过' : undefined}>
-    <TextbookPreview key={selected.id} item={selected} />
+    <TextbookPreview key={selected.id} item={selected} lead={selected === lead} />
   </Shelf>
 }
 
-/** A bundled textbook's units, each with its steps; an import or Édito has no unit list here and just opens. */
-function TextbookPreview({ item }: { item: ShelfItem }) {
+/** A bundled textbook's units, each with its steps; an import or Édito has no unit list here and just opens.
+    The one in the strip above is opened from there: its preview repeats no button (one way in per screen). */
+function TextbookPreview({ item, lead }: { item: ShelfItem; lead: boolean }) {
   const bundled = /^\/library\/textbooks\/(?!imported\/)[^/]+(\/[^/]+)?$/u.test(item.to)
   const [book, setBook] = useState<Textbook>()
   useEffect(() => {
@@ -85,10 +87,10 @@ function TextbookPreview({ item }: { item: ShelfItem }) {
   }, [bundled, item.id])
   const units = book?.id === item.id ? book.units : []
   return <>
-    <PreviewHead item={item} action={<Link className="btn3 small" to={item.to} aria-label={`${openLabel(item)} ${item.title}`}>{openLabel(item)}</Link>} />
+    <PreviewHead item={item} action={lead ? undefined : <Link className="btn3 small" to={item.to} aria-label={`${openLabel(item)} ${item.title}`}>{openLabel(item)}</Link>} />
     {units.length > 0 ? <ul className="v8-unit-list" aria-label="单元">{units.map((unit) => <UnitCard key={unit.unit} book={book!} unit={unit} />)}</ul>
-      : <p className="v8-meta v8-shelf-note">{bundled ? book ? '这本没有单元目录。' : '正在读取目录…' : item.to.includes('/imported/') ? '导入的课本从目录页进入。' : '在本机的 PDF 里读。'}</p>}
-    {bundled && <Link className="btn3 quiet small v8-shelf-more" to={`/library/textbooks/${encodeURIComponent(item.id)}`}>完整目录与音频</Link>}
+      : bundled ? <p className="v8-meta v8-shelf-note">{book ? '没有单元目录' : '正在读取目录…'}</p> : null}
+    {bundled && <Link className="btn3 quiet small v8-shelf-more" to={`/library/textbooks/${encodeURIComponent(item.id)}`}>目录与音频</Link>}
   </>
 }
 const STEP_SHORT: Record<string, string> = { input: '输入', focus: '聚焦', vocabulary: '词汇', output: '输出', fluency: '流利', quiz: '测验' }
@@ -140,8 +142,8 @@ function Literature({ query }: { query: string }) {
         <span className="v8-meta">第 {chapter.from}–{chapter.to} 段{state && ` · ${state}`}</span>
       </Link></li>
     })}</ul> : excerpt && excerpt.length > 0 ? <div className="v8-shelf-excerpt" lang="fr" aria-label={at >= 0 ? '读到这里' : '开头'}>{excerpt.map((text, index) => <p key={index}>{text}</p>)}</div>
-      : <p className="v8-meta v8-shelf-note">还没有章节目录。</p>}
-    <Link className="btn3 primary v8-shelf-enter" to={selected.to} aria-label={`${openLabel(selected)} ${selected.title}`}>{selected.done > 0 && selected.done < 1 ? '继续读' : '进入阅读'}</Link>
+      : null}
+    {selected !== lead && <Link className="btn3 v8-shelf-enter" to={selected.to} aria-label={`${openLabel(selected)} ${selected.title}`}>{openLabel(selected)}</Link>}
   </Shelf>
 }
 
@@ -182,12 +184,13 @@ function Shelf({ kind, items, query, lead, selected, choose, tag, leadTitle, lea
           <p className="v8-meta">{lead.meta}</p>
           {lead.done > 0 && <p className="v8-ribbon-progress"><span className="v8-bar" data-tone={kind === 'literature' ? 'oat' : undefined} style={{ '--share': lead.done } as CSSProperties} aria-hidden="true"><span /></span><span className="v8-meta">{Math.round(lead.done * 100)}%</span></p>}
         </div>
-        <Link className="btn3 primary" to={lead.to} aria-label={`${openLabel(lead)} ${lead.title}`}>{leadAction ?? (lead.done > 0 && lead.done < 1 ? '继续阅读' : '打开')}</Link>
+        <Link className="btn3 primary" to={lead.to} aria-label={`${openLabel(lead)} ${lead.title}`}>{leadAction ?? openLabel(lead)}</Link>
       </section>
       {shown.length === 0 ? <Empty title="没有符合的书" /> : <ul className="v8-covers" aria-label={`全部${NAMES[kind]}`}>{shown.map((item) => <li key={item.id} data-shelf-id={item.id}>
         <button type="button" className="v8-cover-pick" aria-pressed={item === selected} onClick={() => choose(item.id)} onDoubleClick={() => { void navigate(item.to) }}>
           <Cover id={item.id} title={item.title} line={item.line} kind={item.kind} image={item.image} />
-          <span className="v8-cover-title" lang="fr">{item.coverCaption ?? item.caption ?? item.title}</span>
+          {item.coverCaption === '' ? <span className="sr-only" lang="fr">{item.caption ?? item.title}</span>
+            : <span className="v8-cover-title" lang="fr">{item.coverCaption ?? item.caption ?? item.title}</span>}
           <span className="v8-meta">{[tagOf?.(item), item.meta].filter(Boolean).join(' · ')}</span>
         </button>
       </li>)}</ul>}
@@ -216,6 +219,14 @@ function Cahiers({ query }: { query: string }) {
   const issues = index?.issues.filter((entry) => !materialWithdrawn(records?.pruning, 'magazine', entry.id)) ?? []
   const readable = (entry: Issue) => entry.articles.filter((piece) => !materialWithdrawn(records?.pruning, 'magazine', piece.id))
   const line = (entry: Issue) => entry.number ? `N° ${entry.number}` : entry.title
+  // The magazine's name: what every issue's title starts with, up to its first separator.
+  const SEPARATOR = /\s+[·—–-]\s+/u
+  const names = new Set(issues.map((entry) => entry.title.split(SEPARATOR)[0]))
+  const shared = issues.length > 1 && names.size === 1 ? [...names][0] : undefined
+  const own = (title: string) => {
+    const rest = title.replace(/^Cahiers du cin[ée]ma(\s*[·—–-]\s*|$)/iu, '')
+    return shared && rest.startsWith(shared) ? rest.slice(shared.length).replace(/^\s*[·—–-]\s*/u, '') : rest
+  }
   // When each article was last read: the issue read last leads, and the article left last is where it goes on.
   const readAt = new Map<string, string>()
   for (const entry of records?.reading ?? []) if (entry.to > 0 && entry.at > (readAt.get(entry.docId) ?? '')) readAt.set(entry.docId, entry.at)
@@ -224,8 +235,9 @@ function Cahiers({ query }: { query: string }) {
     const last = [...read].sort((a, b) => readAt.get(b.id)!.localeCompare(readAt.get(a.id)!))[0]
     const next = last ?? pieces[0]
     return { issue: entry, id: entry.id, kind: 'magazine', image: catalogApi.coverUrl(entry.id), title: pieces[0]?.title ?? entry.title, line: line(entry), caption: entry.number ? `${entry.title} · N° ${entry.number}` : entry.title,
-      // Every cover here is the same magazine: its name pushed the month and number out of the two lines (2026-12-10).
-      coverCaption: [entry.title.replace(/^Cahiers du cin[ée]ma\s*[·—–-]\s*/iu, ''), entry.number && `N° ${entry.number}`].filter(Boolean).join(' · '),
+      // Every cover here is the same magazine, and the cover, the strip and the right side already name it:
+      // under a cover only what tells the issues apart, its month or theme; the number goes in the line below (2026-12-14).
+      coverCaption: own(entry.title),
       meta: `${pieces.length} 篇${read.length ? ` · 读过 ${read.length} 篇` : ''}`, to: next ? `/library/cahiers/${encodeURIComponent(next.id)}` : '/library/cahiers',
       done: pieces.length ? read.length / pieces.length : 0, at: last ? readAt.get(last.id) : undefined }
   })
@@ -251,17 +263,18 @@ function Cahiers({ query }: { query: string }) {
     if (piece.section && piece.section !== lastSection) rows.push(<li key={`section-${piece.id}`} className="v8-rows-group" lang="fr">{piece.section}</li>)
     lastSection = piece.section
     rows.push(<li key={piece.id} data-article-id={piece.id}><Link className="v8-unit-card v8-chapter" to={`/library/cahiers/${encodeURIComponent(piece.id)}`}>
-      <span className="v8-unit-title" lang="fr">{piece.title}</span>
-      <span className="v8-meta">{[piece.author || '署名不详', `${piece.readMinutes} 分钟`, piece.level, readAt.has(piece.id) ? '读过' : undefined].filter(Boolean).join(' · ')}</span>
+      <span className="v8-unit-title" lang="fr">{frenchSpacing(piece.title)}</span>
+      <span className="v8-meta">{[piece.readMinutes > 0 ? piece.author || '署名不详' : '题图页', piece.readMinutes > 0 && `${piece.readMinutes} 分钟`, piece.readMinutes > 0 && piece.level, readAt.has(piece.id) ? '读过' : undefined].filter(Boolean).join(' · ')}</span>
     </Link></li>)
   }
   return <div ref={root} className="v8-shelf-host"><Shelf kind="cahiers" items={items} query={query} lead={lead} selected={selected} choose={setChosen}
+    tagOf={(item) => (item as typeof items[number]).issue.number ? item.line : item.coverCaption ? undefined : item.caption}
     tag={lead.at ? { text: `本期在读 · ${lead.line}`, tone: 'sage' } : { text: lead.line ?? '最新一期', tone: 'sage' }} leadTitle={lead.title}
-    leadAction={lead.at ? '继续精读' : '从第一篇读'}>
+    leadAction={lead.at ? '继续读' : '从第一篇读'}>
     <header className="v8-shelf-preview-head">
       <div><h2 lang="fr">{selected.caption}</h2><p className="v8-meta">{articles.length} 篇 · {articles.reduce((sum, piece) => sum + piece.readMinutes, 0)} 分钟</p></div>
     </header>
     <ul className="v8-unit-list" aria-label="本期文章">{rows}</ul>
-    {first && <Link className="btn3 primary v8-shelf-enter" to={`/library/cahiers/${encodeURIComponent(first.id)}`}>从第一篇读</Link>}
+    {first && selected !== lead && <Link className="btn3 v8-shelf-enter" to={`/library/cahiers/${encodeURIComponent(first.id)}`}>从第一篇读</Link>}
   </Shelf></div>
 }

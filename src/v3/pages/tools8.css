@@ -112,6 +112,14 @@ html:root .main3 .v8-ref-page .rd-sections .rd-score a { color: var(--ink-2); te
 html:root .main3 .v8-ref-page .rd-sections .rd-score a:hover { text-decoration: underline; text-underline-offset: 3px; }
 html:root .main3 .v8-ref-page .rd-sections .rd-score span { display: inline; }
 html:root .main3 .v8-ref-page .rd-sections .rd-score span + span::before { content: ' · '; }
+/* 卷面: the paper's parts side by side, each a short list of its exercises. */
+.v8-exam-paper { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 26px; padding: 4px 8px 0; }
+html:root .main3 .v8-ref-page .v8-exam-paper h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding-bottom: 5px; border-bottom: 0.5px solid var(--line); color: var(--muted); font: 600 var(--t-micro)/1.4 var(--font-sans); letter-spacing: 0.03em; }
+.v8-exam-paper h3 small { font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.v8-exam-paper ol { margin: 0; padding: 0; list-style: none; }
+.v8-exam-paper li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 4px 0; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.v8-exam-paper li > span:first-child { color: var(--ink-2); }
+.v8-exam-paper li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:root .main3 .v8-ref-page .v8-exam-foot { margin-top: auto; padding: 8px 12px; border-radius: 10px; background: var(--surface); }
 html:root .main3 .v8-ref-page .v8-exam-foot .rd-line { margin: 0; color: var(--ink-2); font: 400 var(--t-meta)/1.6 var(--font-sans); }
 html:root .main3 .v8-ref-page .v8-exam-foot .rd-line a { color: var(--ink-2); }
@@ -126,7 +134,7 @@ html:root .main3 .v8-ref-page.t7 .tasks10-work > h2 { margin: 0; }
 html:root .main3 .v8-ref-page.t7 .rd-detail p { margin: 6px 0 0; }
 html:root .main3 .v8-ref-page.t7 .rd-detail .note3, html:root .main3 .v8-ref-page.t7 .tasks10-scroll > p:first-child { color: var(--muted); font: 400 12.5px/1.5 var(--font-sans); }
 html:root .main3 .v8-ref-page.t7 .rd-detail .btn3 { height: 26px; min-height: 0; padding: 0 10px; font-size: var(--t-meta); }
-html:root .main3 .v8-ref-page.t7 .tasks10-writing textarea { min-height: 150px; padding: 11px 13px; border-radius: var(--r-control); background: rgba(255, 255, 255, 0.72); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: 400 15px/1.6 var(--font-serif); resize: none; }
+html:root .main3 .v8-ref-page.t7 .tasks10-writing textarea { min-height: clamp(150px, calc(100vh - 500px), 460px); padding: 11px 13px; border-radius: var(--r-control); background: rgba(255, 255, 255, 0.72); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: 400 15px/1.6 var(--font-serif); resize: none; }
 html:root .main3 .v8-ref-page.t7 .tasks10-writing textarea:focus { outline: none; background: #fff; box-shadow: inset 0 0 0 1px rgba(78, 95, 110, 0.5), 0 0 0 3px var(--slate-ring); }
 /* Under the draft: one line of what is asked and what is not met yet; the full checks and what a marking sends are folded away. */
 html:root .main3 .v8-ref-page.t7 .tasks10-checks { margin-top: 8px; color: var(--muted); font: 400 var(--t-meta)/1.5 var(--font-sans); }

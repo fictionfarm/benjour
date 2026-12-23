@@ -598,6 +598,14 @@ export function startButtonMotion(win: Window = window) {
     );
     if (!selected) return;
     let record = groups.get(group);
+    // These groups were underlined tabs; most are now restyled as pills (no bottom border),
+    // where the sliding underline only showed as two dark corners under the selected pill.
+    if (
+      !record &&
+      group.matches(".filter5,.material5-tabs") &&
+      !(parseFloat(win.getComputedStyle(selected).borderBottomWidth) > 0)
+    )
+      return;
     if (!record) {
       const host = doc.createElement("div");
       host.className = `motion-selection${group.matches(".filter5,.material5-tabs") ? " is-underline" : ""}`;

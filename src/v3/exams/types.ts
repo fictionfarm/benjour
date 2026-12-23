@@ -1,4 +1,5 @@
 import type { SourceRef } from '../../learn/sourceRef.mjs'
+import type { AudioAnalysis, DebateStructure } from '../learn/types'
 
 export type SectionCode = 'co' | 'ce' | 'pe' | 'po'
 export const sectionNames: Record<SectionCode, string> = { co: '听力', ce: '阅读', pe: '写作', po: '口语' }
@@ -21,14 +22,21 @@ export interface Exam {
   mock?: { eligible: boolean; reasons: string[]; durations: MockDurations | null }
 }
 export interface ExamStart { at: string; activityId: string; sessionId: string; sourceRef: SourceRef; section: SectionCode; timed: boolean; mockId?: string }
-export interface ExamResultItem extends ExamItem { placeholder?: boolean; response: string; answer: string | null; reference: string; correct: boolean | null; awarded: number | null; criteria?: (EstimateCriterion & { estimatedPoints: number })[] | null }
+export interface ExamResultItem extends ExamItem { placeholder?: boolean; response: string; answer: string | null; reference: string; correct: boolean | null; awarded: number | null; criteria?: (EstimateCriterion & { estimatedPoints: number })[] | null
+  /** Whose figure `awarded` is, for a production item: the live examiner's mark after the oral, or the learner's own. */
+  gradedBy?: 'examiner' | 'self' }
 export type ExamResult = { started: ExamStart; submitted: false; oralExamAt?: string | null; recordings?: string[] } | {
   started: ExamStart; submitted: true; items: ExamResultItem[]; automatic: number; manual: number; score: number; total: number
   complete: boolean; transcriptPages: ExamPage[]; answerPages: ExamPage[]; elapsedSeconds: number; submittedAt: string
   reason?: 'manual' | 'time-up'; recordings?: string[]
   transcripts?: { id: string; exercises: string[]; text: string; label: string }[]
   estimate?: WritingEstimate | null; transcription?: OralTranscript | null; oralFeedback?: OralFeedback | null
+  audioAnalysis?: OralAudioAnalysis | null; oralScore?: OralScore | null
 }
+/** The examiner's mark after a live oral (server/oralScoring.mjs). `rubric`: the paper's own oral rubric, or the level's general items when the paper's rubric has no text. */
+export interface OralScore { scoreId: string; provider: 'gemini'; model: string; at: string; /** How many of the recordings the model heard itself. */ heard?: number; exercises: EstimateExercise[]; /** Since 2026-12-14 the same request gives these; older marks have none. */ summaryZh?: string; structure?: DebateStructure; speech?: AudioAnalysis | null; rubric: { kind: 'paper'; examId: string } | { kind: 'level'; level: string } }
+/** Before 2026-12-14 the recording was analysed apart from the mark, in `segments` pieces; kept for those records. */
+export interface OralAudioAnalysis { analysis: AudioAnalysis; audioSeconds: number; segments: number }
 export interface ExamScore { activityId: string; score: number; total: number; complete: boolean; at: string }
 export interface ExamHistory { last: ExamScore | null; best: ExamScore | null; active: string | null; changed: boolean; oldCount?: number }
 export interface MockDurations { co: number; ce: number; pe: number; po: { preparation: number; exam: number } }
@@ -54,7 +62,7 @@ export interface EstimateCriterion { nameFr: string; nameZh: string; maxPoints: 
 export interface EstimateExercise { itemId: string; exercise: string; maxPoints: number; criteria: EstimateCriterion[]; adviceZh: string }
 export interface ExamAIMetadata { provider: ExamAIProvider; model: string; reasoningEffort: string; cached: boolean; attempts: number; rewritten: boolean; at: string }
 export interface WritingEstimate extends ExamAIMetadata { estimateId: string; exercises: EstimateExercise[] }
-export interface OralTranscript { text: string; model: string | null; edited: boolean; at: string }
+export interface OralTranscript { text: string; model: string | null; edited: boolean; at: string; source?: 'whisper' | 'manual' | 'live' }
 export interface OralFeedback extends ExamAIMetadata {
   transcriptText: string
   feedback: { coverage: { coveredZh: string[]; missingZh: string[] }; structureZh: string; improvements: { adviceZh: string; exampleFr: string }[] }

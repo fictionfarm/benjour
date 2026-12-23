@@ -83,3 +83,15 @@ it.each(['none', '2'])('模拟考结果说明干扰项 %s，不显示零分比�
   expect(screen.getByText('官方答案：不对应任何情境')).toBeVisible()
   expect(container).not.toHaveTextContent(/0\s*\/\s*0|xxx/u)
 })
+it('模拟考口语准备段有抽题，用的是这一项的活动编号', async () => {
+  const state = writingState()
+  const oral = { ...state, submittedSections: ['co', 'ce', 'pe'] as MockState['submittedSections'], current: { ...state.current!, activityId: 'mock-fixture-po', section: 'po' as const, phase: 'preparation' as const } }
+  vi.spyOn(examsApi, 'exam').mockResolvedValue(exam)
+  vi.spyOn(examsApi, 'mock').mockResolvedValue(oral)
+  vi.spyOn(examsApi, 'mockAction').mockResolvedValue(oral)
+  const { oralDrawApi } = await import('./oralDrawApi')
+  const read = vi.spyOn(oralDrawApi, 'state').mockResolvedValue({ available: false, drawn: null })
+  view()
+  expect(await screen.findByText('这套没有考官材料，按考生册的题目准备。')).toBeVisible()
+  expect(read).toHaveBeenCalledWith('mock-fixture-po', expect.anything())
+})

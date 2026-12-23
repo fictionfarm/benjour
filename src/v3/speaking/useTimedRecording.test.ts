@@ -20,7 +20,7 @@ describe('session-only recording timer', () => {
     const done = vi.fn()
     const { result } = renderHook(() => useTimedRecording(maximum, done))
     await act(() => result.current.start())
-    expect(startSpeechRecorder).toHaveBeenCalledWith(maximum, expect.any(AbortSignal))
+    expect(startSpeechRecorder).toHaveBeenCalledWith(maximum, expect.any(AbortSignal), { keepWarmMs: 0 })
     await act(() => vi.advanceTimersByTimeAsync(maximum * 1000 + 500))
     expect(result.current.running).toBe(false)
     expect(done).toHaveBeenCalledExactlyOnceWith({ seconds: maximum, audio })

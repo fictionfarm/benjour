@@ -8,6 +8,7 @@ import { RecordsContext, type RecordsState } from '../learn/recordsContext'
 import type { LearnRecords } from '../learn/types'
 import { localDate } from '../learn/schedule'
 import { MeArchivePage as MePage, MePage as MeProgressPage } from './Me'
+import { monthDay } from './meLabels'
 import { BANK } from '../learn/bank'
 
 const original = globalThis.ResizeObserver
@@ -40,12 +41,12 @@ it('lists all 14 daily fluency records in one scrolling list, newest first, and 
   await user.click(screen.getByRole('tab', { name: '说' }))
   const list = screen.getByRole('list', { name: '变位速答记录' })
   expect(screen.queryByRole('navigation', { name: '变位速答记录分页' })).not.toBeInTheDocument()
-  const dates = () => within(screen.getByRole('list', { name: '变位速答记录' })).getAllByRole('listitem').map((row) => row.textContent.slice(0, 10))
+  const dates = () => within(screen.getByRole('list', { name: '变位速答记录' })).getAllByRole('listitem').map((row) => row.querySelector('span')!.textContent)
   expect(within(list).getAllByRole('listitem')).toHaveLength(14)
-  expect(dates()).toEqual(records.fluency.map((record) => localDate(record.at)))
+  expect(dates()).toEqual(records.fluency.map((record) => monthDay(localDate(record.at))))
   rerender(view(structuredClone(records)))
   expect(screen.getByRole('tab', { name: '说' })).toHaveAttribute('aria-selected', 'true')
-  expect(dates()).toEqual(records.fluency.map((record) => localDate(record.at)))
+  expect(dates()).toEqual(records.fluency.map((record) => monthDay(localDate(record.at))))
 })
 
 it('moves between record categories with the arrow keys along the tabs', async () => {
