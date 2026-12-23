@@ -10,7 +10,8 @@ export const meta = {
 // Claude Code 的 Workflow 脚本（不是 Node 脚本）。args：{ repo: 仓库路径, bank: 批次目录, wave: 批次名, count: 这批的材料数, start: 从清单第几项开始（可选，默认 0） }。
 // 断了重跑：args.items（要出题的序号）和 args.reviewOnly（草稿已有、只重做盲做和盲猜的序号）取自 pending.mjs 的输出，给了就不看 count 和 start。
 // 批次目录里要有 <wave>.author.json / .solve.json / .blind.json 三份清单（见 docs/question-bank.md）。
-const { repo: REPO, bank, wave, count = 0, start = 0, items, reviewOnly = [] } = args
+// args.author / args.checker 是写进 provenance 的模型名。下面用的是别名 opus、sonnet，实际版本会变；跑完对一下子代理记录里的 model，不一致就改这里的默认值和当批草稿。
+const { repo: REPO, bank, wave, count = 0, start = 0, items, reviewOnly = [], author: AUTHOR_MODEL = 'claude-opus-5-6', checker: CHECKER_MODEL = 'claude-sonnet-5-6' } = args
 const todo = items || reviewOnly.length ? [...(items ?? []).map((i) => ({ i })), ...reviewOnly.map((i) => ({ i, written: true }))] : Array.from({ length: count }, (_, k) => ({ i: start + k }))
 const item = (kind, i) => `python3 -c "import json;print(json.dumps(json.load(open('${bank}/${wave}.${kind}.json'))[${i}],ensure_ascii=False,indent=1))"`
 
@@ -36,14 +37,14 @@ ${item('author', i)}
 
 【怎么写文件】
 - 任务里 clean 为 false（原文不用整理）：不要自己抄原文。只把题目数组写到 <sheetDir>/<set>.questions.json（内容是 { "questions": [ … ] }，目录不存在就先建），然后运行
-  cd ${REPO} && node scripts/question-bank/assemble.mjs ${bank}/${wave}.author.json ${i}
+  cd ${REPO} && node scripts/question-bank/assemble.mjs "${bank}/${wave}.author.json" ${i} ${AUTHOR_MODEL} ${CHECKER_MODEL}
   它会把原文填进 passage、补上其余字段和选择题的 review，写出 draft。之后改题就改 questions 文件再运行一次这条命令。
 - clean 为 true：自己写完整的题组文件到 draft，字段如下。
 
 【题组字段（clean 为 true 时自己写；false 时由上面的命令生成）】
 - schemaVersion 1；id = set；level、modality、titleZh 照任务；material: { kind, id: material, label, locator（任务里有才写，原样） }；不写 audio。
 - passage：clean 为 false 时把 source 内容原样放入（一字不改，可去掉首尾空白）。clean 为 true 时（课本文稿）先整理再放入：把行内断行接成整句（每个说话人的话一行，保留开头的「- 」），只改明显的识别错误（缺的重音、把逗号认成句号、连在一起或断开的词、大小写），不增删内容、不润色；拿不准就不改。
-- provenance: { author: "claude-opus-5-5 出题子代理", checkedBy: "claude-sonnet-5-5 盲做子代理", createdAt: "2026-12-10" }
+- provenance: { author: "${AUTHOR_MODEL} 出题子代理", checkedBy: "${CHECKER_MODEL} 盲做子代理", createdAt: "2026-12-10" }
 - 选择题的 review 一律写 { "answer": "pending", "blind": "pending" }。
 
 【配比】按 level（不含听写的题量 / 选择 / 判断并抄原句 / 开放 / 其中长答）：
