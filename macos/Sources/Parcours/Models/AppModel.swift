@@ -15,22 +15,17 @@ final class AppModel: ObservableObject {
   @Published private(set) var webContentError: String?
   @Published private(set) var reloadToken = 0
 
-  private let syncAuthorizationToken = "\(UUID().uuidString)\(UUID().uuidString)"
   var macURL: URL {
-    let featurePort = featureServer?.port ?? ports?.feature ?? AppPorts.production.feature
-    let syncPort = syncServer?.port ?? ports?.sync ?? AppPorts.production.sync
-    return URL(string: "http://127.0.0.1:\(featurePort)/?platform=macos&syncToken=\(syncAuthorizationToken)&syncPort=\(syncPort)")!
+    let port = featureServer?.port ?? ports?.feature ?? AppPorts.production.feature
+    return URL(string: "http://127.0.0.1:\(port)/?platform=macos")!
   }
+  /// The loopback ports this app serves its own pages on: the web view trusts nothing else.
   var localPorts: Set<Int> {
-    Set([
-      syncServer.map { Int($0.port) },
-      featureServer.map { Int($0.port) },
-    ].compactMap { $0 })
+    featureServer.map { [Int($0.port)] } ?? []
   }
 
   /// 本副本的固定端口（见 AppPorts）；start() 时解析一次。
   private var ports: AppPorts?
-  private var syncServer: LocalHTTPServer?
   private var featureServer: FeatureServer?
   private var readinessTask: Task<Void, Never>?
   /// Servers sent SIGTERM whose Node process may still hold the fixed port; `retry()` waits for them.
@@ -54,7 +49,6 @@ final class AppModel: ObservableObject {
 
   func cancelQuit() { cancelQuitHandler?() }
 
-
   func start() {
     guard serverState == .idle || isFailed else { return }
     serverState = .starting
@@ -65,33 +59,14 @@ final class AppModel: ObservableObject {
       serverState = .failed("应用资源目录不存在。")
       return
     }
-    let webRoot = resourceRoot
-      .appendingPathComponent("RuntimeApp", isDirectory: true)
-      .appendingPathComponent("dist", isDirectory: true)
 
     do {
       // 固定端口，不漂移：占用时报错并由「重试」再试（SO_REUSEADDR 仍允许绑定 TIME_WAIT 端口）。
       let ports = try AppPorts.current
       self.ports = ports
-      let featurePort = ports.feature
-      let syncPort = ports.sync
-      try LoopbackPort.requireAvailable(featurePort)
-      try LoopbackPort.requireAvailable(syncPort)
-      let syncServer = try LocalHTTPServer(
-        webRoot: webRoot,
-        authorizationToken: syncAuthorizationToken,
-        port: syncPort,
-        allowedFeaturePort: featurePort
-      )
-      let featureServer = try FeatureServer(resourceRoot: resourceRoot, port: featurePort)
-      try syncServer.start()
-      do {
-        try featureServer.start()
-      } catch {
-        syncServer.stop()
-        throw error
-      }
-      self.syncServer = syncServer
+      try LoopbackPort.requireAvailable(ports.feature)
+      let featureServer = try FeatureServer(resourceRoot: resourceRoot, port: ports.feature)
+      try featureServer.start()
       self.featureServer = featureServer
       readinessTask = Task { [weak self] in
         do {
@@ -101,10 +76,8 @@ final class AppModel: ObservableObject {
           self.readinessTask = nil
         } catch {
           guard let self, !Task.isCancelled, self.featureServer === featureServer else { return }
-          self.syncServer?.stop()
           self.featureServer?.stop()
           if let server = self.featureServer { self.exitingFeatureServers.append(server) }
-          self.syncServer = nil
           self.featureServer = nil
           self.readinessTask = nil
           self.serverState = .failed(error.localizedDescription)
@@ -139,9 +112,7 @@ final class AppModel: ObservableObject {
     retryTask = nil
     featureServer?.stop()
     if let featureServer { exitingFeatureServers.append(featureServer) }
-    syncServer?.stop()
     featureServer = nil
-    syncServer = nil
     webContentReady = false
     webContentError = nil
   }

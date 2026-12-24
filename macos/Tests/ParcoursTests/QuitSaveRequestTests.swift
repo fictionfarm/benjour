@@ -12,8 +12,8 @@ final class QuitSaveRequestTests: XCTestCase {
 
   @MainActor
   func testFailureIsNotConvertedToSuccess() async {
-    let result = await QuitSaveRequest.run { complete in complete(.failed(.mirror)) }
-    XCTAssertEqual(result, .failed(.mirror))
+    let result = await QuitSaveRequest.run { complete in complete(.failed(.draft)) }
+    XCTAssertEqual(result, .failed(.draft))
   }
 
   @MainActor
@@ -29,7 +29,7 @@ final class QuitSaveRequestTests: XCTestCase {
   func testOnlyRecognizedBridgeResultsConfirmSave() {
     XCTAssertEqual(QuitSaveResult.fromJavaScript(["status": "saved"]), .saved)
     XCTAssertEqual(QuitSaveResult.fromJavaScript(["status": "failed", "stage": "draft"]), .failed(.draft))
-    XCTAssertEqual(QuitSaveResult.fromJavaScript(["status": "failed", "stage": "mirror"]), .failed(.mirror))
+    XCTAssertEqual(QuitSaveResult.fromJavaScript(["status": "failed", "stage": "unknown"]), .failed(.unavailable))
     XCTAssertEqual(QuitSaveResult.fromJavaScript(["status": "synced"]), .failed(.unavailable))
     XCTAssertEqual(QuitSaveResult.fromJavaScript(["status": "notNeeded"]), .failed(.unavailable))
     XCTAssertEqual(QuitSaveResult.fromJavaScript(nil), .failed(.unavailable))
@@ -61,12 +61,12 @@ final class QuitSaveRequestTests: XCTestCase {
     model.reload()
     model.webContentDidFail("模拟重新加载失败")
     var requestedSave = 0
-    model.quitSaveHandler = { complete in requestedSave += 1; complete(.failed(.mirror)) }
+    model.quitSaveHandler = { complete in requestedSave += 1; complete(.failed(.draft)) }
     let afterReload = await model.prepareToQuit()
-    XCTAssertEqual(afterReload, .failed(.mirror))
+    XCTAssertEqual(afterReload, .failed(.draft))
     model.shutdown()
     let afterShutdown = await model.prepareToQuit()
-    XCTAssertEqual(afterShutdown, .failed(.mirror))
+    XCTAssertEqual(afterShutdown, .failed(.draft))
     XCTAssertEqual(requestedSave, 2)
   }
 

@@ -40,41 +40,4 @@ final class WebContainerBridgeTests: XCTestCase {
     XCTAssertTrue(model.webContentReady)
     XCTAssertNil(model.webContentError)
   }
-
-  func testSaveCallbackSerializesUntrustedValuesAsJSON() throws {
-    let requestID = #"id");window.evil=true;//"#
-    let message = "磁盘已满\n请更换位置"
-    let script = try XCTUnwrap(
-      WebContainerView.Coordinator.macSaveCallbackScript(
-        requestID: requestID,
-        status: "failed",
-        message: message
-      )
-    )
-
-    let prefix = "window.__parcoursResolveMacSave?.("
-    let suffix = ");"
-    XCTAssertTrue(script.hasPrefix(prefix))
-    XCTAssertTrue(script.hasSuffix(suffix))
-    let start = script.index(script.startIndex, offsetBy: prefix.count)
-    let end = script.index(script.endIndex, offsetBy: -suffix.count)
-    let data = try XCTUnwrap(String(script[start..<end]).data(using: .utf8))
-    let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: String])
-
-    XCTAssertEqual(payload["requestId"], requestID)
-    XCTAssertEqual(payload["status"], "failed")
-    XCTAssertEqual(payload["message"], message)
-  }
-
-  func testSaveCallbackCanReportCancellationWithoutAnErrorMessage() throws {
-    let script = try XCTUnwrap(
-      WebContainerView.Coordinator.macSaveCallbackScript(
-        requestID: "request-1",
-        status: "cancelled",
-        message: nil
-      )
-    )
-    XCTAssertTrue(script.contains(#""status":"cancelled""#))
-    XCTAssertFalse(script.contains(#""message""#))
-  }
 }

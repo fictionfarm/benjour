@@ -2,7 +2,7 @@ import XCTest
 @testable import Parcours
 
 final class WebNavigationPolicyTests: XCTestCase {
-  private let ports: Set<Int> = [43_811, 43_812]
+  private let ports: Set<Int> = [43_812]
 
   private func decide(_ raw: String?, mainFrame: Bool = true, clicked: Bool = false) -> WebNavigationPolicy.Decision {
     WebNavigationPolicy.decide(url: raw.flatMap(URL.init(string:)), targetsMainFrame: mainFrame, userClickedLink: clicked, localPorts: ports)
@@ -38,12 +38,5 @@ final class WebNavigationPolicyTests: XCTestCase {
     XCTAssertEqual(decide("about:blank", mainFrame: false), .allow)
     XCTAssertEqual(decide("about:srcdoc", mainFrame: false), .allow)
     XCTAssertEqual(decide("https://example.invalid/", mainFrame: false, clicked: true), .cancel)
-  }
-
-  func testNativeMessagesOnlyFromTheMainFrameOfTheAppsPage() {
-    XCTAssertTrue(WebNavigationPolicy.acceptsMessage(isMainFrame: true, originProtocol: "http", originHost: "127.0.0.1", originPort: 43_812, localPorts: ports))
-    XCTAssertFalse(WebNavigationPolicy.acceptsMessage(isMainFrame: false, originProtocol: "http", originHost: "127.0.0.1", originPort: 43_812, localPorts: ports))
-    XCTAssertFalse(WebNavigationPolicy.acceptsMessage(isMainFrame: true, originProtocol: "https", originHost: "example.invalid", originPort: 443, localPorts: ports))
-    XCTAssertFalse(WebNavigationPolicy.acceptsMessage(isMainFrame: true, originProtocol: "http", originHost: "127.0.0.1", originPort: 5_173, localPorts: ports))
   }
 }

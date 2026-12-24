@@ -6,7 +6,7 @@ import Testing
 @Suite("LoopbackPort")
 struct LoopbackPortTests {
   @Test
-  func reusesPreferredPortLeftInServerSideTimeWait() throws {
+  func aPortLeftInServerSideTimeWaitCanBeBoundAgain() throws {
     let listener = try makeListener()
     let port = try boundPort(of: listener)
 
@@ -30,19 +30,14 @@ struct LoopbackPortTests {
     Darwin.close(client)
     Darwin.close(listener)
 
-    let chosen = try LoopbackPort.firstAvailable(preferred: port)
-    #expect(chosen == port)
+    #expect(LoopbackPort.canBind(port))
   }
 
   @Test
-  func skipsPortWithActiveListener() throws {
+  func aPortWithAnActiveListenerCannotBeBound() throws {
     let listener = try makeListener()
     defer { Darwin.close(listener) }
-    let port = try boundPort(of: listener)
-
-    let chosen = try LoopbackPort.firstAvailable(preferred: port)
-    #expect(chosen != port)
-    #expect(chosen > port)
+    #expect(!LoopbackPort.canBind(try boundPort(of: listener)))
   }
 }
 
@@ -60,7 +55,7 @@ private func loopbackAddress(port: UInt16) -> sockaddr_in {
   return address
 }
 
-/// 在 127.0.0.1 的系统分配端口上监听，带 SO_REUSEADDR（与 LocalHTTPServer、Node 的 listen 一致）。
+/// 在 127.0.0.1 的系统分配端口上监听，带 SO_REUSEADDR（与 Node 的 listen 一致）。
 private func makeListener() throws -> Int32 {
   let descriptor = Darwin.socket(AF_INET, SOCK_STREAM, 0)
   guard descriptor >= 0 else { throw SocketFailure(step: "socket", code: errno) }

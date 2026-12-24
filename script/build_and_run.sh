@@ -43,25 +43,22 @@ case "$MODE" in
       if [[ -n "$APP_PID" ]]; then
         HELPER_PID="$(/usr/bin/pgrep -P "$APP_PID" -f '/Contents/Helpers/ParcoursRuntime' \
           | /usr/bin/head -n 1 || true)"
-        SYNC_PORT="$(listening_port "$APP_PID" || true)"
         FEATURE_PORT=""
         if [[ -n "$HELPER_PID" ]]; then
           FEATURE_PORT="$(listening_port "$HELPER_PID" || true)"
         fi
-        if [[ -n "$SYNC_PORT" && -n "$FEATURE_PORT" ]]; then
+        if [[ -n "$FEATURE_PORT" ]]; then
           FEATURE_STATUS="$(/usr/bin/curl --silent --output /dev/null --write-out '%{http_code}' \
             --max-time 1 "http://127.0.0.1:$FEATURE_PORT/api/health" || true)"
-          SYNC_STATUS="$(/usr/bin/curl --silent --output /dev/null --write-out '%{http_code}' \
-            --max-time 1 "http://127.0.0.1:$SYNC_PORT/api/health" || true)"
-          if [[ "$FEATURE_STATUS" == "200" && "$SYNC_STATUS" == "401" ]]; then
-            echo "$APP_NAME is running; feature=127.0.0.1:$FEATURE_PORT; sync=127.0.0.1:$SYNC_PORT."
+          if [[ "$FEATURE_STATUS" == "200" ]]; then
+            echo "$APP_NAME is running; service=127.0.0.1:$FEATURE_PORT."
             exit 0
           fi
         fi
       fi
       sleep 0.5
     done
-    echo "$APP_NAME did not make both local services healthy within 20 seconds." >&2
+    echo "$APP_NAME did not make its local service healthy within 20 seconds." >&2
     exit 1
     ;;
   --build-only|build)

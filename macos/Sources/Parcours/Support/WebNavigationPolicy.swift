@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the learning web view may load and who may talk to the native bridge.
+/// What the learning web view may load.
 ///
 /// - The main frame only ever shows this app's own loopback pages (`http://127.0.0.1:<own port>`).
 /// - A link the learner clicks to the outside (`http`, `https`, `mailto`) opens in the default app
@@ -36,10 +36,5 @@ enum WebNavigationPolicy {
       return .openExternally
     }
     return .cancel
-  }
-
-  /// Native messages (saveJSON …) are accepted only from the app's own page in the main frame.
-  static func acceptsMessage(isMainFrame: Bool, originProtocol: String, originHost: String, originPort: Int, localPorts: Set<Int>) -> Bool {
-    isMainFrame && originProtocol.lowercased() == "http" && originHost == "127.0.0.1" && localPorts.contains(originPort)
   }
 }

@@ -6,56 +6,36 @@ import Testing
 @Suite("AppPorts")
 struct AppPortsTests {
   @Test
-  func productionKeepsItsOriginalPorts() throws {
+  func productionKeepsItsOriginalPort() throws {
+    // The real archive's page origin: changing it would orphan what WebKit stored for it.
     let ports = try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours", environment: [:], info: [:])
-    #expect(ports == AppPorts(feature: 43_782, sync: 43_781))
+    #expect(ports == AppPorts(feature: 43_782))
     #expect(FeatureServer.preferredPort == 43_782)
-    #expect(LocalHTTPServer.preferredPort == 43_781)
   }
 
   @Test
-  func everyKnownBundleHasDistinctFixedPorts() throws {
-    let resolved = try ["com.xiu.parcours", "com.xiu.parcours.qa"].map {
-      try AppPorts.resolve(bundleIdentifier: $0, environment: [:], info: [:])
-    }
-    #expect(resolved[1] == AppPorts(feature: 43_802, sync: 43_801))
-    let all = resolved.flatMap { [$0.feature, $0.sync] }
-    #expect(Set(all).count == all.count)
-    // Resolving again gives the same ports: the page origin never changes between launches.
-    #expect(try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours.qa", environment: [:], info: [:]) == resolved[1])
-  }
-
-  @Test
-  func unknownBundlesGetAStablePortOutsideTheFixedTable() throws {
+  func otherBundlesGetAStablePortThatIsNotProductions() throws {
     let first = try AppPorts.resolve(bundleIdentifier: "com.example.copy", environment: [:], info: [:])
     #expect(first == AppPorts.hashed("com.example.copy"))
     #expect(first.feature >= 44_000 && first.feature <= 45_998)
-    #expect(first.sync == first.feature - 1)
-    let fixed = AppPorts.fixed.values.flatMap { [$0.feature, $0.sync] }
-    #expect(!fixed.contains(first.feature) && !fixed.contains(first.sync))
+    #expect(first != AppPorts.production)
+    // Resolving again gives the same port: the page origin never changes between launches.
+    #expect(try AppPorts.resolve(bundleIdentifier: "com.example.copy", environment: [:], info: [:]) == first)
     #expect(try AppPorts.resolve(bundleIdentifier: nil, environment: [:], info: [:]) == AppPorts.hashed(""))
   }
 
   @Test
-  func environmentOverridesInfoPlistWhichOverridesTheTable() throws {
+  func environmentOverridesInfoPlistWhichOverridesTheBundleRule() throws {
     let info: [String: Any] = ["ParcoursPort": 47_000]
-    #expect(try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours.qa", environment: [:], info: info)
-      == AppPorts(feature: 47_000, sync: 46_999))
-    #expect(try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours.qa", environment: ["PARCOURS_PORT": "48000"], info: info)
-      == AppPorts(feature: 48_000, sync: 47_999))
-    #expect(try AppPorts.resolve(
-      bundleIdentifier: "com.xiu.parcours.qa",
-      environment: ["PARCOURS_PORT": "48000", "PARCOURS_SYNC_PORT": "48100"],
-      info: [:]
-    ) == AppPorts(feature: 48_000, sync: 48_100))
-    #expect(try AppPorts.resolve(bundleIdentifier: nil, environment: [:], info: ["ParcoursPort": "47010", "ParcoursSyncPort": "47011"])
-      == AppPorts(feature: 47_010, sync: 47_011))
+    #expect(try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours", environment: [:], info: info) == AppPorts(feature: 47_000))
+    #expect(try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours", environment: ["PARCOURS_PORT": "48000"], info: info)
+      == AppPorts(feature: 48_000))
+    #expect(try AppPorts.resolve(bundleIdentifier: nil, environment: [:], info: ["ParcoursPort": "47010"]) == AppPorts(feature: 47_010))
   }
 
   @Test
   func invalidOverridesAreRefusedInsteadOfIgnored() {
-    for environment in [["PARCOURS_PORT": "abc"], ["PARCOURS_PORT": "80"], ["PARCOURS_PORT": "70000"],
-                        ["PARCOURS_PORT": "48000", "PARCOURS_SYNC_PORT": "48000"]] {
+    for environment in [["PARCOURS_PORT": "abc"], ["PARCOURS_PORT": "80"], ["PARCOURS_PORT": "70000"]] {
       #expect(throws: AppPortsError.self) {
         try AppPorts.resolve(bundleIdentifier: "com.xiu.parcours", environment: environment, info: [:])
       }

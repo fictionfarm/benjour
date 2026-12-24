@@ -7,13 +7,12 @@ enum QuitSaveResult: Equatable {
   case failed(Failure)
 
   enum Failure: Equatable {
-    case unavailable, draft, mirror, timedOut
+    case unavailable, draft, timedOut
 
     var message: String {
       switch self {
       case .unavailable: return "学习页面未能确认保存。"
       case .draft: return "当前练习草稿未能写入本地档案。"
-      case .mirror: return "本地草稿已写入，但本机耐久镜像未能确认同步。"
       case .timedOut: return "等待保存超过 15 秒，尚未确认最新学习内容已保存。"
       }
     }
@@ -23,11 +22,7 @@ enum QuitSaveResult: Equatable {
     guard let value = raw as? [String: String] else { return .failed(.unavailable) }
     if value["status"] == "saved" { return .saved }
     guard value["status"] == "failed" else { return .failed(.unavailable) }
-    switch value["stage"] {
-    case "draft": return .failed(.draft)
-    case "mirror": return .failed(.mirror)
-    default: return .failed(.unavailable)
-    }
+    return .failed(value["stage"] == "draft" ? .draft : .unavailable)
   }
 }
 

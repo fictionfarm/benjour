@@ -61,6 +61,8 @@ child_helper() {
     | /usr/bin/head -n 1
 }
 
+# PARCOURS_PORT, when set, is passed on: the build under test has the installed app's bundle identifier and
+# so its fixed port, which is taken while that app is open.
 /usr/bin/env -i \
   HOME="$HOME_DIR" \
   USER="${USER:-parcours-smoke}" \
@@ -69,19 +71,18 @@ child_helper() {
   TMPDIR="$TEMP_DIR/" \
   LANG="${LANG:-en_US.UTF-8}" \
   PARCOURS_DATA_DIR="$DATA_DIR" \
+  ${PARCOURS_PORT:+PARCOURS_PORT="$PARCOURS_PORT"} \
   "$APP_BINARY" >"$LOG_PATH" 2>&1 &
 APP_PID=$!
 
 FEATURE_PORT=""
-SYNC_PORT=""
 for ((attempt = 0; attempt < TIMEOUT_SECONDS * 4; attempt += 1)); do
   /bin/kill -0 "$APP_PID" 2>/dev/null || fail "copied app exited before becoming ready"
   HELPER_PID="$(child_helper "$APP_PID" || true)"
   if [[ -n "$HELPER_PID" ]]; then
     FEATURE_PORT="$(listening_port "$HELPER_PID" || true)"
   fi
-  SYNC_PORT="$(listening_port "$APP_PID" || true)"
-  if [[ -n "$FEATURE_PORT" && -n "$SYNC_PORT" ]]; then
+  if [[ -n "$FEATURE_PORT" ]]; then
     HEALTH="$(/usr/bin/curl --silent --show-error --fail --max-time 1 \
       "http://127.0.0.1:$FEATURE_PORT/api/health" 2>/dev/null || true)"
     if [[ "$HEALTH" == *'"ok":true'* && "$HEALTH" == *'"service":"parcours-local"'* ]]; then
@@ -93,8 +94,8 @@ done
 
 [[ -n "$HELPER_PID" ]] || fail "bundled Node helper did not start"
 [[ -n "$FEATURE_PORT" ]] || fail "feature service did not listen on loopback"
-[[ -n "$SYNC_PORT" ]] || fail "sync service did not listen on loopback"
-[[ "$FEATURE_PORT" != "$SYNC_PORT" ]] || fail "feature and sync services selected the same port"
+# The app process itself serves nothing: the bundled Node helper is the only listener.
+[[ -z "$(listening_port "$APP_PID" || true)" ]] || fail "the app process opened a loopback port of its own"
 
 HELPER_COMMAND="$(/bin/ps -ww -p "$HELPER_PID" -o command=)"
 HELPER_EXECUTABLE="${HELPER_COMMAND%% *}"
@@ -111,11 +112,6 @@ HELPER_CWD="$(/usr/sbin/lsof -a -p "$HELPER_PID" -d cwd -Fn 2>/dev/null \
   | /usr/bin/sed -n 's/^n//p' | /usr/bin/head -n 1)"
 [[ "$(/bin/realpath "$HELPER_CWD")" == "$(/bin/realpath "$COPIED_APP/Contents/Resources/RuntimeApp")" ]] \
   || fail "helper working directory is outside the copied app: $HELPER_CWD"
-
-SYNC_STATUS="$(/usr/bin/curl --silent --output /dev/null --write-out '%{http_code}' \
-  --max-time 2 "http://127.0.0.1:$SYNC_PORT/api/health" || true)"
-[[ "$SYNC_STATUS" == "401" ]] \
-  || fail "sync service did not enforce its per-run authorization token (HTTP $SYNC_STATUS)"
 
 SPEECH_STATUS="$(/usr/bin/curl --silent --fail --max-time 5 "http://127.0.0.1:$FEATURE_PORT/api/speech/status")"
 [[ "$SPEECH_STATUS" == *'"available":true'* && "$SPEECH_STATUS" == *'qwen3-tts-1.7b-fr-8bit'* ]] \
@@ -158,4 +154,4 @@ done
 if /bin/kill -0 "$SPEECH_PID" 2>/dev/null; then fail "speech worker survived after the app exited"; fi
 SPEECH_PID=""
 
-echo "isolated bundle smoke passed; feature=127.0.0.1:$FEATURE_PORT; sync=127.0.0.1:$SYNC_PORT"
+echo "isolated bundle smoke passed; service=127.0.0.1:$FEATURE_PORT"

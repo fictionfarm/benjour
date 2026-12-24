@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 import WebKit
 
 struct WebContainerView: NSViewRepresentable {
@@ -12,7 +11,6 @@ struct WebContainerView: NSViewRepresentable {
 
   func makeNSView(context: Context) -> NativeWebContentView {
     let controller = WKUserContentController()
-    controller.add(context.coordinator, name: "parcours")
     controller.addUserScript(WKUserScript(source: TrafficLightLayout.script(metrics: nil), injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
     let configuration = WKWebViewConfiguration()
@@ -72,7 +70,6 @@ struct WebContainerView: NSViewRepresentable {
   }
 
   static func dismantleNSView(_ nsView: NativeWebContentView, coordinator: Coordinator) {
-    nsView.webView.configuration.userContentController.removeScriptMessageHandler(forName: "parcours")
     nsView.webView.stopLoading()
     (nsView.webView as? QuitAwareWebView)?.restoreWindowDelegate()
     coordinator.model.quitSaveHandler = nil
@@ -80,7 +77,7 @@ struct WebContainerView: NSViewRepresentable {
     coordinator.model.openSettingsHandler = nil
   }
 
-  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     var model: AppModel
     weak var webView: WKWebView?
     var lastReloadToken = 0
@@ -138,79 +135,6 @@ struct WebContainerView: NSViewRepresentable {
     private func reportNavigationFailure(_ error: Error) {
       guard !WebLoadErrorMessage.isCancellation(error) else { return }
       model.webContentDidFail(WebLoadErrorMessage.describe(error))
-    }
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-      let origin = message.frameInfo.securityOrigin
-      guard message.name == "parcours",
-            WebNavigationPolicy.acceptsMessage(
-              isMainFrame: message.frameInfo.isMainFrame,
-              originProtocol: origin.protocol,
-              originHost: origin.host,
-              originPort: origin.port,
-              localPorts: model.localPorts
-            ),
-            let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
-      switch type {
-      case "saveJSON":
-        guard let requestID = body["requestId"] as? String,
-              let filename = body["filename"] as? String,
-              let contents = body["contents"] as? String else { return }
-        let outcome = saveJSON(filename: filename, contents: contents)
-        resolveMacSave(requestID: requestID, outcome: outcome)
-      default:
-        break
-      }
-    }
-
-    private enum SaveJSONOutcome {
-      case saved
-      case cancelled
-      case failed(String)
-    }
-
-    private func saveJSON(filename: String, contents: String) -> SaveJSONOutcome {
-      let panel = NSSavePanel()
-      panel.allowedContentTypes = [.json]
-      panel.canCreateDirectories = true
-      panel.nameFieldStringValue = filename
-      panel.title = "导出 Parcours 学习档案"
-      guard panel.runModal() == .OK else { return .cancelled }
-      guard let url = panel.url else { return .failed("macOS 没有返回保存位置。") }
-      do {
-        try contents.write(to: url, atomically: true, encoding: .utf8)
-        return .saved
-      } catch {
-        return .failed(error.localizedDescription)
-      }
-    }
-
-    private func resolveMacSave(requestID: String, outcome: SaveJSONOutcome) {
-      guard let webView else { return }
-      let status: String
-      let message: String?
-      switch outcome {
-      case .saved:
-        status = "saved"
-        message = nil
-      case .cancelled:
-        status = "cancelled"
-        message = nil
-      case .failed(let detail):
-        status = "failed"
-        message = detail
-      }
-      guard let script = Self.macSaveCallbackScript(requestID: requestID, status: status, message: message) else { return }
-      webView.evaluateJavaScript(script)
-    }
-
-    static func macSaveCallbackScript(requestID: String, status: String, message: String?) -> String? {
-      var result: [String: Any] = ["requestId": requestID, "status": status]
-      if let message { result["message"] = message }
-      guard JSONSerialization.isValidJSONObject(result),
-            let data = try? JSONSerialization.data(withJSONObject: result),
-            let json = String(data: data, encoding: .utf8) else { return nil }
-      return "window.__parcoursResolveMacSave?.(\(json));"
     }
 
     private func present(_ alert: NSAlert, for webView: WKWebView, completion: @escaping (NSApplication.ModalResponse) -> Void) {
