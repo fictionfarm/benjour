@@ -22,4 +22,10 @@ describe('顺手练变位', () => {
     expect(grown.slice(0, 6)).toEqual(sheet)
     expect(new Set(grown.map(cellKey)).size).toBe(8)
   })
+
+  it('keeps to the verbs it is given', () => {
+    const sheet = drawSheet(8, ['présent'], [], seededRandom(3), [], ["s'appeler"])
+    expect(sheet).toHaveLength(6)
+    expect(new Set(sheet.map((cell) => cell.verb))).toEqual(new Set(["s'appeler"]))
+  })
 })

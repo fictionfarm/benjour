@@ -26,6 +26,11 @@ describe('daySummary', () => {
     expect(daySummary(records, '2026-12-04', names)).toEqual([{ kind: '语法', text: '完成 1 题（对 0 题 · 0%）' }])
   })
 
+  it('counts a chunk once, not again for the second typing after a miss', () => {
+    const chunk = (chunkId: string, right: boolean, retry: boolean) => ({ at: at(6), kind: 'chunk', chunkId, source: 'unit', answer: 'x', right, inTime: right, ms: 900, limitMs: 6000, retry, sessionId: 'c' } as unknown as LearnRecords['fluency'][number])
+    const records = { ...empty, fluency: [chunk('a', false, false), chunk('a', true, true), chunk('b', true, false)] }
+    expect(daySummary(records, '2026-12-06', names)).toEqual([{ kind: '流利度', text: '语块回想 2 个' }])
+  })
   it('lists the seven kinds in order from one day of records', () => {
     const records: LearnRecords = { ...empty,
       textbook: [{ type: 'page-view', at: at(6), sessionId: 'p', sourceRef: { ...ref, page: 20 } }, { type: 'page-view', at: at(6, 11), sessionId: 'p', sourceRef: { ...ref, page: 21 } }, { type: 'page-view', at: at(6, 12), sessionId: 'p', sourceRef: { ...ref, page: 20 } }],

@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useId, useRef, useState, type Keybo
 import type { WordReview } from '@/learn/wordReviews.mjs'
 import { listened, viewed } from '@/learn/mainline.mjs'
 import { levelOf } from '@/learn/unitSteps.mjs'
+import { learnedVerbs } from '@/learn/unitExercises.mjs'
 import { materialWithdrawn } from '@/learn/pruning.mjs'
 import type { CahiersArticleReading } from '../reading/types'
 import { libraryApi, listeningApi } from '@/v3/api'
@@ -142,7 +143,7 @@ export function TodayPage() {
         {/* After the main line the card itself holds the day's reading and listening. */}
         {!after && <Continue records={records} imported={plan.importedLiterature} daily={daily} cahiers={cahiers} radio={radio} />}
         {/* The room left under them: one conjugation at a time, answered in place. */}
-        {!after && current && <QuickConjugation records={records} today={today} level={levelOf(current.bookId)} />}
+        {!after && current && <QuickConjugation records={records} today={today} level={levelOf(current.bookId)} verbs={learnedVerbs(current.bookId, current.unit)} />}
       </div>
       <aside className="v8-today-rail" aria-label="节奏与复利">
         {pig && records && <Rhythm pig={pig} records={records} today={today} />}
@@ -539,9 +540,11 @@ function Settled({ plan, unit, pig, records, showLines }: { plan: Plan; unit: Un
       : <p className="v8-meta v8-settle-none">{settlementLine(records.wordReviews, today)}</p>}
     {/* The day's round is done; the unit may not be. What it still lacks is said here, and the lines behind the button take it on. */}
     {left.length > 0 && <p className="v8-meta v8-settle-unit">本单元 {unit.steps.length - left.length} / {unit.steps.length} 步 · 还差{left.map((step) => step.name).join('、')}</p>}
+    {/* While the unit lacks steps the way on comes first and says what it is for (0.9.6): « 加练一组 » read as optional
+        drilling, and a learner who wanted to go on with the unit did not take it for the door. */}
     <div className="v8-actions v8-step-actions">
-      <Link className="btn3" to="/me">本月进步</Link>
-      <button type="button" className="btn3 quiet" onClick={showLines}>{model?.extra ? '加练一组' : '看四条线'}</button>
+      {left.length > 0 && model?.extra ? <><button type="button" className="btn3" onClick={showLines}>接着学本单元</button><Link className="btn3 quiet" to="/me">本月进步</Link></>
+        : <><Link className="btn3" to="/me">本月进步</Link><button type="button" className="btn3 quiet" onClick={showLines}>{model?.extra ? '加练一组' : '看四条线'}</button></>}
     </div>
   </section>
 }

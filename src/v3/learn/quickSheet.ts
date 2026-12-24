@@ -17,8 +17,8 @@ export function sheetSize(width: number, height: number) {
   return { count: fit * columns, columns, accents }
 }
 
-/** `count` cells with no repeat: the ones last answered wrong first, then drawn like 变位速答 draws. */
-export function drawSheet(count: number, tenses: Tense[], history: FluencyRecord[], random: () => number, taken: ConjugationCell[] = []): ConjugationCell[] {
+/** `count` cells with no repeat: the ones last answered wrong first, then drawn like 变位速答 draws, from `verbs` when given. */
+export function drawSheet(count: number, tenses: Tense[], history: FluencyRecord[], random: () => number, taken: ConjugationCell[] = [], verbs?: string[]): ConjugationCell[] {
   const cells = [...taken], keys = new Set(cells.map(cellKey))
   for (const missed of missedConjugations(history)) {
     if (cells.length >= count) break
@@ -26,7 +26,7 @@ export function drawSheet(count: number, tenses: Tense[], history: FluencyRecord
   }
   for (let tries = 0; cells.length < count && tries < count * 12; tries++) {
     let cell: ConjugationCell
-    try { cell = pickCell(tenses, history, random, cells.at(-1)?.verb) } catch { break }
+    try { cell = pickCell(tenses, history, random, cells.at(-1)?.verb, verbs) } catch { break }
     if (!keys.has(cellKey(cell))) { cells.push(cell); keys.add(cellKey(cell)) }
   }
   return cells

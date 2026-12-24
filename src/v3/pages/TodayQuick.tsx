@@ -23,7 +23,10 @@ const now = () => performance.now()
 
 interface Line { response: string; result?: Grade }
 
-export function QuickConjugation({ records, today, level, from = 'today' }: { records: LearnRecords; today: string; level: MainlineLevel; from?: 'today' | 'practice' }) {
+export function QuickConjugation({ records, today, level, from = 'today', verbs }: { records: LearnRecords; today: string; level: MainlineLevel; from?: 'today' | 'practice'; verbs?: string[] }) {
+  // A beginner's sheet keeps to the verbs the units have brought up, and to any they have already practised (0.9.6): a
+  // learner on the first unit was asked boire, lire and mettre the day they met s'appeler.
+  const [pool] = useState(() => verbs && [...new Set([...verbs, ...records.fluency.flatMap((record) => record.kind === 'conjugation' ? [record.verb] : [])])])
   // 今天 also stands without the provider (its plan carries the records); an answer is then only shown, not saved.
   const recordFluency = useContext(RecordsContext)?.recordFluency
   const slot = useRef<HTMLDivElement>(null)
@@ -56,7 +59,7 @@ export function QuickConjugation({ records, today, level, from = 'today' }: { re
   // A larger room adds lines to the sheet; a smaller one only hides them.
   // Drawn once for each size reached: a bank with fewer cells than the room holds is not asked again.
   const [drawnFor, setDrawnFor] = useState(0)
-  if (drawnFor < size.count) { setDrawnFor(size.count); setCells(drawSheet(size.count, tenses, history, random, cells)) }
+  if (drawnFor < size.count) { setDrawnFor(size.count); setCells(drawSheet(size.count, tenses, history, random, cells, pool)) }
 
   const inputs = useRef(new Map<string, HTMLInputElement>())
   const focused = useRef<string | undefined>(undefined)
@@ -86,7 +89,7 @@ export function QuickConjugation({ records, today, level, from = 'today' }: { re
     if (next) inputs.current.get(cellKey(next))?.focus()
   }
   const again = () => {
-    const fresh = drawSheet(size.count, tenses, history, random)
+    const fresh = drawSheet(size.count, tenses, history, random, [], pool)
     setCells(fresh); setLines({}); startedAt.current.clear()
     requestAnimationFrame(() => { const first = fresh[0]; if (first) inputs.current.get(cellKey(first))?.focus() })
   }

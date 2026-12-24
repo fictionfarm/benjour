@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SYLLABI, createUnitExerciseRegistry, exercisePool, unitExerciseSet, unitFluencyVerbs, unitSyllabus } from './unitExercises.mjs'
+import { SYLLABI, createUnitExerciseRegistry, exercisePool, learnedVerbs, unitExerciseSet, unitFluencyVerbs, unitSyllabus } from './unitExercises.mjs'
 import { conjugate } from './conjugation.mjs'
 import { grade } from '../v3/learn/answers'
 import { emptyRecords } from './mainlineFixture'
@@ -65,5 +65,18 @@ describe('unit exercise contract', () => {
     ['arriver', 'passé récent', 'il', 'vient d’arriver'], ['se coucher', 'passé récent', 'nous', 'venons de nous coucher'],
   ] as const)('grades taught periphrastic forms: %s, %s, %s', (verb, tense, person, answer) => {
     expect(conjugate(verb, tense, person)).toEqual([answer])
+  })
+})
+
+describe('the verbs a beginner has met', () => {
+  it('are this book\'s units so far and the book below; from B1 on there is no list', () => {
+    expect(learnedVerbs('latelier-a1', '0')).toEqual(["s'appeler"])
+    const second = learnedVerbs('latelier-a1', '1')!
+    expect(second).toEqual([...new Set(["s'appeler", ...unitSyllabus('latelier-a1', '1').verbs])])
+    const a2 = learnedVerbs('latelier-a2', '0')!
+    expect(a2).toEqual(expect.arrayContaining([...learnedVerbs('latelier-a1', '8')!, ...unitSyllabus('latelier-a2', '0').verbs]))
+    expect(a2).not.toEqual(expect.arrayContaining(unitSyllabus('latelier-a2', '4').verbs))
+    expect(learnedVerbs('latelier-b1', '3')).toBeUndefined()
+    expect(learnedVerbs('unknown-book', '1')).toBeUndefined()
   })
 })

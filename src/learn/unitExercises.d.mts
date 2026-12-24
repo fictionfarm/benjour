@@ -19,3 +19,4 @@ export function unitExerciseSet(book: string | { id: string }, unit: string, lev
 export function exercisePool(records: Partial<LearnRecords>, book: string, unit: string, level: MainlineLevel, options?: ExerciseOptions): UnitExercise[]
 
 export function unitFluencyVerbs(book: string, unit: string, syllabi?: SyllabusFile[]): string[]
+export function learnedVerbs(book: string, unit: string, syllabi?: SyllabusFile[]): string[] | undefined

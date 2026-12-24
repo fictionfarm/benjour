@@ -18,7 +18,7 @@ import batch13 from '../../content/grammar/batch-13.json' with { type: 'json' }
 import batch14 from '../../content/grammar/batch-14.json' with { type: 'json' }
 import batch15 from '../../content/grammar/batch-15.json' with { type: 'json' }
 import { PERSONS, TENSES, conjugate, withSubject } from './conjugation.mjs'
-import { levelAllows } from './unitSteps.mjs'
+import { levelAllows, levelOf } from './unitSteps.mjs'
 import { sourceRef } from './sourceRef.mjs'
 import { withGrammarTopic } from './bundledTopics.mjs'
 
@@ -65,6 +65,16 @@ export function unitFluencyVerbs(book, unit, syllabi = SYLLABI) {
   if (own.length) return own
   const data = syllabi.find((entry) => entry.book === book)
   return [...new Set(Object.entries(data?.units ?? {}).filter(([key]) => Number(key) < Number(unit)).flatMap(([, entry]) => entry.verbs))]
+}
+
+/** The verbs the main line has brought up by this unit of an A1 or A2 book: this book's units so far and the book below.
+    Undefined from B1 on, where a learner is past being held to a list. */
+export function learnedVerbs(book, unit, syllabi = SYLLABI) {
+  const at = syllabi.findIndex((entry) => entry.book === book)
+  if (at < 0 || !['A1', 'A2'].includes(levelOf(book))) return undefined
+  const verbs = syllabi.slice(0, at + 1).flatMap((entry, index) => Object.entries(entry.units ?? {})
+    .filter(([key]) => index < at || Number(key) <= Number(unit)).flatMap(([, value]) => value.verbs ?? []))
+  return verbs.length ? [...new Set(verbs)] : undefined
 }
 
 // A stable ID within the existing learn store's 41-character item-ID contract.

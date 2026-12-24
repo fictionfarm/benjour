@@ -235,13 +235,17 @@ it('the finished session says in place how many words joined review from the que
   // The day's round is done, the unit is not: the settlement says what the unit still lacks.
   expect(screen.getByText(/^本单元 \d \/ 6 步 · 还差/u)).toHaveTextContent('输出')
 })
-it('after a finished core session the settlement comes first and 加练一组 opens the extra lines', async () => {
+it('after a finished core session the settlement comes first and 接着学本单元 opens the extra lines', async () => {
   const user = userEvent.setup()
   state.plan.model!.extra = true
   state.plan.model!.core = { ...state.plan.model!.progress!, day: '2026-10-29', complete: true }
   open()
   expect(screen.queryByRole('tablist', { name: '四条线' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: '加练一组' }))
+  // The unit still lacks steps: the way on is named for that, and comes before 本月进步.
+  expect(screen.getByText(/^本单元 \d \/ 6 步 · 还差/u)).toBeInTheDocument()
+  const actions = screen.getByRole('button', { name: '接着学本单元' }).parentElement!
+  expect([...actions.children].map((child) => child.textContent)).toEqual(['接着学本单元', '本月进步'])
+  await user.click(screen.getByRole('button', { name: '接着学本单元' }))
   expect(screen.getByRole('tablist', { name: '四条线' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '看今天的结算' }))
   expect(screen.getByRole('heading', { name: /今天这一局落印了/ })).toBeInTheDocument()

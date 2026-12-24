@@ -66,11 +66,12 @@ export function daySummary(records: LearnRecords, day: string, names: DayNames):
 
   // 5. Fluency, by kind of drill.
   const fluency = on(records.fluency, day)
-  const conjugations = fluency.filter((record) => record.kind === 'conjugation'), chunks = fluency.filter((record) => record.kind === 'chunk')
+  const conjugations = fluency.filter((record) => record.kind === 'conjugation'), chunks = fluency.filter((record) => record.kind === 'chunk' && !record.retry)
   const shadows = fluency.filter((record) => record.kind === 'shadow'), rereads = fluency.filter((record) => record.kind === 'reread'), retells = fluency.filter((record) => record.kind === 'retell')
   const drills = [
     conjugations.length > 0 && `变位 ${conjugations.length} 题（${percent(conjugations.filter((record) => record.correct).length, conjugations.length)}）`,
-    chunks.length > 0 && `语块回想 ${chunks.length} 组`,
+    // One line a chunk: the second typing of a missed one is the same chunk, and was counted as another (5 missed read « 10 组 »).
+    chunks.length > 0 && `语块回想 ${chunks.length} 个`,
     shadows.length > 0 && `跟读 ${shadows.reduce((sum, record) => sum + record.sentences, 0)} 句`,
     rereads.length > 0 && `重复朗读 ${rereads.length} 遍`,
     retells.length > 0 && `4/3/2 复述 ${retells.length} 轮`,
