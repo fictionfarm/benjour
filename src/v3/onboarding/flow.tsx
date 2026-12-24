@@ -35,8 +35,10 @@ export function shouldShowOnboarding({ search, eligible, seen }: { search: strin
 /** Learning already done in this archive: a guide for a first run is not for it. The browser's own
     「seen」 flag is lost when the app's port or WebView storage changes; the records are not. */
 export function hasLearningRecords(records: Partial<Pick<LearnRecords, 'attempts' | 'fluency' | 'reading' | 'listening' | 'writing' | 'speaking' | 'materialAttempts' | 'textbook' | 'mainline' | 'tasks'>> | undefined) {
+  // The server marks every archive it reads with the quiz policy's start (quiz-policy-started): that row is its own
+  // bookkeeping. Counting it made a brand new archive look used, and the first-run guide never opened.
   return Boolean(records && (['attempts', 'fluency', 'reading', 'listening', 'writing', 'speaking', 'materialAttempts', 'textbook', 'mainline', 'tasks'] as const)
-    .some((key) => (records[key]?.length ?? 0) > 0))
+    .some((key) => key === 'mainline' ? records.mainline?.some((event) => event.type !== 'quiz-policy-started') : (records[key]?.length ?? 0) > 0))
 }
 
 export function requestOnboarding(win: Window = window) {

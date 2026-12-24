@@ -90,7 +90,9 @@ it('waits for the start-up answer: existing records go straight to the app, none
 it('counts learning done, not settings or flags, as existing records', () => {
   expect(hasLearningRecords(undefined)).toBe(false)
   expect(hasLearningRecords({ attempts: [], reading: [], writing: [] })).toBe(false)
-  expect(hasLearningRecords({ attempts: [], mainline: [{} as never] })).toBe(true)
+  expect(hasLearningRecords({ attempts: [], mainline: [{ type: 'listened' } as never] })).toBe(true)
+  // The server writes this row into every archive it opens, a new one included.
+  expect(hasLearningRecords({ attempts: [], mainline: [{ type: 'quiz-policy-started' } as never] })).toBe(false)
   expect(hasLearningRecords({ reading: [{} as never] })).toBe(true)
   expect(hasLearningRecords({ listening: [], textbook: [{} as never] })).toBe(true)
 })
