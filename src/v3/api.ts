@@ -155,7 +155,9 @@ export interface ResetResult { reset: true; safetyBackup: { name: string; path: 
 /** The sentence typed three times before the records are wiped (server/learnRestore.mjs checks it again). */
 export const RESET_PHRASE = "Je suis d'accord"
 export const RESET_PHRASE_TIMES = 3
-const foldPhrase = (value: string) => value.normalize('NFC').trim().replace(/[’ʼ`´]/gu, "'").replace(/\s+/gu, ' ').toLowerCase()
+// A Chinese input method types the apostrophe as ‘ or ’ (which of the two depends on what came before) or as the full-width ＇:
+// each counts as the plain one, or the button would stay grey on a phrase that looks right.
+const foldPhrase = (value: string) => value.normalize('NFC').trim().replace(/[’‘ʼ`´＇′]/gu, "'").replace(/\s+/gu, ' ').toLowerCase()
 export const isResetPhrase = (value: string) => foldPhrase(value) === foldPhrase(RESET_PHRASE)
 export const MAX_RESTORE_BYTES = 1024 * 1024 * 1024
 /** After a restore the whole app starts again from 今天, so nothing shows the replaced records. */

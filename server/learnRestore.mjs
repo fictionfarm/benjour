@@ -234,7 +234,8 @@ export function backupTimeFromName(fileName) {
 /** 从零开始: this sentence, typed three times. Case, outer spaces and the kind of apostrophe do not matter. */
 export const RESET_PHRASE = "Je suis d'accord"
 export const RESET_PHRASE_TIMES = 3
-const foldPhrase = (value) => String(value ?? '').normalize('NFC').trim().replace(/[’ʼ`´]/gu, "'").replace(/\s+/gu, ' ').toLowerCase()
+// The same folding as the page's (src/v3/api.ts): the apostrophe a Chinese input method types (‘ ’ ＇) counts as the plain one.
+const foldPhrase = (value) => String(value ?? '').normalize('NFC').trim().replace(/[’‘ʼ`´＇′]/gu, "'").replace(/\s+/gu, ' ').toLowerCase()
 export const isResetPhrase = (value) => typeof value === 'string' && foldPhrase(value) === foldPhrase(RESET_PHRASE)
 
 export function createLearnRestore({

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { deflateRawSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { backupTimeFromName, checkZipEntries, createLearnRestore, examCount, MAX_CENTRAL_DIRECTORY_BYTES, readZipDirectory, verifyZipData } from './learnRestore.mjs'
+import { backupTimeFromName, checkZipEntries, createLearnRestore, examCount, isResetPhrase, MAX_CENTRAL_DIRECTORY_BYTES, readZipDirectory, verifyZipData } from './learnRestore.mjs'
 
 // Everything here lives in a mkdtemp folder: a fake Application Support (…/Parcours/learn) and a
 // fake 下载. Real ditto is used to pack and unpack, only on those temporary paths.
@@ -259,6 +259,10 @@ describe('starting again from nothing', () => {
     expect(readdirSync(paths.directory)).toEqual(before)
     expect(readdirSync(join(paths.directory, '..')).filter((entry) => entry.includes('before-reset'))).toEqual([])
     expect(restore.busy()).toBe(false)
+  })
+  it('takes the sentence with the apostrophe a Chinese input method types, and nothing else in its place', () => {
+    for (const typed of ['Je suis d‘accord', 'Je suis d’accord', 'Je suis d＇accord', 'je suis d`accord', 'Je\u3000suis  d\'accord']) expect(isResetPhrase(typed), typed).toBe(true)
+    for (const typed of ['Je suis daccord', 'Je suis d accord', 'Je suis d"accord', 'Je suis d“accord', '', undefined]) expect(isResetPhrase(typed), String(typed)).toBe(false)
   })
 })
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CodexRetiredError, explainParagraph } from './api'
+import { CodexRetiredError, explainParagraph, isResetPhrase } from './api'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -64,5 +64,12 @@ describe('speaking local API boundaries', () => {
     expect(init?.signal).toBe(signal)
     expect(JSON.parse(init?.body as string)).toEqual({ document: 'Matériel', question: 'Pourquoi ?', transcript: 'Texte confirmé.' })
     expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+  })
+})
+
+describe('the sentence typed before 抹掉重来', () => {
+  it('counts the apostrophe a Chinese input method types as the plain one, as the server does', () => {
+    for (const typed of ['Je suis d‘accord', 'Je suis d’accord', 'Je suis d＇accord', ' JE SUIS D\'ACCORD ']) expect(isResetPhrase(typed), typed).toBe(true)
+    for (const typed of ['Je suis daccord', 'Je suis d“accord', 'oui']) expect(isResetPhrase(typed), typed).toBe(false)
   })
 })
