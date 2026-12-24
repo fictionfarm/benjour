@@ -167,7 +167,9 @@ export function createMainlineStore({ directory = learnDirectory(), content = co
       await complete(records, books)
       const position = mainlinePosition(books, records, items, progressOptions())
       let existing = activeCore(records, today, books, progressOptions())
-      const previousUnit = existing && position.units.find((unit) => sameUnit(existing.sourceRef, unit.bookId, unit.unit))
+      // The position stops at the book the main line is in: a core begun in a later book (the start level was moved
+      // down since) has no unit there, and must still be recognised as left behind, as 今天 does.
+      const previousUnit = existing && sessionUnit(existing, position, books, records, items, (...args) => unitProgress(...args, progressOptions()))
       if (previousUnit?.quiz.passed || previousUnit?.complete && previousUnit.quiz.notApplicable || leftCore(previousUnit, position, records)) existing = undefined
       if (input.mode !== 'extra' && existing) return existing
       if (input.mode === 'extra' && !existing?.complete) throw new LearnError('先完成核心一局。')

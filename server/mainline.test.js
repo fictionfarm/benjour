@@ -53,6 +53,23 @@ describe('start level', () => {
     expect(rows.map((row) => row.type)).toEqual(['session-started', 'session-started'])
     expect((await mainline.utilityCatalogue()).currentLevel).toBe('B1')
   })
+  // 12-24: the real archive had this. 今天 asked for a new core, the server kept answering with the one left in A2,
+  // and « 开始 » stayed disabled.
+  it('starts a new core after the start level moved down from a later book', async () => {
+    const { mainline, learn, content, options } = await setup()
+    const a2 = fixtureBook('latelier-a2', ['0']), dir = join(content, 'textbooks', a2.id)
+    await mkdir(dir, { recursive: true }); await writeFile(join(dir, 'manifest.json'), JSON.stringify(a2))
+    await learn.saveSettings({ startLevel: 'A2' })
+    const later = await mainline.start({ ...startInput, sourceRef: { ...startInput.sourceRef, id: 'latelier-a2' }, candidates: { ...startInput.candidates, itemIds: [] } })
+    expect(later.sourceRef).toMatchObject({ id: 'latelier-a2', unit: '0' })
+    await learn.saveSettings({ startLevel: 'A1' })
+    expect((await mainline.position()).current).toMatchObject({ bookId: 'latelier-a1', unit: '0' })
+    const back = await mainline.start(startInput)
+    expect(back.sourceRef).toMatchObject({ id: 'latelier-a1', unit: '0' })
+    expect(back.sessionId).not.toBe(later.sessionId)
+    const rows = (await readFile(join(options.directory, 'mainline.jsonl'), 'utf8')).trim().split('\n').map((row) => JSON.parse(row))
+    expect(rows.map((row) => row.sourceRef.id)).toEqual(['latelier-a2', 'latelier-a1'])
+  })
 })
 describe('append-only core storage', () => {
   it('fixes one core under concurrent starts and restores exactly the same unfinished selection next day', async () => {
