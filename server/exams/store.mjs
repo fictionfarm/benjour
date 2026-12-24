@@ -6,6 +6,7 @@ import { noSymlinks } from '../textbooks/paths.mjs'
 import { examManifest, gradingItems, canPractice, ExamError } from './content.mjs'
 import { createProductionActions, confirmedCriteria, productionResult } from './production-store.mjs'
 import { createMockActions } from './mock-store.mjs'
+import { mockHandedIn } from './mock-rules.mjs'
 import { createOralDrawActions } from './oral-draw.mjs'
 import { multiAnswer } from './prep-rules.mjs'
 
@@ -76,7 +77,7 @@ export function createExamStore({ directory = learnDirectory(), content = conten
     events,
     result: async (id) => {
       const ctx = await context(id)
-      if (ctx.started.mockId && ctx.history.filter((e) => e.mockId === ctx.started.mockId && e.type === 'section-submitted').length !== 4) throw new ExamError('请完成四项后查看答案。', 409)
+      if (ctx.started.mockId && !mockHandedIn(ctx.history, ctx.started.mockId)) throw new ExamError('请完成各项后查看答案。', 409)
       return ctx.result
     },
     start: (input) => serial(path, async () => {
@@ -114,7 +115,7 @@ export function createExamStore({ directory = learnDirectory(), content = conten
     selfGrade: (input) => serial(path, async () => {
       const { history, started, manifest, result } = await context(input?.activityId)
       if (!result.submitted) throw new ExamError('请先交卷，再填写自评分。')
-      if (started.mockId && history.filter((e) => e.mockId === started.mockId && e.type === 'section-submitted').length !== 4) throw new ExamError('请完成四项后再自评。')
+      if (started.mockId && !mockHandedIn(history, started.mockId)) throw new ExamError('请完成各项后再自评。')
       const details = confirmedCriteria(input, history, result)
       const points = details?.points ?? input.points
       const item = result.items.find((i) => i.itemId === input.itemId)

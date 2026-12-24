@@ -95,3 +95,28 @@ it('模拟考口语准备段有抽题，用的是这一项的活动编号', asyn
   expect(await screen.findByText('这套没有考官材料，按考生册的题目准备。')).toBeVisible()
   expect(read).toHaveBeenCalledWith('mock-fixture-po', expect.anything())
 })
+it('缺口语页的样题：说明页只列三项和原因，进行中按三项计进度，结果按 75 分计、不判通过', async () => {
+  const three = { ...exam, mock: { ...exam.mock!, sections: ['co', 'ce', 'pe'], missing: [{ code: 'po', reasons: ['口语考生册页码未定位。'] }] } } as Exam
+  vi.spyOn(examsApi, 'exam').mockResolvedValue(three)
+  const intro = render(<MemoryRouter initialEntries={[`/exams/${id}/mock`]}><Routes><Route path="/exams/:id/mock" element={<MockExamPage />} /></Routes></MemoryRouter>)
+  expect(await screen.findByRole('button', { name: '开始模拟考' })).toBeVisible()
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent).filter((text) => /分钟/u.test(text ?? ''))).toEqual(['听力20 分钟', '阅读30 分钟', '写作30 分钟'])
+  expect(screen.getByText(/模拟考只考听力、阅读、写作：卷子里没有口语页。不满四项不判通过。各项交完后看答案和评分，满分 75。/u)).toBeVisible()
+  intro.unmount()
+  const running = { ...writingState(), sectionCodes: ['co', 'ce', 'pe'], outOf: 75 } as MockState
+  const mock = vi.spyOn(examsApi, 'mock').mockResolvedValue(running)
+  vi.spyOn(examsApi, 'mockAction').mockResolvedValue(running)
+  const middle = view()
+  expect(await screen.findByText('2 / 3 已交')).toBeVisible()
+  middle.unmount()
+  const item = { itemId: 'co-one', exercise: '1', number: '1', type: 'open' as const, points: 25, auto: false, options: [], response: 'Texte.', answer: null, reference: '', correct: null, awarded: 20 }
+  const done = (code: 'co' | 'ce' | 'pe') => ({ started: { at: '', activityId: `mock-fixture-${code}`, sessionId: 'mock-fixture', sourceRef: exam.sourceRef, section: code, timed: true, mockId: 'mock-fixture' }, submitted: true as const,
+    items: [{ ...item, itemId: `${code}-one` }], automatic: 0, manual: 20, score: 20, total: 25, complete: true, transcriptPages: [], answerPages: [], elapsedSeconds: 60, submittedAt: '' })
+  mock.mockResolvedValue({ ...running, current: null, submittedSections: ['co', 'ce', 'pe'], allSubmitted: true, complete: true, total: 60, passed: null,
+    sections: { co: done('co'), ce: done('ce'), pe: done('pe') }, scores: { co: 20, ce: 20, pe: 20, po: null } })
+  view()
+  expect(await screen.findByRole('heading', { name: '模拟考结果 · 已完成' })).toBeVisible()
+  expect(screen.getByText('总分 60/75')).toBeVisible()
+  expect(screen.getByText('这次只考了听力、阅读、写作，不满四项不判通过。')).toBeVisible()
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['听力 20/25', '阅读 20/25', '写作 20/25'])
+})

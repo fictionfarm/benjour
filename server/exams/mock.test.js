@@ -34,12 +34,21 @@ async function gradeAll(points, mockId = 'mock-one') {
 }
 describe('模拟考规则', () => {
   it('限制等级、可练听读、有音频及四项定位，返回逐项原因', () => {
-    expect(mockEligibility(manifest)).toEqual({ eligible: true, reasons: [] })
+    expect(mockEligibility(manifest)).toEqual({ eligible: true, reasons: [], sections: ['co', 'ce', 'pe', 'po'], missing: [] })
     manifest.level = 'C2'; manifest.sections.co.audio = []; manifest.sections.ce.practice = false; manifest.sections.pe.pagesLocated = false; manifest.sections.po.pages = []
     const result = mockEligibility(manifest)
     expect(result.eligible).toBe(false); expect(result.reasons).toHaveLength(5)
     manifest.level = 'A1.1'; expect(mockEligibility(manifest).eligible).toBe(false)
     expect(publicExam(manifest).mock.reasons).toEqual(mockEligibility(manifest).reasons)
+  })
+  it('缺口语页或缺音频的卷子按实际有的分项开考，少于两项才不能考', () => {
+    manifest.sections.po.pages = []
+    expect(mockEligibility(manifest)).toEqual({ eligible: true, reasons: [], sections: ['co', 'ce', 'pe'], missing: [{ code: 'po', reasons: ['口语考生册页码未定位。'] }] })
+    manifest.sections.co.audio = []
+    expect(mockEligibility(manifest)).toMatchObject({ eligible: true, sections: ['ce', 'pe'], missing: [{ code: 'co', reasons: ['听力缺少音频。'] }, { code: 'po' }] })
+    manifest.sections.ce.practice = false
+    expect(mockEligibility(manifest)).toMatchObject({ eligible: false, sections: ['pe'], reasons: ['听力缺少音频。', '阅读尚不能答题。', '口语考生册页码未定位。'] })
+    expect(passResult({ co: 25, ce: 25, pe: 25, po: null }, true, ['co', 'ce', 'pe'])).toMatchObject({ total: 75, passed: null, deficit: null })
   })
   it('时长优先采用样题；口语考试与准备分别覆盖，缺省用任务单表', () => {
     for (const section of Object.values(manifest.sections)) { section.durationMinutes = null; delete section.preparationMinutes }
@@ -74,8 +83,8 @@ describe('模拟考持久化与服务端状态机', () => {
     expect((await action('next')).current.section).toBe('co')
     await expect(store.submit({ activityId: 'mock-one-co', answers: {} })).rejects.toThrow('模拟考页面')
     await action('submit', 'co', { 'co-choice': 'B' })
-    await expect(store.result('mock-one-co')).rejects.toThrow('完成四项')
-    await expect(store.selfGrade({ activityId: 'mock-one-co', itemId: 'co-open', points: 10 })).rejects.toThrow('完成四项')
+    await expect(store.result('mock-one-co')).rejects.toThrow('完成各项')
+    await expect(store.selfGrade({ activityId: 'mock-one-co', itemId: 'co-open', points: 10 })).rejects.toThrow('完成各项')
     expect((await store.mockState('mock-one')).sections.co).not.toHaveProperty('items')
   })
   it('超时交卷使用已保存草稿，排除暂停并拒绝迟交修改；重开仍可恢复', async () => {
@@ -140,6 +149,39 @@ describe('模拟考持久化与服务端状态机', () => {
     const summary = await store.mockSummaries([manifest])
     expect(summary.levels.A1).toMatchObject({ passedAt: null, belowMinimum: ['po'] })
     expect(summary.levels.A1.bestSections.co).toMatchObject({ score: 25, source: 'practice' })
+  })
+  it('没有口语页的卷子考三项：写作交完即可看答案和自评，总分按 75 计，不判通过，不计入等级的整套成绩', async () => {
+    manifest.sections.po.pages = []
+    await writeFile(join(content, 'exams', manifest.id, 'manifest.json'), JSON.stringify(manifest))
+    expect(await start()).toMatchObject({ sectionCodes: ['co', 'ce', 'pe'], outOf: 75, current: { section: 'co' } })
+    expect((await store.events())[0]).toMatchObject({ type: 'mock-started', sections: ['co', 'ce', 'pe'] })
+    for (const section of ['co', 'ce', 'pe']) {
+      if (section !== 'co') await action('next', section)
+      await action('submit', section, Object.fromEntries(gradingItems(manifest, section).map((i) => [i.itemId, i.auto ? 'B' : 'Texte de fiction.'])))
+    }
+    let state = await store.mockState('mock-one')
+    expect(state).toMatchObject({ allSubmitted: true, nextSection: null, complete: false, passed: null, scores: { po: null } })
+    expect((await action('next', 'po')).current).toBeNull()
+    expect((await store.events()).filter((e) => e.type === 'section-started')).toHaveLength(3)
+    expect((await store.result('mock-one-co')).submitted).toBe(true)
+    for (const code of ['co', 'ce', 'pe']) for (const item of gradingItems(manifest, code).filter((i) => !i.auto)) await store.selfGrade({ activityId: `mock-one-${code}`, itemId: item.itemId, points: item.points })
+    state = await store.mockState('mock-one')
+    expect(state).toMatchObject({ complete: true, total: 75, outOf: 75, passed: null, deficit: null })
+    const summary = await store.mockSummaries([manifest])
+    expect(summary.mocks[manifest.id]).toMatchObject({ active: null, last: { total: 75, outOf: 75, passed: null, complete: true } })
+    expect(summary.levels.A1).toMatchObject({ completed: 0, partial: 1, attempts: 0, bestTotal: null, passedAt: null })
+    expect(summary.levels.A1.bestSections.co).toMatchObject({ score: 25, source: 'mock' })
+  })
+  it('0.9.5 之前开始的模拟考没有分项清单，仍按四项进行', async () => {
+    await start()
+    const path = join(directory, 'exams.jsonl'), lines = (await readFile(path, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+    delete lines[0].sections
+    await writeFile(path, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
+    const old = createExamStore({ content, directory, now: () => new Date(time) })
+    expect(await old.mockState('mock-one')).toMatchObject({ sectionCodes: ['co', 'ce', 'pe', 'po'], outOf: 100 })
+    for (const section of ['co', 'ce', 'pe']) { await old.mockAction({ action: 'submit', mockId: 'mock-one', activityId: `mock-one-${section}`, answers: {} }); await old.mockAction({ action: 'next', mockId: 'mock-one' }) }
+    expect(await old.mockState('mock-one')).toMatchObject({ allSubmitted: false, current: { section: 'po' } })
+    await expect(old.result('mock-one-co')).rejects.toThrow('完成各项')
   })
   it('内容指纹变更拒绝继续但保留旧记录，非法题号不会进入草稿', async () => {
     await start(); await expect(action('draft', 'co', { fake: 'B' })).rejects.toThrow('题号')

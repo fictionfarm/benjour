@@ -4,7 +4,7 @@ import { examsApi } from '@/v3/api'
 import { useTodayPlan } from '@/v3/learn/useTodayPlan'
 import { Segmented } from '@/v3/ui/Segmented'
 import { levelLine } from './LevelProgress'
-import { audienceNames, examEntries, examNumber, examTitle } from './presentation'
+import { audienceNames, examEntries, examNumber, examTitle, mockGapLine, mockParts, paperReach } from './presentation'
 import { sectionNames, type ExamCatalogue, type SectionCode } from './types'
 import { QuickLookup } from '../reference/QuickLookup'
 import { ReferenceTabs } from '../reference/ReferenceTabs'
@@ -91,7 +91,8 @@ export function ExamsPage() {
       </div>
       <nav className="rd-index" aria-label="样题列表">
         <ul>{entries.map((exam) => <li key={exam.id}><button type="button" className="rd-row" aria-pressed={detail?.id === exam.id} onClick={() => setSelected(exam.id)}>
-          <span>{examTitle(exam)}</span>{(unfinished(exam.id) || exam.activityRange) && <small>{unfinished(exam.id) ? '进行中' : exam.activityRange}</small>}
+          {/* Each paper says how far it goes (0.9.5): sit it as a mock exam, practise single parts, or only page through. */}
+          <span>{examTitle(exam)}</span>{(unfinished(exam.id) || exam.activityRange || exam.category === 'paper') && <small>{unfinished(exam.id) ? '进行中' : exam.activityRange ?? paperReach(exam)}</small>}
         </button></li>)}</ul>
         {!data && !error && <p className="rd-empty" role="status">正在读取…</p>}
         {data && !entries.length && <p className="rd-empty">这一级没有</p>}
@@ -100,9 +101,11 @@ export function ExamsPage() {
       <section className="rd-detail surface" aria-label="样题详情">{detail && <>
         {/* The note says what a reader needs (a prep book's activities, that it does not count); never the paper's internal id. */}
         <header className="rd-detail-head v8-exam-head"><div><h2>{examTitle(detail)}</h2>
-          {(detail.activityRange || detail.category === 'prep-book') && <span className="rd-bar-note">{[detail.activityRange, detail.category === 'prep-book' && '不计入成绩'].filter(Boolean).join(' · ')}</span>}</div>
+          {(detail.activityRange || detail.category === 'prep-book') && <span className="rd-bar-note">{[detail.activityRange, detail.category === 'prep-book' && '不计入成绩'].filter(Boolean).join(' · ')}</span>}
+          {/* A mock of fewer than four parts says which and why; a paper with no mock at all says what is missing, instead of only lacking the button. */}
+          {detail.category === 'paper' && (mockGapLine(detail) || !detail.mock?.eligible) && <span className="rd-bar-note v8-exam-reach">{mockGapLine(detail) || `不能模拟考：${detail.mock?.reasons.join('') ?? '这套还没有导入完整。'}`}</span>}</div>
           {detail.mock?.eligible && <Link className="btn3 primary small" to={`/exams/${detail.id}/mock${mock?.active ? `?mock=${encodeURIComponent(mock.active.mockId)}` : ''}`}
-            aria-label={`${detail.id} ${mock?.active ? '继续模拟考' : '模拟考'}`}>{mock?.active ? '继续模拟考' : '开始模拟考'}</Link>}</header>
+            aria-label={`${detail.id} ${mock?.active ? '继续模拟考' : '模拟考'}`}>{mock?.active ? '继续模拟考' : mockParts(detail).length < SECTIONS.length ? `开始模拟考 · ${mockParts(detail).length} 项` : '开始模拟考'}</Link>}</header>
         <table className="rd-sections"><tbody>{shown(detail).map((code) => {
           const section = detail.sections[code], history = data?.results[detail.id]?.[code]
           const at = (activity: string) => `/exams/${detail.id}/${code}?activity=${encodeURIComponent(activity)}`
@@ -128,7 +131,7 @@ export function ExamsPage() {
         </section>}
         {detail.category !== 'prep-book' && <section className="v8-exam-foot"><h3>{level} 成绩</h3>
           <p className="rd-line">{levelLine(progress)}</p>
-          {mock?.last && <p className="rd-line"><Link to={`/exams/${detail.id}/mock?mock=${encodeURIComponent(mock.last.mockId)}`}>上次模拟考 {mock.last.total}/100 · {mock.last.passed === null ? '待自评' : mock.last.passed ? '通过' : '未通过'}</Link></p>}
+          {mock?.last && <p className="rd-line"><Link to={`/exams/${detail.id}/mock?mock=${encodeURIComponent(mock.last.mockId)}`}>上次模拟考 {mock.last.total}/{mock.last.outOf ?? 100} · {mock.last.passed !== null ? mock.last.passed ? '通过' : '未通过' : mock.last.complete ? '不满四项，不判通过' : '待自评'}</Link></p>}
           {progress && Object.keys(progress.bestSections).length > 0 && <p className="rd-line">{Object.entries(progress.bestSections).map(([code, best]) =>
             `${sectionNames[code as SectionCode]} ${best.score}/25`).join(' · ')}</p>}
           {progress && !progress.passedAt && progress.deficit !== null && <p className="rd-line">距 50 分差 {progress.deficit} 分{progress.belowMinimum.length > 0 && ` · 低于 5 分：${progress.belowMinimum.map((code) => sectionNames[code]).join('、')}`}</p>}

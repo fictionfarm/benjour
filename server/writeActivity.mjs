@@ -72,6 +72,20 @@ export function readsLearnFolder(method, url) {
   return method === 'GET' && (LEARN_READING_GETS.includes(url.pathname) || url.pathname.startsWith('/api/ai/chats/'))
 }
 
+/**
+ * Whether a request is counted as work that an export, a restore or 从零开始 waits for: anything that may
+ * write (every non-GET, GETs under /api/learn/ and 书库, LEARN_WRITING_GETS) or reads the learn folder
+ * (LEARN_READING_GETS). The three's own requests are not counted: each waits for the others itself, and a
+ * request that is counted waits for itself until the limit (0.9.4: /api/learn/reset was, so 从零开始
+ * always ended in « 还有…正在后台写入 » thirty seconds after the third sentence).
+ */
+export function countedAsActivity(method, url) {
+  const path = url.pathname
+  if (path.startsWith('/api/learn/restore') || path === '/api/learn/reset' || path === '/api/learn/backup') return false
+  return !['GET', 'HEAD'].includes(method) || writesLearnFolder(method, url) || readsLearnFolder(method, url)
+    || path.startsWith('/api/library/books') || path.startsWith('/api/library/catalog')
+}
+
 /** Whether this request may write into the learn folder (every non-GET counts, as before). */
 export function writesLearnFolder(method, url) {
   if (method === 'HEAD') return false

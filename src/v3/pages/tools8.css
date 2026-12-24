@@ -105,6 +105,8 @@ html:root .main3 .v8-exam-filters .rd-seg > button:hover { background: rgba(58, 
 html:root .main3 .v8-exam-filters .rd-seg > button[aria-checked='true'] { background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(246, 244, 240, 0.9)); box-shadow: var(--glass-edge); color: var(--ink); font-weight: 550; }
 .v8-exam-head { justify-content: space-between; align-items: center; }
 .v8-exam-head > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* What a mock exam of this paper leaves out, or why there is none: a sentence, so it wraps. */
+.v8-ref-page .v8-exam-head .v8-exam-reach { white-space: normal; text-wrap: pretty; }
 html:root .main3 .v8-ref-page .rd-sections th { width: 72px; padding: 10px 8px; color: var(--ink); font: 550 var(--t-body)/1.4 var(--font-sans); }
 html:root .main3 .v8-ref-page .rd-sections td { height: auto; padding: 10px 8px; color: var(--ink-2); font: 400 var(--t-meta)/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
 html:root .main3 .v8-ref-page .rd-sections tr > * { border-bottom: 0.5px solid var(--line); box-shadow: none; }

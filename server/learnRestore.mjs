@@ -256,6 +256,8 @@ export function createLearnRestore({
    * undone). It may throw to cancel the restore before anything changed. See index.mjs.
    */
   quiesce,
+  /** The same pause for 从零开始, refusing in its own words; `quiesce` when not given. */
+  quiesceReset = quiesce,
 } = {}) {
   let pending // { id, staging, folder, preview }
   let phase = 'idle' // 'idle' | 'preparing' | 'confirming'
@@ -499,7 +501,7 @@ export function createLearnRestore({
     begin('confirming')
     try {
       let resume
-      try { resume = await quiesce?.() } catch (error) {
+      try { resume = await quiesceReset?.() } catch (error) {
         if (error instanceof LearnFolderError) throw error
         throw new LearnFolderError('后台还有任务在写入学习记录，没有抹掉，学习记录没有改动。请稍后再试。', 409)
       }

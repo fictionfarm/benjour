@@ -21,10 +21,13 @@ import { ExamLeft, ExamRight } from './ExamStage'
 import { useStageTab, type StageTab } from './stageTab'
 import { locatePage } from './oralDrawApi'
 import { sectionNames, type Exam, type MockState, type SectionCode, type CriterionConfirmation } from './types'
+import { mockGapLine } from './presentation'
 import './exams7.css'
 import './exams8.css'
 
 const codes: SectionCode[] = ['co', 'ce', 'pe', 'po']
+/** The parts a running or finished mock holds: all four, or the ones the paper has (server/exams/mock-rules.mjs). */
+const heldBy = (state: MockState) => state.sectionCodes?.length ? state.sectionCodes : codes
 const message = (e: unknown) => e instanceof Error ? e.message : '操作未保存，请重试。'
 const clock = (n: number) => `${Math.floor(Math.max(0, n) / 60)}:${String(Math.floor(Math.max(0, n) % 60)).padStart(2, '0')}`
 type Perform = (action: string, activity?: string, answers?: Record<string, string>) => Promise<MockState>
@@ -82,23 +85,26 @@ function MockExam({ id }: { id: string }) {
     setState(value); setParams({ mock: value.mockId })
   })
   // The toolbar carries the section and its clock through the four sections; its pill is the one way back to the list.
-  const running = exam ? state?.current : undefined
-  useLearningStep(running ? { title: `模拟考 · ${sectionNames[running.section]}`, progress: running.paused ? '已暂停' : `剩余 ${clock(running.remainingSeconds)}`, ratio: (state?.submittedSections.length ?? 0) / 4, skill: '考试' }
-    : exam && state && !state.allSubmitted ? { title: '模拟考', progress: `${state.submittedSections.length} / 4 已交`, ratio: state.submittedSections.length / 4, skill: '考试' } : undefined)
+  const running = exam ? state?.current : undefined, parts = state ? heldBy(state).length : 4
+  useLearningStep(running ? { title: `模拟考 · ${sectionNames[running.section]}`, progress: running.paused ? '已暂停' : `剩余 ${clock(running.remainingSeconds)}`, ratio: (state?.submittedSections.length ?? 0) / parts, skill: '考试' }
+    : exam && state && !state.allSubmitted ? { title: '模拟考', progress: `${state.submittedSections.length} / ${parts} 已交`, ratio: state.submittedSections.length / parts, skill: '考试' } : undefined)
   if (!exam) return <div className="page3 rd-exam">{error ? <p role="alert">{error} <button className="btn3" onClick={() => setRetry((n) => n + 1)}>重试</button></p> : <p role="status">正在打开模拟考…</p>}</div>
   const feedback = error && <p className="error3 exam5-error" role="alert">{error} <button className="btn3 quiet" onClick={() => setRetry((n) => n + 1)}>重新读取</button></p>
   if (mockId && !state) return <div className="page3 rd-exam">{feedback || <p role="status">正在读取考试记录…</p>}</div>
+  // Before it starts: the parts this paper's mock will hold. A paper without its oral pages or its recording is sat without that part.
+  const offered = exam.mock?.eligible ? exam.mock.sections ?? codes : codes, partial = offered.length < codes.length
   if (!state) return <div className="page3 page5-fixed exam6-practice mock6-page rd-exam">
     <PageHead title="模拟考说明" subtitle={exam.title} headingRef={heading} actions={exam.mock?.eligible && <button className="btn3 primary" disabled={busy} onClick={start}>开始模拟考</button>} />
     {feedback}<Panel tone="rose" className="exam6-card mock6-intro" aria-label="模拟考说明" data-primary>
       {/* Text only: when it overflows, ScrollArea makes the region keyboard-scrollable (axe scrollable-region-focusable). */}
       <ScrollArea className="mock6-intro-scroll" label="模拟考说明">
-      {exam.mock?.durations && <ol className="mock6-durations">{codes.map((code) => <li key={code}><span>{sectionNames[code]}</span><span>{code === 'po' ? `准备 ${exam.mock!.durations!.po.preparation} + 考试 ${exam.mock!.durations!.po.exam} 分钟` : `${exam.mock!.durations![code]} 分钟`}</span></li>)}</ol>}
+      {exam.mock?.durations && <ol className="mock6-durations">{offered.map((code) => <li key={code}><span>{sectionNames[code]}</span><span>{code === 'po' ? `准备 ${exam.mock!.durations!.po.preparation} + 考试 ${exam.mock!.durations!.po.exam} 分钟` : `${exam.mock!.durations![code]} 分钟`}</span></li>)}</ol>}
       <ul className="mock6-rules">
         <li>每项到时间自动交卷。</li>
         <li>暂停会盖住题目并停表；直接离开页面，表照走。</li>
         <li>听力按顺序播放：整段一次，分段每段最多两遍，不能拖动或调速。</li>
-        <li>四项交完后看答案和评分；总分 50/100 且每项不低于 5/25 为通过。</li>
+        {partial ? <li>{mockGapLine(exam)}各项交完后看答案和评分，满分 {offered.length * 25}。</li>
+          : <li>四项交完后看答案和评分；总分 50/100 且每项不低于 5/25 为通过。</li>}
       </ul>
       {!exam.mock?.eligible && <p role="status">{exam.mock?.reasons.join(' ') ?? '这套还不能做完整模拟考。'}</p>}
       </ScrollArea>
@@ -108,7 +114,7 @@ function MockExam({ id }: { id: string }) {
   if (state.allSubmitted) return <MockResult exam={exam} state={state} feedback={feedback} refresh={() => perform('sync')} />
   return <div className="page3 page5-fixed mock6-page rd-exam"><PageHead title="分项已交卷" subtitle={exam.title} headingRef={heading}
     actions={<button className="btn3 primary" disabled={busy} onClick={() => void action(() => perform('next'))}>开始{sectionNames[state.nextSection!]}</button>} />
-    {feedback}<Panel tone="rose" className="mock6-next" aria-label="模拟考进度" data-primary><ol className="mock6-durations">{codes.map((s) => <li key={s} data-done={state.submittedSections.includes(s) || undefined} aria-current={s === state.nextSection ? 'step' : undefined}><span>{sectionNames[s]}</span><span>{state.submittedSections.includes(s) ? '已交' : s === state.nextSection ? '下一项，开始后计时' : ''}</span></li>)}</ol></Panel></div>
+    {feedback}<Panel tone="rose" className="mock6-next" aria-label="模拟考进度" data-primary><ol className="mock6-durations">{heldBy(state).map((s) => <li key={s} data-done={state.submittedSections.includes(s) || undefined} aria-current={s === state.nextSection ? 'step' : undefined}><span>{sectionNames[s]}</span><span>{state.submittedSections.includes(s) ? '已交' : s === state.nextSection ? '下一项，开始后计时' : ''}</span></li>)}</ol></Panel></div>
 }
 function ActiveSection({ exam, state, perform, feedback }: { exam: Exam; state: MockState; perform: Perform; feedback: React.ReactNode }) {
   const current = state.current!, code = current.section, section = exam.sections[code]
@@ -163,7 +169,7 @@ function ActiveSection({ exam, state, perform, feedback }: { exam: Exam; state: 
   const left = (own?: { label: string; node: React.ReactNode }) => <ExamLeft id="mock" label="题目与对话" subject={draw('exam')} own={own} tab={stage.tab} onTab={(tab) => stage.show(tab)} paper={paper} />
   return <div className="page3 page5-fixed exam6-practice mock6-page rd-exam" data-mock-section={code}>
     <PageHead title={title} headingRef={heading} info={<>{/* The clock is read in the toolbar (MockExam's useLearningStep); here it stays for assistive technology only. */}<span className="sr-only" role="timer" aria-label="本项剩余时间">剩余 {clock(current.remainingSeconds)}</span>
-        {code !== 'po' && !current.paused && <span role="status" data-failed={draftStatus.includes('失败') || undefined}>{draftStatus}{draftStatus.includes('失败') && <button className="btn3 quiet" onClick={() => void flush().catch(() => {})}>重试保存</button>}</span>}<span>{state.submittedSections.length} / 4 已交</span></>}
+        {code !== 'po' && !current.paused && <span role="status" data-failed={draftStatus.includes('失败') || undefined}>{draftStatus}{draftStatus.includes('失败') && <button className="btn3 quiet" onClick={() => void flush().catch(() => {})}>重试保存</button>}</span>}<span>{state.submittedSections.length} / {heldBy(state).length} 已交</span></>}
       actions={<div className="row3"><button className="btn3" disabled={busy} onClick={() => void act(current.paused ? 'resume' : 'pause')}>{current.paused ? '继续模拟考' : '暂停'}</button>
         {!current.paused && <button className="btn3 primary" disabled={busy} onClick={() => void act(code === 'po' && current.phase === 'preparation' ? 'oral-exam' : 'submit')}>{code === 'po' && current.phase === 'preparation' ? '开始口语考试' : '交本项'}</button>}</div>} />
     {feedback}{localError && <p className="error3 exam5-error" role="alert">{localError}</p>}
@@ -189,7 +195,8 @@ function ActiveSection({ exam, state, perform, feedback }: { exam: Exam; state: 
   </div>
 }
 function MockResult({ exam, state, refresh, feedback }: { exam: Exam; state: MockState; refresh: () => Promise<MockState>; feedback: React.ReactNode }) {
-  const [code, setCode] = useState<SectionCode>('co'), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const held = heldBy(state), outOf = state.outOf ?? 100
+  const [code, setCode] = useState<SectionCode>(held[0]), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
   const { player } = usePlayer()
@@ -200,15 +207,17 @@ function MockResult({ exam, state, refresh, feedback }: { exam: Exam; state: Moc
     try { await examsApi.selfGrade(result.started.activityId, itemId, points); await refresh(); window.dispatchEvent(new Event('parcours:learning-changed')) }
     catch (e) { setError(message(e)) } finally { setBusy(false) }
   }
-  const status = state.passed === null ? '待自评' : state.passed ? '通过' : '未通过'
+  // A mock of fewer than four parts is never judged: once marked it is done, with its total out of what it held.
+  const status = state.passed !== null ? state.passed ? '通过' : '未通过' : state.complete ? '已完成' : '待自评'
   const back = <Link className="btn3 primary" to={`/exams?exam=${encodeURIComponent(exam.id)}`}>回到考试与参考</Link>
   const recordings = result?.submitted && result.recordings?.length ? <p className="row3">{result.recordings.map((recording, i) => <button key={recording} className="btn3 quiet" onClick={() => void player.play({ key: `mock-recording:${recording}`, src: `/api/learn/exams/recordings/${recording}`, title: `口语录音 ${i + 1}` })}>回放口语录音 {i + 1}</button>)}</p> : undefined
   return <div className="page3 page5-fixed exam6-practice mock6-page rd-exam">
-    <PageHead title={`模拟考结果 · ${status}`} headingRef={heading} info={<><span className="number5" role="status">总分 {state.total}/100{!state.complete && '（暂计）'}</span><span>用时 {clock(state.elapsedSeconds)}{state.pause.count > 0 && ` · 暂停 ${state.pause.count} 次 ${clock(state.pause.seconds)}`}</span></>}
+    <PageHead title={`模拟考结果 · ${status}`} headingRef={heading} info={<><span className="number5" role="status">总分 {state.total}/{outOf}{!state.complete && '（暂计）'}</span><span>用时 {clock(state.elapsedSeconds)}{state.pause.count > 0 && ` · 暂停 ${state.pause.count} 次 ${clock(state.pause.seconds)}`}</span></>}
       actions={back} />
     {feedback}{error && <p className="error3 exam5-error" role="alert">{error}</p>}
+    {held.length < codes.length && <p className="mock6-summary">这次只考了{held.map((s) => sectionNames[s]).join('、')}，不满四项不判通过。</p>}
     {state.passed === false && <p className="mock6-summary">距 50 分差 {state.deficit} 分{state.belowMinimum.length > 0 && ` · 低于 5 分：${state.belowMinimum.map((s) => `${sectionNames[s]}（差 ${5 - (state.scores[s] ?? 0)}）`).join('、')}`}</p>}
-    <FilterTabs label="自评分项" value={code} onChange={(v) => setCode(v as SectionCode)} items={codes.map((s) => ({ value: s, label: `${sectionNames[s]} ${state.scores[s] ?? 0}/25`, id: `mock-result-${s}`, panelId: 'mock-result-panel' }))} />
+    <FilterTabs label="自评分项" value={code} onChange={(v) => setCode(v as SectionCode)} items={held.map((s) => ({ value: s, label: `${sectionNames[s]} ${state.scores[s] ?? 0}/25`, id: `mock-result-${s}`, panelId: 'mock-result-panel' }))} />
     {production ? <div id="mock-result-panel" role="tabpanel" aria-labelledby={`mock-result-${code}`} className="exam9-wrap">
       {result?.submitted && <ProductionReview key={result.started.activityId} result={result} section={section} extra={recordings}
         head={result.reason === 'time-up' ? <p className="live9-meta">到时交卷</p> : undefined}

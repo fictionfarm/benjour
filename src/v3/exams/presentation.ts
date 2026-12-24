@@ -8,6 +8,25 @@ export const examSectionTitle = (exam: Exam, section: SectionCode) => exam.categ
 export const prepItemLabel = (item: Pick<ExamItem, 'exercise' | 'number'>) => item.number === '整组' ? `活动 ${item.exercise} · 整组` : `活动 ${item.exercise} 第 ${item.number} 题`
 export const prepSelfLabel = (item: Pick<ExamItem, 'exercise' | 'number'>) => item.number === '整组' ? `活动 ${item.exercise} 整组自评分` : `${prepItemLabel(item)}自评分`
 
+const ALL_PARTS: SectionCode[] = ['co', 'ce', 'pe', 'po']
+/** The parts a mock exam of this paper holds; none when it cannot be sat. */
+export const mockParts = (exam: Exam): SectionCode[] => exam.mock?.eligible ? exam.mock.sections ?? ALL_PARTS : []
+/** What can be done with a paper, as the list says it in a word or two: sit all four parts, sit some, practise single parts, or only page through. */
+export function paperReach(exam: Exam) {
+  const parts = mockParts(exam)
+  if (parts.length === ALL_PARTS.length) return '可模拟考'
+  if (parts.length) return `可考 ${parts.length} 项`
+  return ALL_PARTS.some((code) => exam.sections[code]?.practice) ? '分项练习' : '只能翻看'
+}
+/** Why a mock of this paper leaves parts out, in one line; empty when it holds all four or cannot be sat. */
+export function mockGapLine(exam: Exam) {
+  const missing = exam.mock?.eligible ? exam.mock.missing ?? [] : []
+  if (!missing.length) return ''
+  const why = ({ code, reasons }: { code: SectionCode; reasons: string[] }) => reasons.some((reason) => reason.includes('音频')) ? `${sectionNames[code]}没有音频`
+    : reasons.some((reason) => reason.includes('尚不能答题')) ? `${sectionNames[code]}的题目还不能作答` : `卷子里没有${sectionNames[code]}页`
+  return `模拟考只考${mockParts(exam).map((code) => sectionNames[code]).join('、')}：${missing.map(why).join('，')}。不满四项不判通过。`
+}
+
 const AUDIENCE_ORDER = Object.keys(audienceNames)
 const audienceRank = (exam: Exam) => { const rank = AUDIENCE_ORDER.indexOf(exam.audience); return rank < 0 ? AUDIENCE_ORDER.length : rank }
 /** Materials never enter the paper list. Papers read in subject order (样题 1, 2, 3 … 17, by the subject

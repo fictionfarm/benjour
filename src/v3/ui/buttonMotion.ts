@@ -763,11 +763,17 @@ export function startButtonMotion(win: Window = window) {
       scrollX += parent.scrollLeft;
       scrollY += parent.scrollTop;
     }
+    // And relative to the page they are on: the page itself is pushed in sideways and follows a drag
+    // (shell/PageStage.tsx). A paragraph that only rides along has not moved; measured against the
+    // window it was animated back from wherever the push had carried it, so an article that arrived
+    // during the push slid in from the right a second time (0.9.4).
+    const page = element.closest<HTMLElement>(".main3");
     const contentRect = () => {
       const box = element.getBoundingClientRect();
+      const origin = page?.getBoundingClientRect();
       return {
-        left: box.left + scrollX,
-        top: box.top + scrollY,
+        left: box.left - (origin?.left ?? 0) + scrollX,
+        top: box.top - (origin?.top ?? 0) + scrollY,
         width: box.width,
         height: box.height,
       };

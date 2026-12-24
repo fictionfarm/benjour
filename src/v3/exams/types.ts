@@ -19,7 +19,8 @@ export interface ExamSection {
 export interface Exam {
   id: string; title: string; level: string; audience: string; category: 'paper' | 'materials' | 'prep-book'; sourceRef: SourceRef; candidatePages: ExamPage[]; activityRange?: string
   sections: Record<SectionCode, ExamSection>
-  mock?: { eligible: boolean; reasons: string[]; durations: MockDurations | null }
+  /** `sections`: the parts a mock exam of this paper holds (it may be fewer than four); `missing`: the parts left out, and why. */
+  mock?: { eligible: boolean; reasons: string[]; durations: MockDurations | null; sections?: SectionCode[]; missing?: { code: SectionCode; reasons: string[] }[] }
 }
 export interface ExamStart { at: string; activityId: string; sessionId: string; sourceRef: SourceRef; section: SectionCode; timed: boolean; mockId?: string }
 export interface ExamResultItem extends ExamItem { placeholder?: boolean; response: string; answer: string | null; reference: string; correct: boolean | null; awarded: number | null; criteria?: (EstimateCriterion & { estimatedPoints: number })[] | null
@@ -41,10 +42,10 @@ export interface ExamScore { activityId: string; score: number; total: number; c
 export interface ExamHistory { last: ExamScore | null; best: ExamScore | null; active: string | null; changed: boolean; oldCount?: number }
 export interface MockDurations { co: number; ce: number; pe: number; po: { preparation: number; exam: number } }
 export interface LevelProgress {
-  completed: number; attempts: number; bestTotal: number | null; deficit: number | null; belowMinimum: SectionCode[]; passedAt: string | null
+  completed: number; /** Papers sat only as a mock of fewer than four parts: not in `completed`, never judged. */ partial?: number; attempts: number; bestTotal: number | null; deficit: number | null; belowMinimum: SectionCode[]; passedAt: string | null
   bestSections: Partial<Record<SectionCode, { score: number; source: 'mock' | 'practice'; activityId: string; at: string }>>
 }
-export interface MockSummary { mockId: string; total: number; passed: boolean | null; complete: boolean; allSubmitted: boolean }
+export interface MockSummary { mockId: string; total: number; /** 100, or 25 a part for a mock of fewer than four. */ outOf?: number; passed: boolean | null; complete: boolean; allSubmitted: boolean }
 export interface ExamCatalogue {
   exams: Exam[]; results: Record<string, Partial<Record<SectionCode, ExamHistory>>>
   mocks?: Record<string, { active: MockSummary | null; last: MockSummary | null }>; levels?: Record<string, LevelProgress>
@@ -52,6 +53,8 @@ export interface ExamCatalogue {
 export interface MockState {
   mockId: string; sourceRef: SourceRef; level: string; at: string; durations: MockDurations; serverNow: string
   current: (ExamStart & { phase: 'preparation' | 'exam'; remainingSeconds: number; elapsedSeconds: number; paused: boolean; answers: Record<string, string>; recordings: string[] }) | null
+  /** The parts this mock holds, in exam order, and the points they add up to; a server before 0.9.5 sends neither (all four, 100). */
+  sectionCodes?: SectionCode[]; outOf?: number
   nextSection: SectionCode | null; submittedSections: SectionCode[]; allSubmitted: boolean; complete: boolean
   sections: Partial<Record<SectionCode, ExamResult>>; scores: Record<SectionCode, number | null>; total: number; passed: boolean | null
   deficit: number | null; belowMinimum: SectionCode[]; pause: { count: number; seconds: number }; elapsedSeconds: number; completedAt: string | null

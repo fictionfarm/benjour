@@ -11,6 +11,8 @@ export function createMockActions({ content, directory, now, events, save, seria
   const base = (start) => ({ mockId: start.mockId, sourceRef: start.sourceRef, sessionId: start.sessionId, activityId: start.activityId, section: start.section })
   const entries = (history, id) => history.filter((e) => e.mockId === id)
   const startOf = (history, id) => history.find((e) => e.type === 'mock-started' && e.mockId === id)
+  /** The parts a mock holds; a mock begun before 0.9.5 has no list and holds all four. */
+  const heldBy = (start) => Array.isArray(start?.sections) && start.sections.length ? SECTIONS.filter((s) => start.sections.includes(s)) : SECTIONS
   const activeOf = (history) => history.find((e) => e.type === 'section-started' && !history.some((s) => s.type === 'section-submitted' && s.activityId === e.activityId))
   async function context(id) {
     if (!identifier(id)) throw new ExamError('模拟考编号无效。')
@@ -27,14 +29,14 @@ export function createMockActions({ content, directory, now, events, save, seria
   const oralAt = (history, active, start) => history.find((e) => e.type === 'oral-exam-started' && e.activityId === active.activityId)?.elapsedSeconds ?? start.durations.po.preparation * 60
   function snapshot({ history, start, manifest }) {
     const time = now().getTime(), active = activeOf(history), finished = history.filter((e) => e.type === 'section-submitted')
-    const submittedSections = finished.map((e) => e.section), allSubmitted = finished.length === 4
+    const held = heldBy(start), submittedSections = finished.map((e) => e.section), allSubmitted = finished.length === held.length
     const sections = Object.fromEntries(history.filter((e) => e.type === 'section-started').map((e) => {
       const result = gradeActivity(manifest, history, e.activityId)
-      // Answers and references are released only after all four sections are submitted.
+      // Answers and references are released only after every section of the mock is submitted.
       return [e.section, allSubmitted ? result : { started: e, submitted: result.submitted, ...(result.submitted ? { reason: result.reason } : {}) }]
     }))
-    const complete = allSubmitted && SECTIONS.every((s) => sections[s].complete)
-    const scores = Object.fromEntries(SECTIONS.map((s) => [s, allSubmitted ? sections[s].score : null]))
+    const complete = allSubmitted && held.every((s) => sections[s].complete)
+    const scores = Object.fromEntries(SECTIONS.map((s) => [s, allSubmitted && held.includes(s) ? sections[s].score : null]))
     const end = allSubmitted ? Date.parse(finished.at(-1).at) : time
     const stats = pauseStats(history, start.mockId, end)
     let current = null
@@ -47,8 +49,9 @@ export function createMockActions({ content, directory, now, events, save, seria
     }
     const gradeEvents = history.filter((e) => e.type === 'self-graded')
     return { mockId: start.mockId, sourceRef: start.sourceRef, level: start.level, at: start.at, durations: start.durations, serverNow: timestamp(),
-      current, nextSection: !active && !allSubmitted ? SECTIONS[finished.length] : null, submittedSections, allSubmitted, complete, sections, scores,
-      ...passResult(scores, complete), pause: { count: stats.count, seconds: stats.seconds },
+      sectionCodes: held, outOf: held.length * 25,
+      current, nextSection: !active && !allSubmitted ? held[finished.length] : null, submittedSections, allSubmitted, complete, sections, scores,
+      ...passResult(scores, complete, held), pause: { count: stats.count, seconds: stats.seconds },
       elapsedSeconds: finished.reduce((n, e) => n + e.elapsedSeconds, 0) + (current?.elapsedSeconds ?? 0),
       completedAt: allSubmitted ? finished.at(-1).at : null, gradedAt: complete ? gradeEvents.at(-1)?.at ?? finished.at(-1).at : null }
   }
@@ -115,9 +118,9 @@ export function createMockActions({ content, directory, now, events, save, seria
         if (!snapshot(ctx).complete) return snapshot(ctx)
       }
       const start = { type: 'mock-started', mockId: input.mockId, sessionId: input.mockId, at: timestamp(), sourceRef: manifest.sourceRef, level: manifest.level,
-        durations: mockDurations(manifest), manifestFingerprint: manifest.fingerprint }
+        durations: mockDurations(manifest), sections: eligibility.sections, manifestFingerprint: manifest.fingerprint }
       const ctx = { history: [start], start, manifest }
-      await save(start); await beginSection(ctx, 'co'); return snapshot(ctx)
+      await save(start); await beginSection(ctx, eligibility.sections[0]); return snapshot(ctx)
     }),
     mockAction: (input) => serial(async () => {
       const ctx = await context(input?.mockId)
@@ -126,7 +129,7 @@ export function createMockActions({ content, directory, now, events, save, seria
       if (action === 'sync') return snapshot(ctx)
       if (action === 'next') {
         if (active) return snapshot(ctx)
-        const code = SECTIONS[ctx.history.filter((e) => e.type === 'section-submitted').length]
+        const code = heldBy(ctx.start)[ctx.history.filter((e) => e.type === 'section-submitted').length]
         if (code) await beginSection(ctx, code)
         return snapshot(ctx)
       }
@@ -164,12 +167,15 @@ export function createMockActions({ content, directory, now, events, save, seria
         if (manifest.category === 'prep-book' || /^(?:abc|entrainez)-delf-b2-/u.test(manifest.id)) continue
         const starts = all.filter((e) => e.type === 'mock-started' && e.sourceRef.id === manifest.id && e.manifestFingerprint === manifest.fingerprint)
         const attempts = starts.map((start) => snapshot({ history: entries(all, start.mockId), start, manifest }))
-        const summary = (a) => a ? { mockId: a.mockId, total: a.total, passed: a.passed, complete: a.complete, allSubmitted: a.allSubmitted } : null
+        const summary = (a) => a ? { mockId: a.mockId, total: a.total, outOf: a.outOf, passed: a.passed, complete: a.complete, allSubmitted: a.allSubmitted } : null
         mocks[manifest.id] = { active: summary(attempts.findLast((a) => !a.complete)), last: summary(attempts.findLast((a) => a.allSubmitted)) }
         if (!mockDurations(manifest)) continue
-        const level = levels[manifest.level] ??= { completed: 0, attempts: 0, bestTotal: null, bestSections: {}, deficit: null, belowMinimum: [], passedAt: null }
-        const finished = attempts.filter((a) => a.allSubmitted), complete = attempts.filter((a) => a.complete)
+        const level = levels[manifest.level] ??= { completed: 0, partial: 0, attempts: 0, bestTotal: null, bestSections: {}, deficit: null, belowMinimum: [], passedAt: null }
+        // The level's count and best total are of whole mocks, out of 100; a paper sat only with fewer than four parts is counted apart.
+        const whole = attempts.filter((a) => a.sectionCodes.length === SECTIONS.length)
+        const finished = whole.filter((a) => a.allSubmitted), complete = whole.filter((a) => a.complete)
         level.completed += finished.length ? 1 : 0; level.attempts += finished.length
+        level.partial += !finished.length && attempts.some((a) => a.allSubmitted) ? 1 : 0
         for (const a of complete) {
           if (level.bestTotal === null || a.total > level.bestTotal || a.total === level.bestTotal && a.passed && level.belowMinimum.length) { level.bestTotal = a.total; level.deficit = a.deficit; level.belowMinimum = a.belowMinimum }
         }

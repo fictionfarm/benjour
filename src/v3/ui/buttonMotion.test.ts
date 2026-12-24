@@ -57,3 +57,34 @@ it('滚动阅读区不算段落移位；段落真的移位时才补间', async (
     document.body.innerHTML = ''
   }
 })
+
+// 0.9.4: an article that arrived while its page was still being pushed in slid in from the right a second time.
+it('页面整体推入时段落跟着走，不算段落移位', async () => {
+  document.body.innerHTML = '<main class="main3"><div class="reading3-paragraph"><p lang="fr">Une phrase inventée.</p></div></main>'
+  const page = document.querySelector<HTMLElement>('.main3')!
+  const paragraph = document.querySelector<HTMLElement>('.reading3-paragraph')!
+  let pushed = 600, indent = 40
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+  page.getBoundingClientRect = () => box(200 + pushed, 50, 1000, 800)
+  paragraph.getBoundingClientRect = () => box(200 + pushed + indent, 150, 300, 40)
+  const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: () => undefined }) as unknown as Animation)
+  paragraph.animate = animate
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done(undefined)))
+  const stop = startButtonMotion()
+  try {
+    for (pushed of [600, 240, 0]) {
+      page.dispatchEvent(new Event('scroll'))
+      await frame(); await frame()
+    }
+    expect(animate).not.toHaveBeenCalled()
+    // Inside the page the paragraph does move (the column narrows): that is still eased.
+    indent = 90
+    page.dispatchEvent(new Event('scroll'))
+    await frame(); await frame()
+    expect(animate).toHaveBeenCalledTimes(1)
+    expect((animate.mock.calls[0] as unknown as [Keyframe[]])[0][0].transform).toBe('translate(-50px,0px) scale(1,1)')
+  } finally {
+    stop()
+    document.body.innerHTML = ''
+  }
+})

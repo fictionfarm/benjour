@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createWriteActivity, readsLearnFolder, refusedDuringMaintenance, settlesWithin, writesLearnFolder } from './writeActivity.mjs'
+import { countedAsActivity, createWriteActivity, readsLearnFolder, refusedDuringMaintenance, settlesWithin, writesLearnFolder } from './writeActivity.mjs'
 
 const at = (path) => new URL(path, 'http://127.0.0.1')
 
@@ -48,6 +48,18 @@ describe('an export or a restore under way', () => {
     }
     expect(readsLearnFolder('GET', at('/api/listening/edito/audio'))).toBe(false) // a stream that reads no learning record
     expect(readsLearnFolder('HEAD', at('/api/listening/catalogue'))).toBe(false)
+  })
+  // 0.9.4: /api/learn/reset was counted, so 从零开始 waited for itself and was refused after thirty seconds.
+  it('does not count its own requests among the work it waits for', () => {
+    for (const path of ['/api/learn/restore', '/api/learn/restore/confirm', '/api/learn/restore/cancel', '/api/learn/reset', '/api/learn/backup']) {
+      expect(countedAsActivity('POST', at(path))).toBe(false)
+    }
+    for (const [method, path] of [['POST', '/api/learn/attempts'], ['GET', '/api/learn/records'], ['GET', '/api/listening/next'], ['GET', '/api/listening/catalogue'],
+      ['GET', '/api/library/books'], ['GET', '/api/library/catalog/items'], ['POST', '/api/writing/correct']]) {
+      expect(countedAsActivity(method, at(path))).toBe(true)
+    }
+    expect(countedAsActivity('GET', at('/api/health'))).toBe(false)
+    expect(countedAsActivity('HEAD', at('/api/learn/exams/recordings/a.m4a'))).toBe(false)
   })
   it('settlesWithin answers false when work runs past the limit', async () => {
     expect(await settlesWithin([Promise.resolve()], 50)).toBe(true)

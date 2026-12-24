@@ -23,7 +23,7 @@ it('lists every paper without paging, opens the unfinished one and keeps all sec
   expect(detail.getByText('最好 20/25')).toBeInTheDocument()
   expect(detail.getByRole('link', { name: '继续' })).toHaveAttribute('href', '/exams/delf-a1-sujet-1-tp/co?activity=fixture')
   // Subject order, and the paper's internal id is never shown.
-  expect(index.getAllByRole('button').slice(0, 4).map((button) => button.textContent)).toEqual(['样题 1 · 成人进行中', '样题 2 · 成人', '样题 3 · 成人', '样题 4 · 成人'])
+  expect(index.getAllByRole('button').slice(0, 4).map((button) => button.textContent)).toEqual(['样题 1 · 成人进行中', '样题 2 · 成人分项练习', '样题 3 · 成人分项练习', '样题 4 · 成人分项练习'])
   expect(screen.queryByText(/delf-a1-sujet/u)).toBeNull()
 })
 it.each([0, 3])('旧记录 %i 次只在该分项提示，不误指当前成绩', async (oldCount) => {
@@ -73,4 +73,34 @@ it('口语只能翻看的样题，口语那一行指向同级口语可练的样�
   await userEvent.setup().click(within(row).getByRole('button', { name: '3' }))
   expect(within(screen.getByRole('navigation', { name: '样题列表' })).getAllByRole('button')[1]).toHaveAttribute('aria-pressed', 'true')
   expect(within(detail.getByRole('rowheader', { name: '口语' }).closest('tr')!).queryByText(/不可练/u)).toBeNull()
+})
+it('列表标明每份样题能做到哪一步；缺口语页的仍可开考三项，不能开考的写明缺什么', async () => {
+  const open = { pages: [], rubricPages: [], practice: true, autoCount: 0, autoPoints: 0, total: 25 } as unknown as ExamSection
+  const closed = { ...open, practice: false } as ExamSection
+  const durations = { co: 20, ce: 30, pe: 30, po: { preparation: 10, exam: 7 } }
+  const paper = (n: number, sections: Record<string, ExamSection>, mock: Exam['mock']) => ({ id: `delf-a1-sujet-${n}-tp`, title: `自编样题 ${n}`, category: 'paper', level: 'A1', audience: 'tp', sections, mock }) as unknown as Exam
+  const all = { co: open, ce: open, pe: open, po: open }
+  const exams = [
+    paper(1, all, { eligible: true, reasons: [], durations, sections: ['co', 'ce', 'pe', 'po'], missing: [] }),
+    paper(2, { ...all, po: closed }, { eligible: true, reasons: [], durations, sections: ['co', 'ce', 'pe'], missing: [{ code: 'po', reasons: ['口语考生册页码未定位。'] }] }),
+    paper(3, { co: closed, ce: open, pe: open, po: closed }, { eligible: true, reasons: [], durations, sections: ['ce', 'pe'], missing: [{ code: 'co', reasons: ['听力缺少音频。'] }, { code: 'po', reasons: ['口语考生册页码未定位。'] }] }),
+    paper(4, { co: closed, ce: closed, pe: closed, po: closed }, { eligible: false, reasons: ['听力缺少音频。', '阅读尚不能答题。'], durations, sections: [], missing: [] }),
+  ]
+  vi.spyOn(examsApi, 'catalogue').mockResolvedValue({ exams, results: {}, mocks: { [exams[1].id]: { active: null, last: { mockId: 'm2', total: 60, outOf: 75, passed: null, complete: true, allSubmitted: true } } } })
+  render(<MemoryRouter><ExamsPage /></MemoryRouter>)
+  const index = within(await screen.findByRole('navigation', { name: '样题列表' }))
+  const rows = await index.findAllByRole('button')
+  expect(rows.map((row) => row.textContent)).toEqual(['样题 1 · 成人可模拟考', '样题 2 · 成人可考 3 项', '样题 3 · 成人可考 2 项', '样题 4 · 成人只能翻看'])
+  const detail = within(screen.getByRole('region', { name: '样题详情' })), user = userEvent.setup()
+  expect(detail.getByRole('link', { name: /模拟考$/u })).toHaveTextContent('开始模拟考')
+  expect(detail.queryByText(/模拟考只考/u)).toBeNull()
+  await user.click(rows[1])
+  expect(detail.getByRole('link', { name: /模拟考$/u })).toHaveTextContent('开始模拟考 · 3 项')
+  expect(detail.getByText('模拟考只考听力、阅读、写作：卷子里没有口语页。不满四项不判通过。')).toBeVisible()
+  expect(detail.getByRole('link', { name: /上次模拟考/u })).toHaveTextContent('上次模拟考 60/75 · 不满四项，不判通过')
+  await user.click(rows[2])
+  expect(detail.getByText('模拟考只考阅读、写作：听力没有音频，卷子里没有口语页。不满四项不判通过。')).toBeVisible()
+  await user.click(rows[3])
+  expect(detail.queryByRole('link', { name: /模拟考$/u })).toBeNull()
+  expect(detail.getByText('不能模拟考：听力缺少音频。阅读尚不能答题。')).toBeVisible()
 })

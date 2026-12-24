@@ -7,7 +7,7 @@ import { runExamAI } from './ai.mjs'
 import { saveExamRecording, recordingForTranscription } from './recording.mjs'
 import { cleanLiveTurns, createLiveExaminerToken, drawnSubject, examInstruction, LiveExaminerError, livePlan, liveTranscriptText } from '../liveExaminer.mjs'
 import { oralScene, readOralDraw } from './oral-draw.mjs'
-import { mockDurations } from './mock-rules.mjs'
+import { mockDurations, mockHandedIn } from './mock-rules.mjs'
 import { LIVE_EXAMINER_MODEL, oralExaminerServiceOf } from '../voicePreferences.mjs'
 import { levelCriteria, OralScoringError, scoreOral } from '../oralScoring.mjs'
 
@@ -37,7 +37,7 @@ export function createProductionActions({ directory, content, context, save, ser
   async function submitted(id, code) {
     const ctx = await context(id)
     if (ctx.started.section !== code || !ctx.result.submitted) throw new ExamError('请先完成并交本项。')
-    if (ctx.started.mockId && ctx.history.filter((e) => e.mockId === ctx.started.mockId && e.type === 'section-submitted').length !== 4) throw new ExamError('请完成四项后再使用 AI 或转写。', 409)
+    if (ctx.started.mockId && !mockHandedIn(ctx.history, ctx.started.mockId)) throw new ExamError('请完成各项后再使用 AI 或转写。', 409)
     return ctx
   }
   // The live examiner (server/liveExaminer.mjs) works inside the oral exam itself, for a practice or a mock alike.

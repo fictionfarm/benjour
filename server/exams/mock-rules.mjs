@@ -5,17 +5,35 @@ export const DURATIONS = {
   A1: [20, 30, 30, 10, 7], A2: [25, 30, 45, 10, 8], B1: [25, 35, 45, 10, 15],
   B2: [30, 60, 60, 30, 20], C1: [40, 50, 150, 60, 30],
 }
+const SECTION_NAMES = { co: '听力', ce: '阅读', pe: '写作', po: '口语' }
+/** Why one part of this paper cannot be sat in a mock exam; empty when it can. */
+function sectionGaps(manifest, code) {
+  const section = manifest.sections[code], name = SECTION_NAMES[code], reasons = []
+  if (['co', 'ce'].includes(code) && !section?.practice) reasons.push(`${name}尚不能答题。`)
+  if (code === 'co' && !section?.audio?.some((a) => a.path)) reasons.push('听力缺少音频。')
+  if (!section?.pages?.length || section.pagesLocated === false) reasons.push(`${name}考生册页码未定位。`)
+  return reasons
+}
+/**
+ * Whether this paper can be sat as a mock exam, and with which parts. Until 0.9.4 all four had to be there,
+ * which left 21 of 131 papers: most sample papers come without their oral pages, many without the recording.
+ * Now the mock holds the parts the paper really has (`sections`, in exam order; two at least), and `missing`
+ * says which are left out and why. Only a mock of all four is judged passed or failed (mock-store.mjs).
+ * `reasons`: why no mock can be started at all.
+ */
 export function mockEligibility(manifest) {
   const reasons = []
   if (manifest.category === 'prep-book' || /^(?:abc|entrainez)-delf-b2-/u.test(manifest.id)) reasons.push('备考书只作分项练习，不计入官方成绩。')
-  if (!DURATIONS[manifest.level]) reasons.push('仅 A1、A2、B1、B2、C1 支持完整模拟考。')
-  for (const [code, name] of [['co', '听力'], ['ce', '阅读']]) if (!manifest.sections[code]?.practice) reasons.push(`${name}尚不能答题。`)
-  if (!manifest.sections.co?.audio?.some((a) => a.path)) reasons.push('听力缺少音频。')
-  for (const [index, name] of ['听力', '阅读', '写作', '口语'].entries()) {
-    const s = manifest.sections[SECTIONS[index]]
-    if (!s?.pages?.length || s.pagesLocated === false) reasons.push(`${name}考生册页码未定位。`)
-  }
-  return { eligible: !reasons.length, reasons }
+  if (!DURATIONS[manifest.level]) reasons.push('A1.1 和 C2 还没有模拟考。')
+  const gaps = SECTIONS.map((code) => ({ code, reasons: sectionGaps(manifest, code) }))
+  const sections = gaps.filter((gap) => !gap.reasons.length).map((gap) => gap.code), missing = gaps.filter((gap) => gap.reasons.length)
+  if (sections.length < 2) reasons.push(...missing.flatMap((gap) => gap.reasons))
+  return { eligible: !reasons.length, reasons, sections, missing }
+}
+/** Whether every part a mock holds is handed in: its answers, self-marks and AI feedback open only then. A mock begun before 0.9.5 lists no parts and holds all four. */
+export function mockHandedIn(history, mockId) {
+  const held = history.find((e) => e.type === 'mock-started' && e.mockId === mockId)?.sections?.length || SECTIONS.length
+  return history.filter((e) => e.mockId === mockId && e.type === 'section-submitted').length >= held
 }
 export function mockDurations(manifest) {
   const table = DURATIONS[manifest.level]
@@ -39,9 +57,10 @@ export function productionItems(manifest, code) {
     number: String(e.number), exercise: String(e.number), type: 'open', points: e.total, auto: false, options: [], answer: null, reference: '',
   }))
 }
-export function passResult(scores, complete) {
+/** `held`: the parts this mock holds. Fewer than four is never judged: the pass mark is 50 of the full 100. */
+export function passResult(scores, complete, held = SECTIONS) {
   const total = SECTIONS.reduce((n, s) => n + (scores[s] ?? 0), 0)
-  if (!complete) return { total, passed: null, deficit: null, belowMinimum: [] }
+  if (!complete || held.length < SECTIONS.length) return { total, passed: null, deficit: null, belowMinimum: [] }
   const belowMinimum = SECTIONS.filter((s) => scores[s] < 5)
   return { total, passed: total >= 50 && !belowMinimum.length, deficit: Math.max(0, 50 - total), belowMinimum }
 }

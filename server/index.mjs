@@ -42,7 +42,7 @@ import { createAcfleRoutes } from './acfle/index.mjs'
 import { createBookExerciseRoutes } from './books/routes.mjs'
 import { createBookRoutes } from './books/index.mjs'
 import { createUploadedBookRoutes, createUploadedBooks, uploadedBooksDirectory, UploadedBookError } from './uploadedBooks.mjs'
-import { createWriteActivity, readsLearnFolder, refusedDuringMaintenance, writesLearnFolder } from './writeActivity.mjs'
+import { countedAsActivity, createWriteActivity, refusedDuringMaintenance } from './writeActivity.mjs'
 import { createImportedReadingRoutes } from './importedReading.mjs'
 import { CatalogError, createLibraryCatalog, createLibraryCatalogRoutes } from './libraryCatalog.mjs'
 import { FolderBusyError, holdDamagedCopies } from './safeFiles.mjs'
@@ -155,7 +155,8 @@ const quiesceWrites = (refused) => async () => {
 // One export or restore (preview, confirm) at a time, taken before any await (backupExport.mjs).
 const maintenanceLock = createMaintenanceLock()
 const learnRestore = createLearnRestore({ directory: learnStore.directory, libraryDirectory: uploadedBooksDirectory(), overridesDirectory: join(contentDirectory(), 'overrides'), exportBackup: () => learnFolder.exportBackup(),
-  quiesce: quiesceWrites('还有出题、批改或书库导入正在后台写入，恢复已取消，学习记录没有改动。请等它们完成后再恢复。') })
+  quiesce: quiesceWrites('还有出题、批改或书库导入正在后台写入，恢复已取消，学习记录没有改动。请等它们完成后再恢复。'),
+  quiesceReset: quiesceWrites('还有出题、批改或书库导入正在后台写入，没有抹掉，学习记录没有改动。请等它们完成后再试。') })
 const backupExport = createPausedExport({ exportBackup: () => learnFolder.exportBackup(),
   quiesce: quiesceWrites('还有出题、批改或书库导入正在后台写入，这次没有导出。请等它们完成后再导出。') })
 // While the folder is zipped or swapped, a damaged file a read comes across is not copied (safeFiles.mjs).
@@ -622,10 +623,9 @@ const server = createServer(async (request, response) => {
   try {
     if (url.pathname.startsWith('/api/')) {
       const answered = api(request, response, url)
-      // Anything that may write (every non-GET, GETs under /api/learn/ and 书库, and the GETs in LEARN_WRITING_GETS and LEARN_READING_GETS) is counted until it is over;
-      // the restore's own requests are not (it waits for the others).
-      // The backup export is not counted either: it waits for the others itself (backupExport.mjs).
-      if (!url.pathname.startsWith('/api/learn/restore') && url.pathname !== '/api/learn/backup' && (!['GET', 'HEAD'].includes(request.method) || writesLearnFolder(request.method, url) || readsLearnFolder(request.method, url) || url.pathname.startsWith('/api/library/books') || url.pathname.startsWith('/api/library/catalog'))) writeActivity.track(answered)
+      // Anything that may write or reads the learn folder is counted until it is over; a restore's, a reset's and
+      // an export's own requests are not (writeActivity.mjs countedAsActivity).
+      if (countedAsActivity(request.method, url)) writeActivity.track(answered)
       if (!await answered) json(response, 404, { error: '接口不存在。' })
       return
     }
