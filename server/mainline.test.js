@@ -37,6 +37,21 @@ describe('records from other textbooks', () => {
     expect(catalogue.units.map((unit) => `${unit.bookId}:${unit.unit}`)).toEqual(['latelier-a1:0'])
   })
 })
+describe('the grammar bank the server checks a round against', () => {
+  // 12-24: the server read the first four of the fifteen batches. A2 unit 0's own questions from batch 9 were refused
+  // (« 题目不属于本单元练习集 »): 开始 did nothing but show that line, and the main line stopped there.
+  it('accepts every question of the unit set, whichever batch holds it', async () => {
+    const { options, learn, content } = await setup()
+    const a2 = fixtureBook('latelier-a2', ['0']), dir = join(content, 'textbooks', a2.id)
+    await mkdir(dir, { recursive: true }); await writeFile(join(dir, 'manifest.json'), JSON.stringify(a2))
+    await learn.saveSettings({ startLevel: 'A2' })
+    const mainline = createMainlineStore({ ...options, bank: undefined })
+    const late = unitExerciseSet('latelier-a2', '0', 'A2').filter((item) => item.exerciseKind === 'grammar' && /^g(?:[5-9]|1\d)-/u.test(item.id)).map((item) => item.id).slice(0, 3)
+    expect(late.length).toBeGreaterThan(0)
+    const session = await mainline.start({ ...startInput, sourceRef: { ...startInput.sourceRef, id: 'latelier-a2' }, candidates: { ...startInput.candidates, itemIds: late } })
+    expect(session.tasks.find((task) => task.line === 'focus').itemIds).toEqual(late)
+  })
+})
 describe('start level', () => {
   it('starts the core at the chosen level and leaves an unfinished core in a skipped unit behind', async () => {
     const { mainline, learn, content, options } = await setup()

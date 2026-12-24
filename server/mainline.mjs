@@ -23,13 +23,11 @@ import { QUIZ_RECORD_STREAMS, QUIZ_MIN_SIZE, quizProgress, selectQuizItems } fro
 
 const queues = new Map()
 const jsonFile = async (path) => JSON.parse(await readFile(path, 'utf8'))
-async function bundledBank() {
-  const batches = await Promise.all([1, 2, 3, 4].map((n) => jsonFile(new URL(`../content/grammar/batch-0${n}.json`, import.meta.url))))
-  return batches.flatMap((b) => b.items).filter((i) => i.status === 'online')
-}
 export function createMainlineStore({ directory = learnDirectory(), content = contentDirectory(), now = () => new Date(), bank: suppliedBank } = {}) {
   const path = join(directory, 'mainline.jsonl'), learn = createLearnStore(directory)
-  const bank = () => suppliedBank ? Promise.resolve(suppliedBank) : bundledBank()
+  // The bank the page builds its rounds from (all the batches). This used to read the first four files only: a unit's
+  // own question from a later batch was refused as not of the unit, and the round could not be started.
+  const bank = () => Promise.resolve(suppliedBank ?? GRAMMAR_BANK)
   const acfle = createAcfleCache(), registry = createUnitExerciseRegistry()
   registry.register('acfle', acfle.provider)
   const bookExercises = createBooksCache()
