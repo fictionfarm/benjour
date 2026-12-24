@@ -3,7 +3,7 @@ import { unitProgress } from './mainline.mjs'
 import { makeSession, sessionProgress } from './coreSession.mjs'
 import { registerUnitExerciseSource } from './unitExercises.mjs'
 import { emptyRecords, fixtureBook } from './mainlineFixture'
-import { candidatesFor, exerciseSummary } from '../v3/learn/mainline'
+import { candidatesFor, exerciseSummary, REVIEWS_A_ROUND } from '../v3/learn/mainline'
 import type { UnitExercise } from './unitExercises.mjs'
 
 const removers: (() => void)[] = []
@@ -36,4 +36,14 @@ it('does not block the core after focus completion and still offers remaining bo
   expect(sessionProgress(session, records, [book]).tasks[1].included).toBe(false)
   expect(candidatesFor(current, records, '2026-10-29', 'extra').itemIds).toEqual(items.slice(60, 70).map((i) => i.id))
   expect(exerciseSummary(items)).toContain('练习书 75 题')
+})
+it('a round takes the reviews longest due, twenty at most; the rest stay due', () => {
+  // Fifty missed on the 20th and nine on the 26th: all of them are due by the 29th.
+  const { current, records, items } = fixture(75, 59)
+  records.attempts = records.attempts.map((attempt, at) => ({ ...attempt, at: at < 9 ? '2026-10-26T10:00:00Z' : '2026-10-20T10:00:00Z' }))
+  const { reviewIds, itemIds } = candidatesFor(current, records, '2026-10-29')
+  expect(itemIds).toEqual([items[59].id])
+  expect(reviewIds).toHaveLength(REVIEWS_A_ROUND)
+  expect(reviewIds.every((id) => items.slice(9, 59).some((item) => item.id === id))).toBe(true)
+  expect(candidatesFor(current, records, '2026-10-29', 'extra').reviewIds).toHaveLength(REVIEWS_A_ROUND)
 })

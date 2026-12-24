@@ -5,7 +5,7 @@ import { levelOf } from '@/learn/unitSteps.mjs'
 import { listened, unitProgress, viewed, type UnitProgress } from '@/learn/mainline.mjs'
 import type { CoreTask, SessionCandidates, SessionSelection } from '@/learn/coreSession.mjs'
 import type { Textbook } from '../textbook/types'
-import type { Chunk, LearnRecords } from './types'
+import type { BankItem, Chunk, LearnRecords } from './types'
 import { CHUNK_MAINLINE_SIZE } from '@/learn/chunks.mjs'
 import { planChunks } from './chunks'
 import { BANK } from './bank'
@@ -23,6 +23,8 @@ export function unitPrompt(bookId: string, unit: string) {
   const units = prompts.units as Record<string, Record<string, { write: string; speak: string; writeZh?: string; speakZh?: string }>>
   return units[bookId]?.[unit]
 }
+/** The most reviews one round of 语言聚焦 takes. */
+export const REVIEWS_A_ROUND = 20
 export function candidatesFor(current: UnitProgress, records: LearnRecords, today: string, mode: 'core' | 'extra' = 'core', chunks: Chunk[] = [], studiedUnits: UnitProgress[] = [], imported: ImportedReadingText[] = []): SessionCandidates {
   const { level, bookId, unit } = current, quantity = QUANTITIES[level], prompt = unitPrompt(bookId, unit)
   const states = itemStates(records.attempts), flagged = practiceExclusions(records.flags.map((f) => f.itemId), records.pruning)
@@ -30,7 +32,10 @@ export function candidatesFor(current: UnitProgress, records: LearnRecords, toda
   const reviews = writingReviewItems(records.writing)
   // Words looked up twice (查两次进复习) are due from their queue day, then by their own answers.
   const all = [...new Map([...BANK, ...pool, ...reviews, ...wordReviewItems(records)].map((item) => [item.id, item])).values()]
-  const due = all.filter((i) => !flagged.has(i.id) && !itemExcluded(records.pruning, i.id) && (states.get(i.id)?.dueOn ?? i.correction?.availableOn ?? i.word?.availableOn ?? '9999') <= today)
+  // A round takes the reviews longest due, REVIEWS_A_ROUND at most (0.9.6): after days away or a failed quiz everything
+  // due came at once, 79 questions in one round of a ten-minute line. The rest stay due, for 加练 and the days after.
+  const dueOn = (i: BankItem) => states.get(i.id)?.dueOn ?? i.correction?.availableOn ?? i.word?.availableOn ?? '9999'
+  const due = all.filter((i) => !flagged.has(i.id) && !itemExcluded(records.pruning, i.id) && dueOn(i) <= today).sort((a, b) => dueOn(a).localeCompare(dueOn(b)))
   const eligible = current.exercises.filter((i) => !flagged.has(i.id) && !itemExcluded(records.pruning, i.id))
   const attempted = new Set(records.attempts.filter((a) => a.kind === 'first' && (a.rotation || (a.unitRef ?? a.sourceRef)?.id === bookId && (a.unitRef ?? a.sourceRef)?.unit === unit)).map((a) => a.itemId))
   const fresh = eligible.filter((item) => !attempted.has(item.id))
@@ -38,7 +43,7 @@ export function candidatesFor(current: UnitProgress, records: LearnRecords, toda
   const repeat = [...eligible].sort((a, b) => (states.get(a.id)?.lastAt ?? '').localeCompare(states.get(b.id)?.lastAt ?? ''))
   const remaining = Math.max(0, current.focusTarget - current.exercisesDone)
   const itemIds = (mode === 'extra' ? fresh.length ? fresh : repeat : fresh).slice(0, mode === 'extra' ? 10 : Math.min(10, remaining)).map((item) => item.id)
-  const rotation = rotateReviews({ reviewIds: due.map((i) => i.id).filter((id) => !itemIds.includes(id)), itemIds,
+  const rotation = rotateReviews({ reviewIds: due.map((i) => i.id).filter((id) => !itemIds.includes(id)).slice(0, REVIEWS_A_ROUND), itemIds,
     pool: [...BANK, ...pool], attempts: records.attempts, flagged, today, level, decisions: records.pruning })
   const syllabus = unitSyllabus(bookId, unit)
   // Organised 书库 imports at this level join after the bundled texts, one unread section at a time; a finished

@@ -110,7 +110,10 @@ describe('append-only core storage', () => {
     expect((await learn.records()).mainline.filter((e) => e.type === 'core-complete')).toHaveLength(1)
     const extra = await createMainlineStore(options).start({ ...startInput, mode: 'extra', line: 'output' })
     expect(extra.sourceRef).toMatchObject({ id: 'latelier-a1', unit: '0' })
-    expect(extra.tasks[0]).toMatchObject({ kind: 'textbook-listening', pages: [], media: [{ id: 'audio-0' }] })
+    // The unit still has pages to read: more practice goes on with them (0.9.6), not with a track already heard.
+    expect(extra.tasks[0].kind).toBe('textbook')
+    expect(extra.tasks[0].pages.length).toBeGreaterThan(0)
+    expect(extra.tasks[0].pages.some((page) => input.pages.some((read) => read.key === page.key))).toBe(false)
     const again = await mainline.start({ ...startInput, mode: 'extra', line: 'input' })
     expect(again.tasks[0].activityId).toBe(extra.tasks[0].activityId)
   })
