@@ -12,6 +12,7 @@ import { listened } from '@/learn/mainline.mjs'
 import { useTodayPlan } from '../learn/useTodayPlan'
 import '../pages/tools7.css'
 import './contents7.css'
+import { unitTitle } from '../../learn/textbookTitle.mjs'
 
 export function MediaList({ media, page }: { media: Medium[]; page?: number }) {
   const { play, book } = useBook()
@@ -68,7 +69,7 @@ export function BookContents() {
       const read = pages.filter((p) => p.page !== null && seen?.pages.includes(p.page)).length
       const resumes = Boolean(resumeAt && pages.includes(resumeAt))
       const start = resumes ? resumeAt! : pages.find((p) => p.page === seen?.lastPage) ?? pages[0]
-      const title = unit.title.replace(/^Unit[eé]\s+\d+\s*[-–—·:]?\s*/iu, '')
+      const title = unitTitle(unit)
       const media = unpagedMedia(book, unit.unit)
       return { key: `unit:${unit.unit}`, title: `Unité ${unit.unit} · ${title}`, resumes, side: pages.length && read === pages.length ? '✓' : read ? `${read}/${pages.length}` : undefined, node: <>
         <p className="c7-facts">{pageRange(unit)} · 已看 {read}/{pages.length} 页<UnitTag book={book} unit={unit} /></p>

@@ -4,3 +4,8 @@ export function textbookTitle(book) {
   const label = typeof book?.sourceRef?.label === 'string' ? book.sourceRef.label.trim() : ''
   return label || book?.title || book?.id || ''
 }
+/** A unit's own title, without the « Unité 3 - » that some books' tables of contents put in front of it: the page
+    writes « Unité 3 · » itself, and B1 read « Unité 1 · Unité 1 - Ecoute ». */
+export function unitTitle(unit) {
+  return String(unit?.title ?? '').replace(/^Unit[eé]\s+\d+\s*[-–—·:]?\s*/iu, '')
+}

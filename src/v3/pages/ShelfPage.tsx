@@ -21,6 +21,7 @@ import { TodayPlanContext } from '../learn/useTodayPlan'
 import './shelf8.css'
 import { SettingsLink } from '../shell/settingsLink'
 import { catalogApi } from '../learn/catalog'
+import { unitTitle } from '../../learn/textbookTitle.mjs'
 
 /* 书架 (Neon, 2026-12-06). One page, four tabs drawn by the toolbar: 课本, 文学, 电影手册, 书库.
    The first three share one layout: on the left the one being read as a strip (where it was left,
@@ -98,7 +99,7 @@ function UnitCard({ book, unit }: { book: Textbook; unit: Unit }) {
   const records = useContext(RecordsContext)?.records, plan = useContext(TodayPlanContext)
   const links = plan ? unitStepLinks(book, unit, plan, records) : undefined
   const first = pagesIn(book.pages, unit)[0]
-  const title = unit.title.replace(/^Unit[eé]\s+\d+\s*[-–—·:]?\s*/iu, '')
+  const title = unitTitle(unit)
   const name = <span lang="fr">Unité {unit.unit}{title && ` · ${title}`}</span>
   const started = links?.steps.some(({ step }) => step.status === 'complete' || step.status === 'active')
   // Below the chosen start level: marked as skipped, every step still open.

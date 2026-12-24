@@ -35,6 +35,7 @@ import { WordPopover } from '@/v3/ui/WordPopover'
 import { QuickConjugation } from './TodayQuick'
 import './today8.css'
 import { SettingsLink } from '../shell/settingsLink'
+import { textbookTitle, unitTitle } from '../../learn/textbookTitle.mjs'
 
 /* 今天 (Neon, 2026-12-06). One screen, two columns. Left: the unit's own steps in one line (0.9.5: each a
    way to the line that takes it further), the day's session as four steps across, the chosen step's room
@@ -120,7 +121,7 @@ export function TodayPage() {
     <h1 className="sr-only" ref={heading} tabIndex={-1}>{title}</h1>
     <ToolbarLead>
       <span className="v8-tag v8-today-date" data-tone="slate">{dateLabel(today)}</span>
-      {current && <span className="v8-meta v8-today-where">{book?.title ?? current.level}{unitAt >= 0 && ` · 单元 ${unitAt + 1} / ${units.length}`}</span>}
+      {current && <span className="v8-meta v8-today-where">{textbookTitle(book) || current.level}{unitAt >= 0 && ` · 单元 ${unitAt + 1} / ${units.length}`}</span>}
     </ToolbarLead>
     {error && !stalled && <p className="error3" role="alert">{error} <button className="btn3" type="button" onClick={retry}>重试</button></p>}
     {!records && <p className="v8-loading" role="status">正在读取学习记录…</p>}
@@ -351,8 +352,10 @@ function useStart(plan: Plan) {
     else void startExtra(task.line).then((to) => { if (to) void navigate(to) })
   }
 }
+/** « Unité 1 · Écoute »: the unit's number, then its own title when it has one. */
+const unitName = (unit: { unit: string; title: string }) => { const title = unitTitle(unit); return `Unité ${unit.unit}${title ? ` · ${title}` : ''}` }
 const CardTop = ({ tag, tone = 'oat', unit, children }: { tag?: string; tone?: string; unit: Unit; children?: ReactNode }) => <header className="v8-today-top">
-  <p className="v8-today-unit">{tag && <span className="v8-tag" data-tone={tone}>{tag}</span>}<span className="v8-today-unit-name" lang="fr">Unité {unit.unit} · {unit.title}</span></p>
+  <p className="v8-today-unit">{tag && <span className="v8-tag" data-tone={tone}>{tag}</span>}<span className="v8-today-unit-name" lang="fr">{unitName(unit)}</span></p>
   {children}
 </header>
 
@@ -571,7 +574,7 @@ function FirstDay({ plan, unit, skipped, showLines }: { plan: Plan; unit: Unit; 
       <img className="v8-pig" src={pigUrl} alt="" />
       <div className="v8-settle-words">
         <h2>从 {unit.level} 第一单元开始</h2>
-        <p lang="fr">Unité {unit.unit} · {unit.title}</p>
+        <p lang="fr">{unitName(unit)}</p>
       </div>
       <span className="v8-tag" data-tone="slate">第 1 天</span>
     </div>
