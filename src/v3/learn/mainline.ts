@@ -32,10 +32,14 @@ export function candidatesFor(current: UnitProgress, records: LearnRecords, toda
   const reviews = writingReviewItems(records.writing)
   // Words looked up twice (查两次进复习) are due from their queue day, then by their own answers.
   const all = [...new Map([...BANK, ...pool, ...reviews, ...wordReviewItems(records)].map((item) => [item.id, item])).values()]
-  // A round takes the reviews longest due, REVIEWS_A_ROUND at most (0.9.6): after days away or a failed quiz everything
-  // due came at once, 79 questions in one round of a ten-minute line. The rest stay due, for 加练 and the days after.
+  // A round takes REVIEWS_A_ROUND reviews at most (0.9.6): everything due came at once, 79 and then 109 questions in
+  // one round of a ten-minute line (every answered item is due the next day, right or wrong). What was missed last
+  // time comes first, with one's own corrections and looked-up words; then the least settled; then the longest due.
+  // The rest stay due, for 加练 and the days after.
   const dueOn = (i: BankItem) => states.get(i.id)?.dueOn ?? i.correction?.availableOn ?? i.word?.availableOn ?? '9999'
-  const due = all.filter((i) => !flagged.has(i.id) && !itemExcluded(records.pruning, i.id) && dueOn(i) <= today).sort((a, b) => dueOn(a).localeCompare(dueOn(b)))
+  const settled = (i: BankItem) => { const state = states.get(i.id); return !state || !state.lastCorrect ? 0 : state.streak }
+  const due = all.filter((i) => !flagged.has(i.id) && !itemExcluded(records.pruning, i.id) && dueOn(i) <= today)
+    .sort((a, b) => settled(a) - settled(b) || dueOn(a).localeCompare(dueOn(b)))
   const eligible = current.exercises.filter((i) => !flagged.has(i.id) && !itemExcluded(records.pruning, i.id))
   const attempted = new Set(records.attempts.filter((a) => a.kind === 'first' && (a.rotation || (a.unitRef ?? a.sourceRef)?.id === bookId && (a.unitRef ?? a.sourceRef)?.unit === unit)).map((a) => a.itemId))
   const fresh = eligible.filter((item) => !attempted.has(item.id))

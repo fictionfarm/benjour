@@ -37,7 +37,7 @@ it('does not block the core after focus completion and still offers remaining bo
   expect(candidatesFor(current, records, '2026-10-29', 'extra').itemIds).toEqual(items.slice(60, 70).map((i) => i.id))
   expect(exerciseSummary(items)).toContain('练习书 75 题')
 })
-it('a round takes the reviews longest due, twenty at most; the rest stay due', () => {
+it('a round takes twenty reviews at most: what was missed first, then the longest due; the rest stay due', () => {
   // Fifty missed on the 20th and nine on the 26th: all of them are due by the 29th.
   const { current, records, items } = fixture(75, 59)
   records.attempts = records.attempts.map((attempt, at) => ({ ...attempt, at: at < 9 ? '2026-10-26T10:00:00Z' : '2026-10-20T10:00:00Z' }))
@@ -46,4 +46,11 @@ it('a round takes the reviews longest due, twenty at most; the rest stay due', (
   expect(reviewIds).toHaveLength(REVIEWS_A_ROUND)
   expect(reviewIds.every((id) => items.slice(9, 59).some((item) => item.id === id))).toBe(true)
   expect(candidatesFor(current, records, '2026-10-29', 'extra').reviewIds).toHaveLength(REVIEWS_A_ROUND)
+  // Forty of the old ones were answered right: due for longer than the nine misses of the 26th, and still after them.
+  records.attempts = records.attempts.map((attempt, at) => ({ ...attempt, correct: at >= 9 && at < 49 }))
+  const mixed = candidatesFor(current, records, '2026-10-29').reviewIds ?? []
+  expect(mixed).toHaveLength(REVIEWS_A_ROUND)
+  expect(mixed.slice(0, 10).sort()).toEqual(items.slice(49, 59).map((item) => item.id).sort())
+  expect(mixed.slice(10, 19).sort()).toEqual(items.slice(0, 9).map((item) => item.id).sort())
+  expect(items.slice(9, 49).some((item) => item.id === mixed[19])).toBe(true)
 })
