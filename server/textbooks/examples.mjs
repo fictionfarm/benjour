@@ -3,7 +3,17 @@ import { BOOK_ORDER } from '../../src/learn/unitSteps.mjs'
 import { safePath } from './paths.mjs'
 import { contentItemRoot } from '../contentLibrary.mjs'
 
-/** Only published, grading-eligible source sentences from reached mainline units. */
+/**
+ * A whole sentence: it opens with a capital (after a dash or a quotation mark) and closes on its own punctuation. A page's
+ * text comes in blocks that follow its layout, so a block may stop at the end of a line, in the middle of its sentence, or
+ * be a row of a table or the lettered answer of an exercise: without this, 每日一句 showed such a piece on about half
+ * the days.
+ */
+const count = (text, mark) => text.split(mark).length - 1
+const wholeSentence = (text) => /^[-–—«"“(\s]*[\p{Lu}\d]/u.test(text) && /[.!?…][»"”)\s]*$/u.test(text) && !/^\p{L}\.\s/u.test(text)
+  // The sentence splitter leaves a closing » to the next piece: a quotation cut from it is not shown half open.
+  && count(text, '«') === count(text, '»')
+/** Only published, grading-eligible, whole source sentences from reached mainline units. */
 export async function textbookExamples(content, books, current) {
   if (!['A1', 'A2'].includes(current?.level)) return []
   const candidates = [], seen = new Set()
@@ -28,7 +38,7 @@ export async function textbookExamples(content, books, current) {
         const words = text.match(/\p{L}+(?:[’'-]\p{L}+)*/gu)?.length ?? 0
         // Unit 0 of an A1 book is short greetings, so three words is enough there.
         const [min, max] = current.level === 'A1' ? [3, 15] : [6, 20]
-        if (words < min || words > max || text.length > 800) continue
+        if (words < min || words > max || text.length > 800 || !wholeSentence(text)) continue
         // A verified paragraph may still contain a few unverified OCR words.
         if (transcript.tokens?.some((token) => token.start < index + segment.length && token.end > index && !['original', 'joined', 'ocr-verified'].includes(token.accuracy))) continue
         const key = `${id}:${unit.unit}:${page}:${text}`

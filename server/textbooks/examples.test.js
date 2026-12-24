@@ -31,6 +31,15 @@ async function fixture(books = [fixtureBook()]) {
 }
 const chosen = (state) => state.examples.find((example) => example.exampleId === state.daily[date])
 
+// 12-24: a learner walking the main line got a piece of a line on 18 of 39 days.
+it('offers whole sentences only: not a block cut at the end of a line, a row of words, an exercise answer or half a quotation', async () => {
+  const books = [fixtureBook()]
+  const { content, write } = await fixture(books)
+  await write(books[0], [transcript(2, 'Demain, nous irons peut-être voir la'), transcript(2, 'rouge - vert - bleu - jaune -'), transcript(2, 'b. deux chats noirs'),
+    transcript(2, 'maison de ma tante avec mon frère.'), transcript(2, '— Vous habitez où, madame ?'), transcript(2, '« Nous partons demain matin. »'), transcript(2, 'Elle dit « bonjour » à tout le monde.'), transcript(2)])
+  const candidates = await textbookExamples(content, books, { bookId: books[0].id, unit: String(books[0].units[0].unit), level: 'A1' })
+  expect(candidates.map((item) => item.text)).toEqual(['— Vous habitez où, madame ?', 'Elle dit « bonjour » à tout le monde.', sentence])
+})
 it('uses mainline unit order, not numeric unit labels, and excludes future units and higher books', async () => {
   const books = [fixtureBook('latelier-a1', ['0', '10', '2']), fixtureBook('latelier-a2')]
   const { content, write } = await fixture(books)
