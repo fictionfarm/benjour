@@ -172,8 +172,10 @@ test('step4b: today → blind listening → keyboard answers → replay → exac
   // 今天 (qa #22): the line's kind and its title are separate, not joined by « · ».
   await expect(inputPanel).toContainText('RFI 1 段')
   await expect(inputPanel).toContainText('Les mots de l’actualité')
-  await expect(inputPanel.getByRole('button', { name: '开始' })).toHaveClass(/primary/)
-  await expect(session(page).locator('.btn3.primary')).toHaveCount(1)
+  // The unit's own input is done, so this broadcast is outside it: offered, but not the day's lead (that is 语言聚焦's).
+  await expect(inputPanel).toContainText('课外输入')
+  await expect(inputPanel.getByRole('button', { name: '开始' })).toBeEnabled()
+  await expect(inputPanel.getByRole('button', { name: '开始' })).not.toHaveClass(/primary/)
   expect(calls.questions).toHaveLength(0)
   await shotsAndAxe(page, 'today-listening-ready')
   await activate(page, inputPanel.getByRole('button', { name: '开始' }))

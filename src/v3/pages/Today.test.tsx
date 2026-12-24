@@ -232,6 +232,8 @@ it('the finished session says in place how many words joined review from the que
   // The settlement stands in the card's place; the four lines come back when asked for.
   expect(screen.queryByRole('tablist', { name: '四条线' })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: '本月进步' })).toHaveAttribute('href', '/me')
+  // The day's round is done, the unit is not: the settlement says what the unit still lacks.
+  expect(screen.getByText(/^本单元 \d \/ 6 步 · 还差/u)).toHaveTextContent('输出')
 })
 it('after a finished core session the settlement comes first and 加练一组 opens the extra lines', async () => {
   const user = userEvent.setup()
@@ -396,4 +398,85 @@ it('the first day’s 开始 opens the round’s first line, and one record of s
   open()
   expect(screen.queryByRole('region', { name: '第一天' })).not.toBeInTheDocument()
   expect(screen.getByRole('tablist', { name: '四条线' })).toBeInTheDocument()
+})
+
+/** Unit 0's input read and heard: its four pages seen, its track listened to. */
+function inputDone() {
+  const records = emptyRecords(), book = fixtureBook(), ref = { kind: 'textbook' as const, id: book.id, label: book.sourceRef.label, unit: '0' }
+  for (const page of [2, 3, 4, 5]) records.textbook!.push({ type: 'page-view', at: '2026-10-28T08:00:00Z', sourceRef: { ...ref, page } } as never)
+  records.mainline!.push({ type: 'listened', at: '2026-10-28T08:10:00Z', sessionId: 'earlier', sourceRef: { ...ref, media: 'audio-0' }, played: 60, duration: 60 } as never)
+  return records
+}
+function planOf(records: ReturnType<typeof emptyRecords>) {
+  state.plan = { ...calculateTodayPlan(records, '2026-10-29', [fixtureBook()]), books: [fixtureBook()], busy: false, error: undefined, startExtra: vi.fn(), retry: vi.fn() }
+  state.plan.tasks = state.plan.tasks.map((task) => ({ ...task, saved: true }))
+}
+const unitStep = (name: string) => within(screen.getByRole('list', { name: '本单元各步' })).getAllByRole('listitem').find((item) => item.querySelector('strong')?.textContent === name)!
+
+it('opens on a line that takes the unit further: with the unit’s input done, a re-listen is kept practice, not the day’s first move', async () => {
+  const user = userEvent.setup()
+  planOf(inputDone())
+  expect(state.plan.tasks[0]).toMatchObject({ kind: 'relisten', done: false, advances: false })
+  expect(state.plan.model!.primary).toBe('focus')
+  await openLines(user)
+  expect(tab('语言聚焦')).toHaveAttribute('aria-selected', 'true')
+  expect(panel().getByRole('button', { name: '开始' })).toHaveClass('primary')
+  const input = await pick(user, '输入')
+  expect(input.getByText('本单元这一步已完成，做这一项不改变单元进度')).toBeVisible()
+  expect(input.getByRole('button', { name: '开始' })).not.toHaveClass('primary')
+  expect(document.querySelectorAll('.btn3.primary')).toHaveLength(1)
+})
+it('the unit’s steps stand over the four lines: how far each is, which is next, and each opens the line that takes it further', async () => {
+  const user = userEvent.setup()
+  planOf(inputDone())
+  await openLines(user)
+  const steps = within(screen.getByRole('list', { name: '本单元各步' })).getAllByRole('listitem')
+  expect(steps.map((step) => step.textContent)).toEqual(['✓输入已完成', expect.stringMatching(/^语言聚焦0 \/ \d+$/), '✓词汇已完成', '输出0 / 2', '流利度待开始', '单元测验未开放'])
+  expect(unitStep('语言聚焦')).toHaveAttribute('aria-current', 'step')
+  expect(screen.getByLabelText('本单元完成 2 步，共 6 步')).toHaveTextContent('2 / 6')
+  expect(screen.getByText('今天这一局').parentElement).toHaveTextContent('今天这一局0 / 4')
+  await user.click(within(unitStep('输出')).getByRole('button'))
+  expect(tab('输出')).toHaveAttribute('aria-selected', 'true')
+  await user.click(within(unitStep('词汇')).getByRole('button'))
+  expect(tab('输入')).toHaveAttribute('aria-selected', 'true')
+  expect(within(unitStep('单元测验')).getByRole('button')).toHaveAttribute('title', '前五步完成后开放')
+})
+it('输出 is one piece written and one spoken: the room says which the unit has, offers the other beside today’s, and after today’s leads on to it', async () => {
+  const user = userEvent.setup(), records = inputDone()
+  planOf(records)
+  expect(state.plan.tasks[2].kind).toBe('writing')
+  await openLines(user)
+  let output = await pick(user, '输出')
+  expect(output.getByText(/写作 未做 · 口语 未做/u)).toBeVisible()
+  expect(output.getByRole('link', { name: '说一段' })).toHaveAttribute('href', '/speaking?mode=today&book=latelier-a1&unit=0')
+  cleanup()
+  // The day's writing is in and marked: the line's share of the day is done, the unit still lacks the spoken piece.
+  const task = state.plan.tasks[2]
+  records.textbook!.push({ type: 'page-view', at: '2026-10-29T09:00:00Z', sourceRef: { kind: 'textbook', id: 'latelier-a1', label: 'x', unit: '9', page: 99 } } as never)
+  records.writing.push({ kind: 'piece', mode: 'daily', at: '2026-10-29T12:00:00Z', sessionId: 'w', activityId: task.activityId, sourceRef: task.sourceRef,
+    sujetId: task.itemId!, text: 'Une lettre inventée.', words: 3, seconds: 60, provider: 'codex', corrections: [],
+    structure: { problematique: false, arguments: 0, exemples: false, connecteurs: [], conclusion: false, adviceZh: '' } })
+  records.mainline!.push({ type: 'session-started', sessionId: 'core-2026-10-29-latelier-a1-0', at: '2026-10-29T08:00:00Z', day: '2026-10-29', mode: 'core', level: 'A1',
+    sourceRef: task.sourceRef, tasks: state.plan.tasks.map(({ line, kind, activityId, sourceRef, pages, media, reviewIds, itemIds, itemId, bookId }) => ({ line, kind, activityId, sourceRef, pages, media, reviewIds, itemIds, itemId, bookId })) } as never)
+  planOf(records)
+  expect(state.plan.tasks[2]).toMatchObject({ kind: 'writing', done: true })
+  expect(state.plan.model!.current).toMatchObject({ wrote: true, spoke: false })
+  open()
+  output = await pick(user, '输出')
+  expect(tab('输出')).toHaveTextContent('已完成')
+  expect(output.getByText(/写作 ✓ · 口语 未做/u)).toBeVisible()
+  expect(output.getByRole('link', { name: '说一段' })).toHaveAttribute('href', '/speaking?mode=today&book=latelier-a1&unit=0')
+  expect(output.getAllByRole('link', { name: '说一段' })).toHaveLength(1)
+  expect(unitStep('输出')).toHaveTextContent('输出1 / 2')
+})
+it('a line whose share of the day is done goes on with the unit from here: the next page of input, another set of exercises', async () => {
+  const user = userEvent.setup()
+  state.plan.tasks[0].done = true; state.plan.tasks[1].done = true
+  state.plan.model!.primary = state.plan.tasks[3].id
+  await openLines(user)
+  // Nothing of the day's round is open that takes the unit further except 流利度; it leads, and the done lines still offer their way on.
+  const input = await pick(user, '输入')
+  expect(input.getByRole('link', { name: '继续输入' })).toHaveAttribute('href', '/library/textbooks/latelier-a1/2?from=today')
+  const focus = await pick(user, '语言聚焦')
+  expect(focus.getByRole('link', { name: '再做一组' })).toHaveAttribute('href', '/session?source=today&book=latelier-a1&unit=0')
 })

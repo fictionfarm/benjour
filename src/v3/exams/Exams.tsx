@@ -4,7 +4,7 @@ import { examsApi } from '@/v3/api'
 import { useTodayPlan } from '@/v3/learn/useTodayPlan'
 import { Segmented } from '@/v3/ui/Segmented'
 import { levelLine } from './LevelProgress'
-import { audienceNames, examEntries, examNumber, examTitle, mockGapLine, mockParts, paperReach } from './presentation'
+import { audienceNames, examEntries, examNumber, examTitle, mockBlockLine, mockGapLine, mockParts, paperReach } from './presentation'
 import { sectionNames, type ExamCatalogue, type SectionCode } from './types'
 import { QuickLookup } from '../reference/QuickLookup'
 import { ReferenceTabs } from '../reference/ReferenceTabs'
@@ -103,7 +103,7 @@ export function ExamsPage() {
         <header className="rd-detail-head v8-exam-head"><div><h2>{examTitle(detail)}</h2>
           {(detail.activityRange || detail.category === 'prep-book') && <span className="rd-bar-note">{[detail.activityRange, detail.category === 'prep-book' && '不计入成绩'].filter(Boolean).join(' · ')}</span>}
           {/* A mock of fewer than four parts says which and why; a paper with no mock at all says what is missing, instead of only lacking the button. */}
-          {detail.category === 'paper' && (mockGapLine(detail) || !detail.mock?.eligible) && <span className="rd-bar-note v8-exam-reach">{mockGapLine(detail) || `不能模拟考：${detail.mock?.reasons.join('') ?? '这套还没有导入完整。'}`}</span>}</div>
+          {detail.category === 'paper' && (mockGapLine(detail) || !detail.mock?.eligible) && <span className="rd-bar-note v8-exam-reach">{mockGapLine(detail) || mockBlockLine(detail) || '不能模拟考：这套还没有导入完整。'}</span>}</div>
           {detail.mock?.eligible && <Link className="btn3 primary small" to={`/exams/${detail.id}/mock${mock?.active ? `?mock=${encodeURIComponent(mock.active.mockId)}` : ''}`}
             aria-label={`${detail.id} ${mock?.active ? '继续模拟考' : '模拟考'}`}>{mock?.active ? '继续模拟考' : mockParts(detail).length < SECTIONS.length ? `开始模拟考 · ${mockParts(detail).length} 项` : '开始模拟考'}</Link>}</header>
         <table className="rd-sections"><tbody>{shown(detail).map((code) => {

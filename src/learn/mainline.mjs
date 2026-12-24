@@ -58,6 +58,8 @@ function firstFiveProgress(book, unit, records, bank, exerciseOptions) {
   ].map((step) => ({ ...step, name: STEP_LABELS[step.id] }))
   return { bookId: book.id, unit: String(unit.unit), title: unit.title, sourceRef: { kind: 'textbook', id: book.id, unit: String(unit.unit), label: book.sourceRef.label },
     ...content, exercises, exercisesDone, focusTarget, pagesSeen, audioHeard, inputTotal: total, inputUnlockAt, unlocked, steps,
+    // The output step is one piece written and one spoken: which of the two the unit already has.
+    wrote: writings.length > 0, spoke: speakings.length > 0,
     nextStep: steps.find((step) => ['pending', 'active'].includes(step.status) && !step.reason),
     complete: steps.every(settled) }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { examEntries, examNumber, examTitle, examSectionTitle, prepItemLabel, prepSelfLabel } from './presentation'
+import { examEntries, examNumber, examTitle, examSectionTitle, mockBlockLine, prepItemLabel, prepSelfLabel } from './presentation'
 import type { Exam } from './types'
 
 function paper(number: number, autoPoints = 20, changes: Partial<Exam> = {}): Exam {
@@ -37,5 +37,20 @@ describe('exam list presentation', () => {
     const material = paper(1, 0, { id: 'delf-a1-grilles-fixture', title: '评分表', category: 'materials' })
     expect(examNumber(material)).toBeNaN()
     expect(examTitle(material)).toBe('评分表')
+  })
+})
+
+describe('why a paper cannot be sat as a mock exam', () => {
+  const paper = (mock: Omit<NonNullable<Exam['mock']>, 'durations'>) => ({ id: 'x', level: 'A1', audience: 'tp', category: 'paper', sections: {}, mock: { ...mock, durations: null } }) as unknown as Exam
+  it('names each missing part once when fewer than two can be sat, instead of every check behind it', () => {
+    const exam = paper({ eligible: false, sections: ['pe'], reasons: ['听力尚不能答题。', '听力缺少音频。', '听力考生册页码未定位。', '阅读尚不能答题。', '口语考生册页码未定位。'],
+      missing: [{ code: 'co', reasons: ['听力尚不能答题。', '听力缺少音频。', '听力考生册页码未定位。'] }, { code: 'ce', reasons: ['阅读尚不能答题。'] }, { code: 'po', reasons: ['口语考生册页码未定位。'] }] })
+    expect(mockBlockLine(exam)).toBe('不能模拟考：能考的分项不足两项（听力没有音频，阅读的题目还不能作答，卷子里没有口语页）。')
+  })
+  it('keeps a reason that is about the whole paper, and the reasons of a server that names no parts', () => {
+    expect(mockBlockLine(paper({ eligible: false, sections: ['co', 'ce', 'pe', 'po'], missing: [], reasons: ['A1.1 和 C2 还没有模拟考。'] }))).toBe('不能模拟考：A1.1 和 C2 还没有模拟考。')
+    expect(mockBlockLine(paper({ eligible: false, reasons: ['听力缺少音频。', '阅读尚不能答题。'] }))).toBe('不能模拟考：听力缺少音频。阅读尚不能答题。')
+    expect(mockBlockLine(paper({ eligible: false, reasons: [] }))).toBe('不能模拟考：这套还没有导入完整。')
+    expect(mockBlockLine(paper({ eligible: true, sections: ['co', 'ce'], reasons: [] }))).toBe('')
   })
 })

@@ -10,6 +10,8 @@ export interface UnitProgress {
   nextStep?: UnitProgress['steps'][number];
   bookId: string; unit: string; title: string; level: MainlineLevel; sourceRef: SourceRef;
   inputPages: TextbookPage[]; focusPages: TextbookPage[]; vocabularyPages: TextbookPage[]; outputPages: TextbookPage[];
+  /** The output step asks for one piece written and one spoken in this unit. */
+  wrote: boolean; spoke: boolean;
   audio: Medium[]; exercises: UnitExercise[]; exercisesDone: number; focusTarget: number; pagesSeen: number; audioHeard: number; inputTotal: number; inputUnlockAt: number; unlocked: boolean; complete: boolean;
   /** Below the chosen start level and not done: open to study, not counted as done, not the main line's position. */
   skipped?: boolean

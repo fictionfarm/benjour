@@ -161,7 +161,10 @@ test('today input: successful lookup, saved section, returned result, reload and
   await expect(inputTab(page)).toHaveAttribute('aria-selected', 'true')
   const inputPanel = session(page).getByRole('tabpanel', { name: /^输入/ })
   await expect(inputPanel).toContainText(`精读《${doc.title}》第 1–4 段`)
-  await expect(inputPanel.getByRole('button', { name: '开始', exact: true })).toHaveClass(/primary/)
+  // The unit's own input is done, so this text is outside it: offered, but the day's lead is the line that takes the unit further.
+  await expect(inputPanel).toContainText('课外输入')
+  await expect(inputPanel.getByRole('button', { name: '开始', exact: true })).toBeEnabled()
+  await expect(inputPanel.getByRole('button', { name: '开始', exact: true })).not.toHaveClass(/primary/)
   await expect(page.getByRole('heading', { name: /^今天$/ })).toHaveCSS('outline-style', 'none')
   await shots(page, 'today-input-ready')
   await tabTo(page, inputPanel.getByRole('button', { name: '开始', exact: true }))

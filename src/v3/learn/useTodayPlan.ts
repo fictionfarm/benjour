@@ -45,11 +45,19 @@ export function calculateTodayPlan(records: LearnRecords | undefined, today: str
   const tasks = (selected ?? []).map((task: CoreTask) => {
     const locked = task.line === 'output' && !current?.unlocked
     const available = !locked && !['unavailable', 'input-complete', 'focus-complete'].includes(task.kind) && (task.kind !== 'grammar' || task.itemIds.length + task.reviewIds.length > 0) && (!['writing', 'speaking'].includes(task.kind) || Boolean(task.itemId))
-    return { ...task, id: task.line, name: taskNames[task.line], done: Boolean(task.done), to: taskUrl(task), available, locked,
+    // Which of the unit's steps this task belongs to, and whether doing it takes the unit further: a re-listen after the
+    // unit's input is done, or a round of due reviews after its exercises are, keeps the day's habit but not the unit.
+    const stepId = task.kind === 'quiz' || task.kind === 'quiz-review' ? 'quiz' as const : task.line
+    const step = current?.steps.find((entry) => entry.id === stepId)
+    const advances = !step || !['complete', 'not-applicable'].includes(step.status)
+    return { ...task, id: task.line, name: stepId === 'quiz' ? '单元测验' : taskNames[task.line], stepId, advances, done: Boolean(task.done), to: taskUrl(task), available, locked,
       dueChunks: task.kind === 'retell' ? dueChunks : 0,
       description: taskDescription(task, task.reviewIds.flatMap((id) => exerciseLevels.get(id) ?? [])), saved: task.kind === 'quiz' || task.kind === 'quiz-review' || (records.mainline?.some((e) => e.type === 'session-started' && e.tasks.some((t) => t.activityId === task.activityId)) ?? false) }
   })
-  const primary = tasks.find((task) => !task.done && task.available)?.id
+  // The day's first move is the first open task that takes the unit further (0.9.5). Before, it was the first open task of
+  // any kind, so a learner whose unit lacked only its output was sent to listen to a track again, which changes nothing.
+  const open = tasks.filter((task) => !task.done && task.available)
+  const primary = (open.find((task) => task.advances) ?? open[0])?.id
   // Every review that is due, whatever today's round holds: it is still counted once 语言聚焦 is done or
   // the textbooks are finished. Chunks are counted in the scope the « 到期语块 » round opens on (useActivity).
   const reviewBook = core?.sourceRef.id ?? current?.bookId ?? lastUnit(records)?.bookId ?? 'latelier-a1'

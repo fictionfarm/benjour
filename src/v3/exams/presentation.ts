@@ -22,9 +22,19 @@ export function paperReach(exam: Exam) {
 export function mockGapLine(exam: Exam) {
   const missing = exam.mock?.eligible ? exam.mock.missing ?? [] : []
   if (!missing.length) return ''
-  const why = ({ code, reasons }: { code: SectionCode; reasons: string[] }) => reasons.some((reason) => reason.includes('音频')) ? `${sectionNames[code]}没有音频`
-    : reasons.some((reason) => reason.includes('尚不能答题')) ? `${sectionNames[code]}的题目还不能作答` : `卷子里没有${sectionNames[code]}页`
-  return `模拟考只考${mockParts(exam).map((code) => sectionNames[code]).join('、')}：${missing.map(why).join('，')}。不满四项不判通过。`
+  return `模拟考只考${mockParts(exam).map((code) => sectionNames[code]).join('、')}：${missing.map(gapWhy).join('，')}。不满四项不判通过。`
+}
+const gapWhy = ({ code, reasons }: { code: SectionCode; reasons: string[] }) => reasons.some((reason) => reason.includes('音频')) ? `${sectionNames[code]}没有音频`
+  : reasons.some((reason) => reason.includes('尚不能答题')) ? `${sectionNames[code]}的题目还不能作答` : `卷子里没有${sectionNames[code]}页`
+/** Why no mock of this paper can be started, in one line; empty when one can. A paper with fewer than two parts to sit
+    names each missing part once, not the three checks behind it. */
+export function mockBlockLine(exam: Exam) {
+  const mock = exam.mock
+  if (!mock || mock.eligible) return ''
+  const missing = mock.missing ?? [], sectional = new Set(missing.flatMap((gap) => gap.reasons))
+  const general = mock.reasons.filter((reason) => !sectional.has(reason))
+  const short = general.length < mock.reasons.length ? `能考的分项不足两项（${missing.map(gapWhy).join('，')}）。` : ''
+  return `不能模拟考：${general.join('')}${short}` + (general.length || short ? '' : '这套还没有导入完整。')
 }
 
 const AUDIENCE_ORDER = Object.keys(audienceNames)
