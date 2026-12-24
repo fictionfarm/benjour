@@ -41,7 +41,7 @@ it('a round takes the reviews longest due, twenty at most; the rest stay due', (
   // Fifty missed on the 20th and nine on the 26th: all of them are due by the 29th.
   const { current, records, items } = fixture(75, 59)
   records.attempts = records.attempts.map((attempt, at) => ({ ...attempt, at: at < 9 ? '2026-10-26T10:00:00Z' : '2026-10-20T10:00:00Z' }))
-  const { reviewIds, itemIds } = candidatesFor(current, records, '2026-10-29')
+  const { reviewIds = [], itemIds } = candidatesFor(current, records, '2026-10-29')
   expect(itemIds).toEqual([items[59].id])
   expect(reviewIds).toHaveLength(REVIEWS_A_ROUND)
   expect(reviewIds.every((id) => items.slice(9, 59).some((item) => item.id === id))).toBe(true)
