@@ -30,7 +30,7 @@ describe('generation connection factory', () => {
     await expect(createGenerationConnection({ service: 'codex', effort: 'low' }, deps)).rejects.toThrow('请先在 Codex 桌面端登录 ChatGPT。')
     // It says Codex is unavailable and where to switch, without switching.
     const error = await createGenerationConnection({ service: 'codex', effort: 'low' }, deps).catch((e) => e)
-    expect(error.message).toBe('Codex 现在不可用：请先在 Codex 桌面端登录 ChatGPT。Parcours 不会自动换服务；如果暂时用不了 Codex，请到「设置 › AI 服务」改用别的服务。')
+    expect(error.message).toBe('Codex 现在不可用：请先在 Codex 桌面端登录 ChatGPT。Benjour 不会自动换服务；如果暂时用不了 Codex，请到「设置 › AI 服务」改用别的服务。')
     expect(error.statusCode).toBe(503); expect(error.service).toBe('codex')
     expect(deps.getCredential).not.toHaveBeenCalled(); expect(deps.fetch).not.toHaveBeenCalled()
   })

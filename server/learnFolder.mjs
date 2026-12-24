@@ -20,9 +20,9 @@ const execFileAsync = promisify(execFile)
 const defaultRun = (command, args) => execFileAsync(command, args, { timeout: 5 * 60_000 })
 const pad = (value) => String(value).padStart(2, '0')
 
-/** « Parcours 学习记录 2026-11-25 1430.zip », in local time. */
+/** « Benjour 学习记录 2026-11-25 1430.zip », in local time. */
 export function backupName(date) {
-  return `Parcours 学习记录 ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}${pad(date.getMinutes())}.zip`
+  return `Benjour 学习记录 ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}${pad(date.getMinutes())}.zip`
 }
 
 export function createLearnFolder({
@@ -49,7 +49,7 @@ export function createLearnFolder({
   async function reveal(target = 'records') {
     if (target !== 'records' && target !== 'backup') throw new LearnFolderError('要显示的位置无效。', 422)
     requireMac('只有在 macOS 上才能在访达中显示。')
-    if (env.PARCOURS_MAC_APP !== '1') throw new LearnFolderError('只有在 Parcours App 里才能在访达中显示。', 409)
+    if (env.PARCOURS_MAC_APP !== '1') throw new LearnFolderError('只有在 Benjour App 里才能在访达中显示。', 409)
     const path = target === 'backup' ? lastBackup : directory
     if (!path || !existsSync(path)) throw new LearnFolderError(target === 'backup' ? '没有找到刚导出的备份。' : '学习记录文件夹还不存在。', 404)
     try { await run('/usr/bin/open', ['-R', path]) } catch { throw new LearnFolderError('访达没有打开。', 500) }

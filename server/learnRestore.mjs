@@ -38,7 +38,7 @@ export const MAX_RESTORE_ENTRIES = 200_000
 export const MAX_CENTRAL_DIRECTORY_BYTES = 16 * 1024 * 1024
 /** Every request under /api/learn/ appends this event first (mainline.ensureQuizPolicy), the backup request included. */
 const MARKER_FILE = 'mainline.jsonl'
-const NOT_A_BACKUP = '这不是 Parcours 导出的学习记录备份（.zip）。'
+const NOT_A_BACKUP = '这不是 Benjour 导出的学习记录备份（.zip）。'
 
 const execFileAsync = promisify(execFile)
 const defaultRun = (command, args) => execFileAsync(command, args, { timeout: 10 * 60_000 })
@@ -221,9 +221,10 @@ export async function recordCounts(folder) {
   }
 }
 
-/** « Parcours 学习记录 2026-11-25 1430.zip » (and its « 2 » copies) gives the backup's local time. */
+/** « Benjour 学习记录 2026-11-25 1430.zip » (and its « 2 » copies) gives the backup's local time.
+    Exports made before the app was renamed (0.9.3 and earlier) are called « Parcours 学习记录 … ». */
 export function backupTimeFromName(fileName) {
-  const match = /Parcours 学习记录 (\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})/u.exec(fileName ?? '')
+  const match = /(?:Benjour|Parcours) 学习记录 (\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})/u.exec(fileName ?? '')
   if (!match) return undefined
   const [year, month, day, hour, minute] = match.slice(1).map(Number)
   const date = new Date(year, month - 1, day, hour, minute)

@@ -3,8 +3,10 @@ set -euo pipefail
 
 MODE="${1:-run}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The bundle is Benjour.app; its executable keeps the code name Parcours (see build_macos_app.sh).
+PRODUCT_NAME="Benjour"
 APP_NAME="Parcours"
-APP_BUNDLE="$ROOT_DIR/build/$APP_NAME.app"
+APP_BUNDLE="$ROOT_DIR/build/$PRODUCT_NAME.app"
 APP_BINARY="$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 BUNDLE_ID="com.xiu.parcours"
 
@@ -51,14 +53,14 @@ case "$MODE" in
           FEATURE_STATUS="$(/usr/bin/curl --silent --output /dev/null --write-out '%{http_code}' \
             --max-time 1 "http://127.0.0.1:$FEATURE_PORT/api/health" || true)"
           if [[ "$FEATURE_STATUS" == "200" ]]; then
-            echo "$APP_NAME is running; service=127.0.0.1:$FEATURE_PORT."
+            echo "$PRODUCT_NAME is running; service=127.0.0.1:$FEATURE_PORT."
             exit 0
           fi
         fi
       fi
       sleep 0.5
     done
-    echo "$APP_NAME did not make its local service healthy within 20 seconds." >&2
+    echo "$PRODUCT_NAME did not make its local service healthy within 20 seconds." >&2
     exit 1
     ;;
   --build-only|build)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_BUNDLE="${1:?usage: verify_macos_bundle.sh <Parcours.app> [adhoc|developer-id] [local-test|friend-test|distribution]}"
+APP_BUNDLE="${1:?usage: verify_macos_bundle.sh <Benjour.app> [adhoc|developer-id] [local-test|friend-test|distribution]}"
 SIGNING_MODE="${2:-adhoc}"
 PACKAGE_AUDIENCE="${3:-}"
 EXPECTED_NODE_MAJOR="${PARCOURS_NODE_MAJOR:-22}"

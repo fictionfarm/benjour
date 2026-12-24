@@ -13,8 +13,8 @@ export function serverOptions(argv = process.argv, env = process.env) {
   const host = String(optionValue(argv, '--host') ?? env.HOST ?? '127.0.0.1').trim()
   const port = Number(optionValue(argv, '--port') ?? env.PORT ?? 5173)
   if (!host) throw new Error('服务 host 不能为空。')
-  // Parcours has no sign-in: anything but this Mac's own address would open the learner's records to the network.
-  if (!isLoopbackHost(host)) throw new Error(`服务 host 只能是本机地址（127.0.0.1、::1 或 localhost），不能是 ${host}：Parcours 不对局域网开放（IPv6 写 ::1，不带方括号）。`)
+  // Benjour has no sign-in: anything but this Mac's own address would open the learner's records to the network.
+  if (!isLoopbackHost(host)) throw new Error(`服务 host 只能是本机地址（127.0.0.1、::1 或 localhost），不能是 ${host}：Benjour 不对局域网开放（IPv6 写 ::1，不带方括号）。`)
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('服务 port 必须是 1–65535 的整数。')
   return { host: host.toLowerCase(), port }
 }

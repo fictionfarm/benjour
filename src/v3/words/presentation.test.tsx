@@ -41,7 +41,7 @@ it('treats a vocabulary word as a verb by its part of speech, using -er spelling
   for (const [lemma, partOfSpeech] of [['porter', '动词'], ['boucher', '动词；阳性名词'], ['se connecter', '动词短语'], ['se retrouver', '代词式动词'], ['parler', 'v.t.']]) {
     expect(isConjugatableVocabularyVerb({ lemma, partOfSpeech })).toBe(true)
   }
-  // Without a part of speech the spelling still decides; a verb Parcours cannot conjugate stays out of the library.
+  // Without a part of speech the spelling still decides; a verb Benjour cannot conjugate stays out of the library.
   expect(isConjugatableVocabularyVerb({ lemma: 'préconiser', partOfSpeech: '' })).toBe(true)
   expect(isVocabularyVerb({ lemma: 'coudre', partOfSpeech: '动词' })).toBe(true)
   expect(isConjugatableVocabularyVerb({ lemma: 'coudre', partOfSpeech: '动词' })).toBe(false)

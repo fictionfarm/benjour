@@ -1,6 +1,6 @@
-# Parcours
+# Benjour
 
-本地优先的法语学习应用，macOS App，覆盖 A1 到 B2。每天一局，听、说、读、写在同一个窗口里完成；陪你学的那只荷兰猪叫 Benjour（本本猪）。
+本地优先的法语学习应用，macOS App，覆盖 A1 到 B2。每天一局，听、说、读、写在同一个窗口里完成；陪你学的那只荷兰猪也叫 Benjour（本本猪）。
 
 ![今天](docs/screenshots/today.png)
 

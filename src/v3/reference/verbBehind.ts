@@ -3,7 +3,7 @@ import { analyzeForm, isKnownVerb, knownVerbs } from '@/learn/conjugation.mjs'
 const REFLEXIVE = /^(?:s[’']|se\s+)/u
 
 /** The infinitive behind what was typed or picked in a text: an infinitive as it is, a conjugated
-    form through the verbs Parcours can conjugate. Local string work only. */
+    form through the verbs Benjour can conjugate. Local string work only. */
 export function verbBehind(text: string): string | undefined {
   const typed = text.trim().toLowerCase().replace(/^(?:je|j[’']|tu|il|elle|on|nous|vous|ils|elles)\s*/u, '').replace(/^(?:ne|n[’'])\s*/u, '').replace(REFLEXIVE, '')
     .replace(/^(?:me|m[’']|te|t[’']|nous|vous)\s+/u, '').replace(/[.,;:!?…»”"]+$/u, '').trim()

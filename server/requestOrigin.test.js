@@ -30,7 +30,7 @@ describe('checkRequestOrigin', () => {
 
   it('refuses a cross-site Origin', () => {
     expect(rejection({ headers: { Host: host, Origin: 'https://evil.example' } })).toBe(403)
-    // Another local port is another origin (e.g. a second Parcours copy or a dev server).
+    // Another local port is another origin (e.g. a second Benjour copy or a dev server).
     expect(rejection({ headers: { Host: host, Origin: 'http://127.0.0.1:43783' } })).toBe(403)
     expect(rejection({ headers: { Host: host, Origin: 'http://localhost:43782' } })).toBe(403)
   })

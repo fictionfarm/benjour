@@ -2,6 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The product is Benjour (bundle, disk image, volume); the executable inside keeps the code name Parcours
+# (see build_macos_app.sh), so the running-app check below also sees an older install.
+PRODUCT_NAME="Benjour"
 APP_NAME="Parcours"
 ARCHITECTURE="$(uname -m)"
 NODE_RUNTIME_INPUT="${PARCOURS_NODE_RUNTIME:-$(command -v node || true)}"
@@ -10,14 +13,14 @@ if [[ -z "$NODE_RUNTIME_INPUT" || ! -x "$NODE_RUNTIME_INPUT" ]]; then
   exit 1
 fi
 VERSION="$("$NODE_RUNTIME_INPUT" -p "JSON.parse(require('fs').readFileSync('$ROOT_DIR/package.json', 'utf8')).version")"
-APP_BUNDLE="$ROOT_DIR/build/$APP_NAME.app"
+APP_BUNDLE="$ROOT_DIR/build/$PRODUCT_NAME.app"
 ARTIFACT_DIR="$ROOT_DIR/artifacts"
 DISTRIBUTION="${PARCOURS_DISTRIBUTION:-0}"
 NOTARY_PROFILE="${PARCOURS_NOTARY_PROFILE:-}"
 SIGN_IDENTITY="${PARCOURS_SIGN_IDENTITY:-}"
 # Self-use build with the private content library (自用版·不可分发): only with PARCOURS_DISTRIBUTION=0.
 CONTENT_LIBRARY="${PARCOURS_CONTENT_LIBRARY:-}"
-VOLUME_NAME="$APP_NAME"
+VOLUME_NAME="$PRODUCT_NAME"
 if [[ -n "$CONTENT_LIBRARY" && "$DISTRIBUTION" != "0" ]]; then
   echo "PARCOURS_CONTENT_LIBRARY is only for the self-use build (PARCOURS_DISTRIBUTION=0). A friend-test or distribution package must not carry private content." >&2
   exit 2
@@ -27,16 +30,16 @@ case "$DISTRIBUTION" in
   0)
     SIGNING_MODE="adhoc"
     PACKAGE_AUDIENCE="local-test"
-    ARTIFACT_BASENAME="$APP_NAME-$VERSION-$ARCHITECTURE-adhoc-test"
+    ARTIFACT_BASENAME="$PRODUCT_NAME-$VERSION-$ARCHITECTURE-adhoc-test"
     if [[ -n "$CONTENT_LIBRARY" ]]; then
-      ARTIFACT_BASENAME="$APP_NAME-$VERSION-$ARCHITECTURE-自用版-不可分发"
-      VOLUME_NAME="$APP_NAME 自用版·不可分发"
+      ARTIFACT_BASENAME="$PRODUCT_NAME-$VERSION-$ARCHITECTURE-自用版-不可分发"
+      VOLUME_NAME="$PRODUCT_NAME 自用版·不可分发"
     fi
     ;;
   1)
     SIGNING_MODE="developer-id"
     PACKAGE_AUDIENCE="distribution"
-    ARTIFACT_BASENAME="$APP_NAME-$VERSION-$ARCHITECTURE"
+    ARTIFACT_BASENAME="$PRODUCT_NAME-$VERSION-$ARCHITECTURE"
     if [[ -z "$SIGN_IDENTITY" ]]; then
       echo "Distribution requires PARCOURS_SIGN_IDENTITY." >&2
       exit 1
@@ -53,7 +56,7 @@ case "$DISTRIBUTION" in
   2)
     SIGNING_MODE="adhoc"
     PACKAGE_AUDIENCE="friend-test"
-    ARTIFACT_BASENAME="$APP_NAME-$VERSION-$ARCHITECTURE-friend-test"
+    ARTIFACT_BASENAME="$PRODUCT_NAME-$VERSION-$ARCHITECTURE-friend-test"
     ;;
   *)
     echo "PARCOURS_DISTRIBUTION must be 0 (local test), 1 (notarized release), or 2 (unnotarized friend test)." >&2
@@ -97,7 +100,7 @@ submit_notary() {
 }
 
 if /usr/bin/pgrep -x "$APP_NAME" >/dev/null 2>&1; then
-  echo "请先在 Parcours 中正常退出并完成学习档案保存，再制作安装包。打包不会强制结束正在运行的 App。" >&2
+  echo "请先在 Benjour 中正常退出并完成学习档案保存，再制作安装包。打包不会强制结束正在运行的 App。" >&2
   exit 1
 fi
 PARCOURS_SIGNING_MODE="$SIGNING_MODE" \
@@ -113,7 +116,7 @@ if [[ "$DISTRIBUTION" == "1" || "$DISTRIBUTION" == "2" ]]; then
 fi
 
 if [[ "$DISTRIBUTION" == "1" ]]; then
-  APP_ZIP="$STAGING_DIR/$APP_NAME-app-notary.zip"
+  APP_ZIP="$STAGING_DIR/$PRODUCT_NAME-app-notary.zip"
   /usr/bin/ditto -c -k --keepParent "$APP_BUNDLE" "$APP_ZIP"
   submit_notary "$APP_ZIP" "$STAGING_DIR/app-notary.json"
   APP_NOTARY_STATUS="$NOTARY_STATUS"
@@ -124,11 +127,11 @@ if [[ "$DISTRIBUTION" == "1" ]]; then
 fi
 
 mkdir -p "$DMG_CONTENT"
-/usr/bin/ditto "$APP_BUNDLE" "$DMG_CONTENT/$APP_NAME.app"
+/usr/bin/ditto "$APP_BUNDLE" "$DMG_CONTENT/$PRODUCT_NAME.app"
 ln -s /Applications "$DMG_CONTENT/Applications"
 if [[ -n "$CONTENT_LIBRARY" ]]; then
   printf '%s\n' \
-    'Parcours 自用版·不可分发' \
+    'Benjour 自用版·不可分发' \
     '' \
     '这个安装包内含私人版权内容（教材、考试、杂志、音频和个人资料），只供本人在自己的 Mac 上安装。' \
     '不得发给任何人，也不得上传到公开位置。学习记录不在安装包里，换机时用 App 里的导出和导入搬。' \
@@ -143,10 +146,10 @@ elif [[ "$DISTRIBUTION" == "0" ]]; then
     >"$DMG_CONTENT/NOT-FOR-DISTRIBUTION.txt"
 elif [[ "$DISTRIBUTION" == "2" ]]; then
   printf '%s\n' \
-    'Parcours 朋友试用包（未公证）' \
+    'Benjour 朋友试用包（未公证）' \
     '' \
     '系统要求：Apple Silicon Mac，macOS 14 或更高版本。' \
-    '安装：把 Parcours 拖到 Applications，然后按住 Control 点击 Parcours，选择“打开”，再次确认“打开”。' \
+    '安装：把 Benjour 拖到 Applications，然后按住 Control 点击 Benjour，选择“打开”，再次确认“打开”。' \
     '请勿关闭 Gatekeeper，也不需要运行任何终端命令。' \
     '' \
     '核心学习、练习、词汇、错题、写作和备份均保存在这台 Mac。' \
@@ -219,7 +222,7 @@ fi
 rm -f "$MANIFEST_PATH"
 /usr/bin/plutil -create xml1 "$MANIFEST_PATH"
 /usr/bin/plutil -insert schemaVersion -integer 2 "$MANIFEST_PATH"
-/usr/bin/plutil -insert product -string "$APP_NAME" "$MANIFEST_PATH"
+/usr/bin/plutil -insert product -string "$PRODUCT_NAME" "$MANIFEST_PATH"
 /usr/bin/plutil -insert version -string "$VERSION" "$MANIFEST_PATH"
 /usr/bin/plutil -insert commit -string "$GIT_COMMIT" "$MANIFEST_PATH"
 /usr/bin/plutil -insert trackedWorktreeDirty -bool "$GIT_DIRTY" "$MANIFEST_PATH"

@@ -281,7 +281,7 @@ export function SettingsPage() {
           </Send>
           <p className="rd-sends-never">Édito 和私有教材的音频不会发送。密钥存在本机钥匙串，状态只在本机检查。服务出错时只报错，不换别的服务。</p>
         </Group>
-        <Group name="资料与版本"><CahiersRow /><Row name="Parcours 版本"><span className="rd-settings-value">{__APP_VERSION__}</span></Row></Group>
+        <Group name="资料与版本"><CahiersRow /><Row name="Benjour 版本"><span className="rd-settings-value">{__APP_VERSION__}</span></Row></Group>
       </div>
     </div>
   </div>

@@ -36,7 +36,7 @@ describe('Édito transcripts made on this Mac', () => {
     expect(file.tracks['workbook:3'].text).toBe('Une phrase inventée.')
   })
 
-  it('reads an index written by a newer Parcours but never writes over it', async () => {
+  it('reads an index written by a newer Benjour but never writes over it', async () => {
     const directory = learnFolder()
     const newer = '{"schemaVersion": 2, "tracks": {"workbook:1": {"text": "Gardée."}}, "extra": true}'
     writeFileSync(join(directory, EDITO_TRANSCRIPTS_FILE), newer)

@@ -6,6 +6,6 @@ export function pipeToResponse(source, response, { log = console.error } = {}) {
   return pipeline(source, response).catch((error) => {
     source.destroy()
     if (!response.destroyed) response.destroy()
-    if (error?.code !== 'ERR_STREAM_PREMATURE_CLOSE') log(`Parcours 文件传输中断：${error?.code ?? error?.message ?? error}`)
+    if (error?.code !== 'ERR_STREAM_PREMATURE_CLOSE') log(`Benjour 文件传输中断：${error?.code ?? error?.message ?? error}`)
   })
 }

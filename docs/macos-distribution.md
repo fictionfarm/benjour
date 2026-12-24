@@ -1,8 +1,16 @@
-# Parcours macOS 分发说明
+# Benjour macOS 分发说明
+
+## 名字：Benjour 和 Parcours
+
+产品名是 Benjour（用户 2026-12-24 定）。0.9.4 起 App 包是 `Benjour.app`，安装包是 `Benjour-<版本>-<架构>….dmg`，界面、系统权限提示和说明文字都用这个名字。
+
+Parcours 是代码里的旧名，只留在不给人看的地方：包内的可执行文件和 Helper（`Contents/MacOS/Parcours`、`ParcoursRuntime`、`ParcoursOCR`）、bundle id `com.xiu.parcours`、数据目录 `Application Support/Parcours`、钥匙串项名和 `PARCOURS_*` 环境变量。这些不随产品名改：固定端口、WebKit 存储和系统权限按 bundle id 走，学习记录在那个目录里，脚本靠 `pgrep -x Parcours` 判断 App 是否在运行（旧版本也认得出）。
+
+从 0.9.3 及更早版本升级：新旧两个包文件名不同，把 `Benjour.app` 拖进 `/Applications` 不会覆盖旧的 `Parcours.app`。先退出旧 App，把 `/Applications/Parcours.app` 移到废纸篓，再装新的，Dock 上固定的旧图标也换掉；两个包的 bundle id 和端口相同，不能同时开。学习记录不用搬（目录没变）；密钥按服务名经 `/usr/bin/security` 读写，和 App 叫什么无关。
 
 ## 三种构建模式
 
-Parcours 明确区分本机开发测试、已知朋友小范围试用和正式分发。三者的签名与 Gatekeeper 边界不能混用。
+Benjour 明确区分本机开发测试、已知朋友小范围试用和正式分发。三者的签名与 Gatekeeper 边界不能混用。
 
 本机测试包使用 ad-hoc 签名，不进行公证：
 
@@ -46,7 +54,7 @@ pnpm mac:dmg
 
 - 只允许 `PARCOURS_DISTRIBUTION=0`（默认）。`PARCOURS_DISTRIBUTION=1` 或 `2`、`PARCOURS_PACKAGE_AUDIENCE=friend-test`/`distribution` 或 Developer ID 签名带上这个参数，脚本在构建前就以退出码 2 报错。
 - `script/bundle_content_library.sh` 把内容库复制到 `Contents/Resources/ContentLibrary`（不跟随符号链接，源目录里有链接直接报错；不复制 `.DS_Store`），用源目录的 `SHA256SUMS` 逐个校验，并确认文件数、总字节数和 `manifest.json` 的 `totals` 一致；没有 `SHA256SUMS` 时只按 `totals` 校验。校验通过后整个目录设为只读，再随 App 一起签名。源目录只读不改。
-- App 显示名是「Parcours 自用版·不可分发」（`.app` 文件名仍是 `Parcours.app`，覆盖安装原来的 App，不会出现两个同 ID 的 App）；`NOT-FOR-DISTRIBUTION.txt` 写明内含私人版权内容。DMG 文件名是 `Parcours-<版本>-<架构>-自用版-不可分发.dmg`，卷名「Parcours 自用版·不可分发」，DMG 里也有中文说明。
+- App 显示名是「Benjour 自用版·不可分发」（`.app` 文件名和其他构建一样是 `Benjour.app`，覆盖安装原来的 App，不会出现两个同 ID 的 App）；`NOT-FOR-DISTRIBUTION.txt` 写明内含私人版权内容。DMG 文件名是 `Benjour-<版本>-<架构>-自用版-不可分发.dmg`，卷名「Benjour 自用版·不可分发」，DMG 里也有中文说明。
 - `BuildMetadata.plist` 和发布清单记录 `contentBundled: true`、`edition: "自用版·不可分发"`、内容库版本、文件数、字节数和校验方式；清单的 `distributionReady` 和 `friendTestReady` 都是 `false`。`verify_macos_bundle.sh` 发现非自用包里有 `ContentLibrary` 会直接失败，并检查内容库只读、无链接。
 - Swift 外壳看到 `Contents/Resources/ContentLibrary` 时，把路径作为 `PARCOURS_BUNDLED_CONTENT` 传给 Node；Node 先读内容库，找不到再读本机档案（`server/contentLibrary.mjs`）。所有写入都在本机档案。
 - 体积：内容库约 8.2 GB，打包要复制、校验、签名并压缩这些文件，需要十几 GB 的空闲磁盘，用时明显更长。`script/check_bundle_size.mjs` 只检查前端 JavaScript 分块，不限制安装包体积，因此不用调整。
@@ -102,12 +110,12 @@ xcrun notarytool store-credentials "parcours-notary" \
 可复核：
 
 ```bash
-shasum -a 256 artifacts/Parcours-*.dmg
-codesign --verify --strict --verbose=4 build/Parcours.app
-spctl --assess --type execute --verbose=4 build/Parcours.app
-xcrun stapler validate build/Parcours.app
-xcrun stapler validate artifacts/Parcours-*.dmg
-./script/smoke_macos_dmg.sh artifacts/Parcours-*.dmg
+shasum -a 256 artifacts/Benjour-*.dmg
+codesign --verify --strict --verbose=4 build/Benjour.app
+spctl --assess --type execute --verbose=4 build/Benjour.app
+xcrun stapler validate build/Benjour.app
+xcrun stapler validate artifacts/Benjour-*.dmg
+./script/smoke_macos_dmg.sh artifacts/Benjour-*.dmg
 ```
 
 ## 干净 Mac 验收边界
@@ -116,7 +124,7 @@ xcrun stapler validate artifacts/Parcours-*.dmg
 
 - DMG 可打开并拖入 `/Applications`；
 - 正式分发包第一次双击不要求“仍要打开”绕过 Gatekeeper；朋友试用包按中文说明通过 Control-click 打开；
-- App 内嵌 Helper 能启动两个本机服务；
+- App 内嵌 Helper 能启动本机服务；
 - 学习档案写入该用户自己的 Application Support；
 - 导出与导入可用；
 - 退出后没有遗留 Helper 进程。

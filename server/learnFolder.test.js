@@ -35,7 +35,7 @@ describe('showing the learning folder in Finder', () => {
     await expect(createLearnFolder({ directory, exportDirectory: downloads, env: macApp, platform: 'linux', run }).reveal())
       .rejects.toThrow('只有在 macOS 上才能在访达中显示。')
     await expect(createLearnFolder({ directory, exportDirectory: downloads, env: {}, platform: 'darwin', run }).reveal())
-      .rejects.toThrow('只有在 Parcours App 里才能在访达中显示。')
+      .rejects.toThrow('只有在 Benjour App 里才能在访达中显示。')
     expect(run).not.toHaveBeenCalled()
   })
 
@@ -52,14 +52,14 @@ describe('showing the learning folder in Finder', () => {
 
 describe('exporting a backup', () => {
   it('names the zip by local date and time and never overwrites one', async () => {
-    expect(backupName(at)).toBe('Parcours 学习记录 2026-11-25 0905.zip')
+    expect(backupName(at)).toBe('Benjour 学习记录 2026-11-25 0905.zip')
     const { directory, downloads } = folders()
     const run = vi.fn(async (_command, args) => { writeFileSync(args.at(-1), 'zip') })
     const folder = createLearnFolder({ directory, exportDirectory: downloads, platform: 'darwin', run, now: () => at })
     const first = await folder.exportBackup()
     const second = await folder.exportBackup()
-    expect(first.path).toBe(join(downloads, 'Parcours 学习记录 2026-11-25 0905.zip'))
-    expect(second.name).toBe('Parcours 学习记录 2026-11-25 0905 2.zip')
+    expect(first.path).toBe(join(downloads, 'Benjour 学习记录 2026-11-25 0905.zip'))
+    expect(second.name).toBe('Benjour 学习记录 2026-11-25 0905 2.zip')
     expect(run).toHaveBeenCalledWith('/usr/bin/ditto', ['-c', '-k', '--norsrc', '--keepParent', directory, expect.stringContaining('.partial')])
     expect(readdirSync(downloads).sort()).toEqual([first.name, second.name].sort())
   })
@@ -68,7 +68,7 @@ describe('exporting a backup', () => {
     const run = vi.fn(async (_command, args) => { writeFileSync(args.at(-1), 'zip') })
     const folder = createLearnFolder({ directory: `${directory}/`, exportDirectory: `${downloads}/`, platform: 'darwin', run, now: () => at })
     const backup = await folder.exportBackup()
-    expect(backup.name).toBe('Parcours 学习记录 2026-11-25 0905.zip')
+    expect(backup.name).toBe('Benjour 学习记录 2026-11-25 0905.zip')
     expect(backup.path).toBe(join(downloads, backup.name))
     expect(run).toHaveBeenCalledWith('/usr/bin/ditto', ['-c', '-k', '--norsrc', '--keepParent', directory, expect.stringContaining('.partial')])
   })

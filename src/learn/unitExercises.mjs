@@ -108,7 +108,7 @@ export function unitExerciseSet(book, unit, level, { bank = GRAMMAR_BANK, regist
   const id = typeof book === 'string' ? book : book.id
   const syllabus = unitSyllabus(id, unit, syllabi)
   const grammar = bank.filter((item) => item.status !== 'held' && levelAllows(level, item.level) && syllabus.points.includes(item.point))
-    .map((item) => ({ ...item, sourceRef: item.sourceRef ?? { kind: 'free', id: 'grammar-bank', label: 'Parcours 语法题库' }, exerciseKind: 'grammar' }))
+    .map((item) => ({ ...item, sourceRef: item.sourceRef ?? { kind: 'free', id: 'grammar-bank', label: 'Benjour 语法题库' }, exerciseKind: 'grammar' }))
   const external = registry.items({ book: id, unit: String(unit), level, syllabus }).filter((item) => item.status !== 'held' && levelAllows(level, item.level))
     .map((item) => ({ ...item, exerciseKind: 'external' }))
   const seen = new Set()

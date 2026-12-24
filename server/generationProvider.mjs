@@ -31,7 +31,7 @@ export class GenerationProviderError extends Error {
   }
 }
 
-export const CODEX_SWITCH_HINT = 'Parcours 不会自动换服务；如果暂时用不了 Codex，请到「设置 › AI 服务」改用别的服务。'
+export const CODEX_SWITCH_HINT = 'Benjour 不会自动换服务；如果暂时用不了 Codex，请到「设置 › AI 服务」改用别的服务。'
 
 /** Codex was chosen but could not be reached (not signed in, model missing, runtime absent). */
 export function codexUnavailableMessage(error) {

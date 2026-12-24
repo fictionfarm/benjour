@@ -1,6 +1,6 @@
 # 开发说明
 
-Parcours 以 macOS App 交付：SwiftUI + WKWebView 外壳（`macos/`）启动随包的 Node 服务（`server/`），页面（`src/v3`）由这个服务提供。浏览器里的开发页面只用于开发和自动化测试。
+Benjour 以 macOS App 交付：SwiftUI + WKWebView 外壳（`macos/`）启动随包的 Node 服务（`server/`），页面（`src/v3`）由这个服务提供。浏览器里的开发页面只用于开发和自动化测试。
 
 ## 从源码运行
 

@@ -9,9 +9,9 @@ const pointNames = new Map(points.points.map((point) => [point.key, point.label]
 const topicNames = new Map(topics.topics.map((topic) => [topic.key, topic.labelZh]))
 const sourceFor = (item) => item.sourceRef ?? item.source ?? { kind: 'free', id: 'grammar-bank' }
 export const FREE_SOURCE_NAMES = {
-  'grammar-bank': 'Parcours 语法题库 · 已排进单元',
-  original: 'Parcours 语法题库 · 自编句子 · 未排进单元',
-  literature: 'Parcours 语法题库 · 文学原句 · 未排进单元',
+  'grammar-bank': 'Benjour 语法题库 · 已排进单元',
+  original: 'Benjour 语法题库 · 自编句子 · 未排进单元',
+  literature: 'Benjour 语法题库 · 文学原句 · 未排进单元',
   'writing-corrections': '习作改错句',
   daily: '每日例句',
 }
@@ -26,9 +26,10 @@ function questionNumber(item) {
 
 /** Response-only names. Never mutate a list/decision or pass these maps to the store. */
 export function pruningDisplayNames(overview, { items = [], chunks = [], materials = [], units = [], bookQuestions = [], records = {} } = {}) {
-  const objects = {}, sources = { [sourceGroup({ kind: 'free', id: 'grammar-bank' })]: 'Parcours 语法题库' }
+  const objects = {}, sources = { [sourceGroup({ kind: 'free', id: 'grammar-bank' })]: 'Benjour 语法题库' }
   const available = new Map(), rawBooks = new Map(bookQuestions.map((item) => [item.id, item]))
-  const rememberSource = (ref, title) => { if (ref && title) sources[sourceGroup(ref)] = title }
+  // Attempts recorded before the app was renamed (0.9.3 and earlier) carry « Parcours 语法题库 » as their label.
+  const rememberSource = (ref, title) => { if (ref && typeof title === 'string' && title) sources[sourceGroup(ref)] = title.replace(/^Parcours(?= 语法题库)/u, 'Benjour') }
   for (const row of [...(records.attempts ?? []), ...(records.reading ?? []), ...(records.writing ?? []), ...(records.listening ?? [])]) {
     rememberSource(row.sourceRef, row.sourceRef?.label)
     rememberSource(row.unitRef, row.unitRef?.label)

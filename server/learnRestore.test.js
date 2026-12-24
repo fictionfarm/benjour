@@ -36,7 +36,7 @@ function backupZip(root, attempts = 5, prepare) {
   const source = join(root, `source-${Math.random().toString(16).slice(2)}`, 'learn')
   learnFolder(source, attempts)
   prepare?.(source)
-  const zip = join(root, `Parcours 学习记录 2026-11-20 0930 ${Math.random().toString(16).slice(2)}.zip`)
+  const zip = join(root, `Benjour 学习记录 2026-11-20 0930 ${Math.random().toString(16).slice(2)}.zip`)
   execFileSync('/usr/bin/ditto', ['-c', '-k', '--norsrc', '--keepParent', source, zip])
   return readFileSync(zip)
 }
@@ -64,12 +64,12 @@ function craftedZip(files) {
   return Buffer.concat([...locals, directory, end])
 }
 const body = (bytes) => Readable.from([bytes])
-const NAME = 'Parcours 学习记录 2026-11-20 0930.zip'
+const NAME = 'Benjour 学习记录 2026-11-20 0930.zip'
 function restorer(paths, options = {}) {
   const exportBackup = options.exportBackup ?? vi.fn(async () => {
-    const path = join(paths.downloads, 'Parcours 学习记录 2026-11-26 1000.zip')
+    const path = join(paths.downloads, 'Benjour 学习记录 2026-11-26 1000.zip')
     execFileSync('/usr/bin/ditto', ['-c', '-k', '--norsrc', '--keepParent', paths.directory, path])
-    return { path, name: 'Parcours 学习记录 2026-11-26 1000.zip', bytes: 1 }
+    return { path, name: 'Benjour 学习记录 2026-11-26 1000.zip', bytes: 1 }
   })
   return { exportBackup, restore: createLearnRestore({ directory: paths.directory, exportBackup, platform: 'darwin', temporaryRoot: paths.temp, now: () => new Date(2026, 10, 26, 10, 0, 0), ...options }) }
 }
@@ -90,7 +90,7 @@ describe('restoring a learning-record backup', () => {
 
     const result = await restore.confirm(preview.id)
     expect(exportBackup).toHaveBeenCalledOnce()
-    expect(result.safetyBackup.name).toBe('Parcours 学习记录 2026-11-26 1000.zip')
+    expect(result.safetyBackup.name).toBe('Benjour 学习记录 2026-11-26 1000.zip')
     expect(existsSync(join(paths.downloads, result.safetyBackup.name))).toBe(true)
     expect(result.previous).toBe('learn.before-restore-20261126-100000')
     expect(readFileSync(join(paths.directory, 'attempts.jsonl'), 'utf8').trim().split('\n')).toHaveLength(5)
@@ -301,8 +301,10 @@ describe('zip checks', () => {
     await expect(readZipDirectory(zipFile(bytes))).rejects.toThrow('文件太多')
   })
   it('reads the backup time from the exported file name', () => {
-    expect(backupTimeFromName('Parcours 学习记录 2026-11-25 1430 2.zip')?.getMinutes()).toBe(30)
-    expect(backupTimeFromName('Parcours 学习记录 2026-13-25 1430.zip')).toBeUndefined()
+    expect(backupTimeFromName('Benjour 学习记录 2026-11-25 1430 2.zip')?.getMinutes()).toBe(30)
+    // An export from 0.9.3 or earlier, before the app was renamed.
+    expect(backupTimeFromName('Parcours 学习记录 2026-11-25 1430.zip')?.toISOString()).toBe(new Date(2026, 10, 25, 14, 30).toISOString())
+    expect(backupTimeFromName('Benjour 学习记录 2026-13-25 1430.zip')).toBeUndefined()
     expect(backupTimeFromName('other.zip')).toBeUndefined()
   })
   it('accepts folder entries and one marker under a single top folder', () => {

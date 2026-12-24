@@ -5,8 +5,6 @@ import { useRecords } from './recordsContext'
 import { localDate } from './schedule'
 import './pruning.css'
 
-const displayName = (label: string) => label.replace(/^Parcours (?=语法)/u, 'Benjour ')
-
 export function PruningPanel() {
   const { reload } = useRecords()
   const [overview, setOverview] = useState<PruningOverview>(), [error, setError] = useState('')
@@ -30,8 +28,8 @@ export function PruningPanel() {
     finally { setBusy(undefined) }
   }
   const active = activeDecisions(overview?.decisions), latest = overview?.latest
-  const objectName = (object: Parameters<typeof materialName>[0]) => displayName(materialName(object, overview?.display?.objects ?? {}))
-  const sourceName = (source: Parameters<typeof utilitySourceName>[0]) => displayName(utilitySourceName(source, overview?.display?.sources ?? {}))
+  const objectName = (object: Parameters<typeof materialName>[0]) => materialName(object, overview?.display?.objects ?? {})
+  const sourceName = (source: Parameters<typeof utilitySourceName>[0]) => utilitySourceName(source, overview?.display?.sources ?? {})
   const executed = overview?.decisions.filter((d) => d.listId === latest?.id && d.action !== 'undo') ?? []
   const restored = overview?.decisions.filter((d) => d.listId === latest?.id && d.action === 'undo').length ?? 0
   return <section className="pruning5" aria-label="修剪清单与决定">

@@ -8,7 +8,7 @@ const VERB_POS = /动词|^v\./u
 export function isVocabularyVerb(word: Pick<WordRecord, 'lemma' | 'partOfSpeech'>) {
   return word.partOfSpeech ? VERB_POS.test(word.partOfSpeech) : isKnownVerb(word.lemma)
 }
-/** Vocabulary verbs Parcours can also conjugate, for the verb library and its links. */
+/** Vocabulary verbs Benjour can also conjugate, for the verb library and its links. */
 export function isConjugatableVocabularyVerb(word: Pick<WordRecord, 'lemma' | 'partOfSpeech'>) {
   return isVocabularyVerb(word) && isKnownVerb(word.lemma)
 }

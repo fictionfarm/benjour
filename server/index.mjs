@@ -653,7 +653,7 @@ const server = createServer(async (request, response) => {
 
 server.listen(port, host, () => {
   void writeActivity.track(generatePruning())
-  console.log(`Parcours 已启动：http://${host}:${port}`)
+  console.log(`Benjour 已启动：http://${host}:${port}`)
   if (!dev) console.log('正在提供 production build；学习数据仍保存在本机浏览器。')
   // New magazine issues appear in Apple Books over iCloud; index them in the background.
   // Only inside the Mac app: a plain `node server/index.mjs` (e2e, previews) must not write the learner's real index.

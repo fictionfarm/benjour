@@ -168,7 +168,7 @@ struct ParcoursApp: App {
   @StateObject private var model = AppModel()
 
   var body: some Scene {
-    WindowGroup("Parcours", id: "main") {
+    WindowGroup("Benjour", id: "main") {
       RootView(model: model)
         .frame(minWidth: 1_040, minHeight: 700)
         .onAppear { appDelegate.model = model; model.start() }

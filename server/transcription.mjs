@@ -223,7 +223,7 @@ export function hasGgufMagic(path) {
 function validateModelArtifact(path) {
   const size = statSync(path).size
   if (size < 1_000_000) throw new Error('模型文件过小，下载或导入可能不完整。')
-  if (size > MAX_MODEL_BYTES) throw new Error('模型文件超过 Parcours 允许的 2.5 GB 上限。')
+  if (size > MAX_MODEL_BYTES) throw new Error('模型文件超过 Benjour 允许的 2.5 GB 上限。')
   if (!hasGgufMagic(path)) throw new Error('所选文件不是有效的 GGUF 模型。')
   return size
 }
@@ -234,7 +234,7 @@ function byteCounter(onBytes) {
     transform(chunk, _encoding, callback) {
       total += chunk.length
       if (total > MAX_MODEL_BYTES) {
-        callback(new Error('模型文件超过 Parcours 允许的 2.5 GB 上限。'))
+        callback(new Error('模型文件超过 Benjour 允许的 2.5 GB 上限。'))
         return
       }
       onBytes(total)

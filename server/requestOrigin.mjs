@@ -82,7 +82,7 @@ export function checkRequestOrigin(request, { port, trustedOrigins = [] }) {
   if (!address) throw new RequestOriginError(400, '请求缺少有效的 Host。')
   const trusted = new Set(trustedOrigins)
   const ownPort = Number(address.port || 80) === Number(port) && isLoopbackHostname(address.hostname)
-  if (!ownPort && !trusted.has(address.origin)) throw new RequestOriginError(403, '只接受本机 Parcours 页面发出的请求。')
+  if (!ownPort && !trusted.has(address.origin)) throw new RequestOriginError(403, '只接受本机 Benjour 页面发出的请求。')
 
   const target = request.url ?? ''
   if (!target.startsWith('/') || target.startsWith('//') || /[\\\u0000- \u007f]/u.test(target)) {

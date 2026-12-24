@@ -637,7 +637,7 @@ const routes: Route[] = [
     evidence: sentence, explanationZh: '演示句子里提到了房子。' }], filtered: true, transcript: { text: sentence, accuracy: 'original' } })],
   ['GET', /^\/api\/library\/cahiers\/(?:daily|article)$/u, () => json(reading)],
   // 设置: a connected Drive, a backup and a magazine refresh, all invented; nothing is written.
-  ['POST', /^\/api\/learn\/backup$/u, () => json({ path: '/demo/Parcours 学习记录.zip', name: 'Parcours 学习记录 演示.zip', bytes: 1024 })],
+  ['POST', /^\/api\/learn\/backup$/u, () => json({ path: '/demo/Benjour 学习记录.zip', name: 'Benjour 学习记录 演示.zip', bytes: 1024 })],
   ['POST', /^\/api\/learn\/folder\/reveal$/u, () => json({ path: '/demo' })],
   ['POST', /^\/api\/library\/cahiers\/refresh$/u, () => json({ added: [], failed: [], known: 2 })],
   // Two invented issues, so the shelf shows the others under the one being read.

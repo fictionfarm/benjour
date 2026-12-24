@@ -164,17 +164,17 @@ describe('settings added in v7', () => {
   it('exports a backup with a steady button, then shows it in Finder; errors stay on the row', async () => {
     let finish!: (value: api.BackupExport) => void
     const exportBackup = vi.spyOn(api.settingsApi, 'exportBackup').mockReturnValue(new Promise((resolve) => { finish = resolve }))
-    const reveal = vi.spyOn(api.settingsApi, 'revealLearnFolder').mockRejectedValueOnce(new Error('只有在 Parcours App 里才能在访达中显示。')).mockResolvedValue({ path: '/x' })
+    const reveal = vi.spyOn(api.settingsApi, 'revealLearnFolder').mockRejectedValueOnce(new Error('只有在 Benjour App 里才能在访达中显示。')).mockResolvedValue({ path: '/x' })
     const user = setup()
     await user.click(screen.getAllByRole('button', { name: '在访达中显示' })[0])
     expect(reveal).toHaveBeenCalledWith('records')
-    expect(await screen.findByText('只有在 Parcours App 里才能在访达中显示。')).toHaveAttribute('role', 'alert')
+    expect(await screen.findByText('只有在 Benjour App 里才能在访达中显示。')).toHaveAttribute('role', 'alert')
     const button = screen.getByRole('button', { name: '导出一份备份' })
     await user.click(button)
     expect(exportBackup).toHaveBeenCalledOnce()
     expect(button).toHaveAttribute('aria-busy', 'true'); expect(button).toBeDisabled()
-    finish({ path: '/tmp/Downloads/Parcours 学习记录 2026-11-25 0905.zip', name: 'Parcours 学习记录 2026-11-25 0905.zip', bytes: 120 })
-    expect(await screen.findByText('已导出 Parcours 学习记录 2026-11-25 0905.zip')).toBeInTheDocument()
+    finish({ path: '/tmp/Downloads/Benjour 学习记录 2026-11-25 0905.zip', name: 'Benjour 学习记录 2026-11-25 0905.zip', bytes: 120 })
+    expect(await screen.findByText('已导出 Benjour 学习记录 2026-11-25 0905.zip')).toBeInTheDocument()
     expect(button).toHaveTextContent('导出一份备份'); expect(button).toHaveAttribute('aria-busy', 'false'); expect(button).toHaveAttribute('data-motion-done', 'true')
     const buttons = screen.getAllByRole('button', { name: '在访达中显示' })
     await user.click(buttons[buttons.length - 1])
@@ -220,8 +220,8 @@ describe('settings added in v7', () => {
 
   describe('restoring from a backup', () => {
     const counts = { attempts: 12, listening: 3, reading: 0, writing: 0, speaking: 0, fluency: 0, words: 40, exams: 0 }
-    const preview: api.RestorePreview = { id: 'r-1', fileName: 'Parcours 学习记录 2026-11-20 0930.zip', backupAt: new Date(2026, 10, 20, 9, 30).toISOString(), backupAtFrom: 'name', counts, current: { ...counts, attempts: 20, words: 41 } }
-    const zip = () => new File(['PK'], 'Parcours 学习记录 2026-11-20 0930.zip', { type: 'application/zip' })
+    const preview: api.RestorePreview = { id: 'r-1', fileName: 'Benjour 学习记录 2026-11-20 0930.zip', backupAt: new Date(2026, 10, 20, 9, 30).toISOString(), backupAtFrom: 'name', counts, current: { ...counts, attempts: 20, words: 41 } }
+    const zip = () => new File(['PK'], 'Benjour 学习记录 2026-11-20 0930.zip', { type: 'application/zip' })
     const choose = async (user: ReturnType<typeof setup>, file: File) => {
       await user.click(screen.getByRole('button', { name: '选择备份' }))
       await user.upload(screen.getByLabelText('选择备份文件'), file)
@@ -235,7 +235,7 @@ describe('settings added in v7', () => {
       const user = setup()
       expect(screen.getByText('替换前会先把现在的记录导出到「下载」')).toBeInTheDocument()
       await choose(user, zip())
-      expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ name: 'Parcours 学习记录 2026-11-20 0930.zip' }))
+      expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ name: 'Benjour 学习记录 2026-11-20 0930.zip' }))
       const box = await screen.findByRole('group', { name: '备份内容' })
       expect(within(box).getByText(/答题 12 · 听力 3 · 生词 40$/u)).toBeInTheDocument()
       expect(within(box).getByText('现在：答题 20 · 听力 3 · 生词 41')).toBeInTheDocument()
@@ -251,8 +251,8 @@ describe('settings added in v7', () => {
       // The queue stops before the request goes out, so nothing queued reaches the restored records.
       expect(confirmsBeforeHold).toBe(0)
       expect(replace).toBeDisabled(); expect(within(box).getByRole('button', { name: '取消' })).toBeDisabled()
-      finish({ restored: true, safetyBackup: { name: 'Parcours 学习记录 2026-11-26 1000.zip', path: '/x' }, previous: 'learn.before-restore-20261126-100000', counts })
-      expect(await screen.findByText('已恢复，原记录已导出为 Parcours 学习记录 2026-11-26 1000.zip。正在重新载入…')).toHaveAttribute('role', 'status')
+      finish({ restored: true, safetyBackup: { name: 'Benjour 学习记录 2026-11-26 1000.zip', path: '/x' }, previous: 'learn.before-restore-20261126-100000', counts })
+      expect(await screen.findByText('已恢复，原记录已导出为 Benjour 学习记录 2026-11-26 1000.zip。正在重新载入…')).toHaveAttribute('role', 'status')
       // Records still queued belonged to the replaced folder: they stay out.
       expect(queue.release).not.toHaveBeenCalled()
       await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce(), { timeout: 3000 })
@@ -273,7 +273,7 @@ describe('settings added in v7', () => {
     })
 
     it('says why a file is refused, and why a restore stopped, on the row', async () => {
-      const prepare = vi.spyOn(api.settingsApi, 'prepareRestore').mockRejectedValueOnce(new Error('这不是 Parcours 导出的学习记录备份（.zip）。')).mockResolvedValue(preview)
+      const prepare = vi.spyOn(api.settingsApi, 'prepareRestore').mockRejectedValueOnce(new Error('这不是 Benjour 导出的学习记录备份（.zip）。')).mockResolvedValue(preview)
       vi.spyOn(api.settingsApi, 'confirmRestore').mockRejectedValue(new Error('当前学习记录没有先导出到「下载」，恢复已取消，学习记录没有改动。'))
       const reload = vi.spyOn(api.appReload, 'toRoot').mockImplementation(() => undefined)
       const user = userEvent.setup({ applyAccept: false })
@@ -282,7 +282,7 @@ describe('settings added in v7', () => {
       expect(await screen.findByText('请选择「导出一份备份」得到的 .zip 文件。')).toHaveAttribute('role', 'alert')
       expect(prepare).not.toHaveBeenCalled()
       await choose(user, zip())
-      expect(await screen.findByText('这不是 Parcours 导出的学习记录备份（.zip）。')).toHaveAttribute('role', 'alert')
+      expect(await screen.findByText('这不是 Benjour 导出的学习记录备份（.zip）。')).toHaveAttribute('role', 'alert')
       await choose(user, zip())
       await user.click(within(await screen.findByRole('group', { name: '备份内容' })).getByRole('button', { name: '用这份备份替换当前学习记录' }))
       expect(await screen.findByText('当前学习记录没有先导出到「下载」，恢复已取消，学习记录没有改动。')).toHaveAttribute('role', 'alert')

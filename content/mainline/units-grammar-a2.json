@@ -1,5 +1,5 @@
 {
-  "source": "Claude 2026-10-29，按 L'atelier A2 课本「Tableau des contenus」（印刷 p.6–11，Grammaire 与 Conjugaison 两栏）整理。只列语法和变位；第 0 单元是复习单元，目录写作 Révisions。verbs 只放变位引擎已支持的动词（nettoyer、se battre、s'asseoir 已于 10-29 补进引擎）。drillTenses 是本单元练习集里变位题用的时态（按目录的变位栏，例如只练过去分词的单元只出复合过去时）；流利度仍按 tensesByUnit 的已学时态。points 是对应的 Parcours 语法题库语法点（题库里 A2 等级的才会出）。",
+  "source": "Claude 2026-10-29，按 L'atelier A2 课本「Tableau des contenus」（印刷 p.6–11，Grammaire 与 Conjugaison 两栏）整理。只列语法和变位；第 0 单元是复习单元，目录写作 Révisions。verbs 只放变位引擎已支持的动词（nettoyer、se battre、s'asseoir 已于 10-29 补进引擎）。drillTenses 是本单元练习集里变位题用的时态（按目录的变位栏，例如只练过去分词的单元只出复合过去时）；流利度仍按 tensesByUnit 的已学时态。points 是对应的 Benjour 语法题库语法点（题库里 A2 等级的才会出）。",
   "book": "latelier-a2",
   "units": {
     "0": { "title": "Nouveau départ", "grammar": ["révision : le passé récent", "révision : le futur proche", "révision : les pronoms interrogatifs où, qui, quoi, comment, quand, pourquoi", "révision : le pronom on"], "verbs": ["voyager"], "drillTenses": ["présent", "passé composé", "futur proche", "passé récent"], "points": ["present-irreguliers"] },

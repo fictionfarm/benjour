@@ -1,4 +1,4 @@
-// French conjugation for the verbs Parcours teaches.
+// French conjugation for the verbs Benjour teaches.
 //
 // Every form is generated from a small number of conjugation models (regular
 // -er with its spelling classes, -ir like finir, and one table per irregular

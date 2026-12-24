@@ -94,7 +94,7 @@ describe.runIf(process.platform === 'darwin')('书库 in the learning-record bac
 
     const fresh = setup() // a new Mac: no learn folder, no 书库 yet
     const restore = restorer(fresh)
-    const preview = await restore.prepare(Readable.from([readFileSync(path)]), { fileName: 'Parcours 学习记录 2026-12-04 0900.zip' })
+    const preview = await restore.prepare(Readable.from([readFileSync(path)]), { fileName: 'Benjour 学习记录 2026-12-04 0900.zip' })
     expect(preview.current).toBeNull()
     expect(preview.counts).toMatchObject({ attempts: 7, books: 2 })
     const result = await restore.confirm(preview.id)
@@ -115,7 +115,7 @@ describe.runIf(process.platform === 'darwin')('书库 in the learning-record bac
     book(paths.books, 2, 'Livre actuel')
     mkdirSync(join(paths.books, '.trash', ID(3)), { recursive: true }); writeFileSync(join(paths.books, '.trash', ID(3), 'book.json'), '{}')
     const restore = restorer(paths)
-    const preview = await restore.prepare(Readable.from([readFileSync(path)]), { fileName: 'Parcours 学习记录 2026-11-20 0930.zip' })
+    const preview = await restore.prepare(Readable.from([readFileSync(path)]), { fileName: 'Benjour 学习记录 2026-11-20 0930.zip' })
     expect(preview.counts).toMatchObject({ attempts: 5, books: 1 })
     expect(preview.current).toMatchObject({ attempts: 2, books: 1 })
     const result = await restore.confirm(preview.id)

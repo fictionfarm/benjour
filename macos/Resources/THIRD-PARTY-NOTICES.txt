@@ -1,10 +1,10 @@
-Parcours third-party notices
+Benjour third-party notices
 =============================
 
 Node.js
 -------
 
-Parcours embeds an unmodified Node.js executable as a local runtime helper.
+Benjour embeds an unmodified Node.js executable as a local runtime helper.
 
 Copyright Node.js contributors. All rights reserved.
 
@@ -36,7 +36,7 @@ shipped by transcribe-cpp, ggml, Koffi, React, the Anthropic TypeScript
 SDK, the IBM Plex fonts, Newsreader, and their transitive dependencies.
 
 Whisper model files and FFmpeg are not bundled in this application package.
-On macOS, Parcours uses the operating system's Audio File Convert utility
+On macOS, Benjour uses the operating system's Audio File Convert utility
 instead of FFmpeg. Model licenses remain separate from this notice.
 
 French speech (0.8.0): Qwen3-TTS 1.7B Base, Qwen Team, Apache 2.0; MLX model conversion by mlx-community. The fixed reference voice is synthetic, designed with Qwen3-TTS VoiceDesign, and does not identify a real person. Full model attribution and asset hashes: RuntimeApp/models/tts/qwen3-tts-1.7b-fr/ATTRIBUTION.md and parcours-voice.json.

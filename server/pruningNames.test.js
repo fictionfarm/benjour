@@ -33,10 +33,17 @@ it('resolves chunks, grammar/source/question number and material titles, with an
 it('gives each free source group its own name in the source stats (QA 24 saw three rows called 自编题库)', () => {
   const groups = ['grammar-bank', 'original', 'literature', 'writing-corrections'].map((id) => ({ kind: 'free', id }))
   const overview = { decisions: [], latest: { candidates: [], sources: groups.map((source) => ({ source })) } }
-  const names = pruningDisplayNames(overview, { records: { attempts: [{ sourceRef: { kind: 'free', id: 'grammar-bank', label: 'Parcours 语法题库' } }] } })
+  const names = pruningDisplayNames(overview, { records: { attempts: [{ sourceRef: { kind: 'free', id: 'grammar-bank', label: 'Benjour 语法题库' } }] } })
   const shown = groups.map((source) => utilitySourceName(source, names.sources))
-  expect(shown).toEqual(['Parcours 语法题库 · 已排进单元', 'Parcours 语法题库 · 自编句子 · 未排进单元', 'Parcours 语法题库 · 文学原句 · 未排进单元', '习作改错句'])
+  expect(shown).toEqual(['Benjour 语法题库 · 已排进单元', 'Benjour 语法题库 · 自编句子 · 未排进单元', 'Benjour 语法题库 · 文学原句 · 未排进单元', '习作改错句'])
   expect(new Set(shown).size).toBe(groups.length)
+})
+
+it('names the grammar bank Benjour for attempts recorded before the rename', () => {
+  const object = { kind: 'grammar', id: 'invented-question-3' }
+  const names = pruningDisplayNames({ decisions: [{ object }] }, { items: [{ id: object.id, grammarTopic: 'negation' }],
+    records: { attempts: [{ sourceRef: { kind: 'free', id: 'grammar-bank', label: 'Parcours 语法题库' } }] } })
+  expect(materialName(object, names.objects)).toBe('否定 · Benjour 语法题库 · 第 3 题')
 })
 
 it('uses actual book exercise numbers and mapped unit names without hashed IDs or question text', () => {

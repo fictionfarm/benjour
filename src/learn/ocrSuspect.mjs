@@ -9,7 +9,7 @@ import { CONNECTEUR_CHUNKS } from './connecteurChunks.mjs'
 /**
  * A conservative check for OCR damage in printed exercise books. It flags a word only on a pattern that
  * normal French does not produce, so it misses many errors (e.g. a word read as another real word) rather
- * than holding back sound sentences. The known-word list comes from Parcours' own authored content.
+ * than holding back sound sentences. The known-word list comes from Benjour's own authored content.
  */
 const strip = (word) => word.normalize('NFD').replace(/\p{M}/gu, '')
 const WORD = /[\p{L}\p{N}]+(?:[-][\p{L}\p{N}]+)*/gu

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 每个 Parcours 副本固定使用的本机端口：页面和功能服务（Node，FeatureServer）都在这一个端口上。
+/// 每个 Benjour 副本固定使用的本机端口：页面和功能服务（Node，FeatureServer）都在这一个端口上。
 ///
 /// 页面 origin 是 `http://127.0.0.1:<端口>`，WebKit 的本机存储按 origin 存放，
 /// 所以同一个副本每次都必须用同一个端口；端口被占用时报错让用户重试，而不是改用下一个端口。

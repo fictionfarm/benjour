@@ -26,11 +26,11 @@ function trackKey(collection, trackNumber) {
  * `directory` is the learn folder (learnStore.directory). `transcribe(collection, track, modelId)`
  * is the local Whisper call; `preferredModel()` names the installed model to use when none is given.
  */
-const NEWER = '这里的转写记录是新版 Parcours 写的，这个版本不改动它。请更新 App 后再转写。'
+const NEWER = '这里的转写记录是新版 Benjour 写的，这个版本不改动它。请更新 App 后再转写。'
 
 export function createEditoTranscriptStore({ directory, transcribe = transcribeEditoAudio, preferredModel = () => preferredInstalledModelId() }) {
   const path = () => join(directory(), EDITO_TRANSCRIPTS_FILE)
-  // Written by a newer Parcours: read what can be read, never written over (nor taken for damaged).
+  // Written by a newer Benjour: read what can be read, never written over (nor taken for damaged).
   const newer = (value) => Number.isInteger(value?.schemaVersion) && value.schemaVersion > 1
   // Not the expected shape counts as damaged too: kept beside itself before a transcription writes over it.
   const readAll = async (options) => readJsonTolerant(path(), { schemaVersion: 1, tracks: {} },

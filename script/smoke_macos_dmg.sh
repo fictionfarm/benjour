@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DMG_PATH="${1:?usage: smoke_macos_dmg.sh <Parcours.dmg>}"
+DMG_PATH="${1:?usage: smoke_macos_dmg.sh <Benjour.dmg>}"
 
 fail() {
   echo "macOS DMG smoke test failed: $*" >&2
@@ -39,8 +39,8 @@ mkdir -p "$MOUNT_POINT"
   >/dev/null
 MOUNTED=1
 
-MOUNTED_APP="$MOUNT_POINT/Parcours.app"
-[[ -d "$MOUNTED_APP" ]] || fail "mounted image does not contain Parcours.app"
+MOUNTED_APP="$MOUNT_POINT/Benjour.app"
+[[ -d "$MOUNTED_APP" ]] || fail "mounted image does not contain Benjour.app"
 [[ -L "$MOUNT_POINT/Applications" ]] || fail "mounted image is missing the Applications shortcut"
 [[ "$(/usr/bin/readlink "$MOUNT_POINT/Applications")" == "/Applications" ]] \
   || fail "Applications shortcut does not target /Applications"

@@ -7,7 +7,7 @@ enum LoopbackPortError: LocalizedError, Equatable {
   var errorDescription: String? {
     switch self {
     case .occupied(let port):
-      "端口 \(port) 被占用，可能另一个 Parcours 正在运行。退出它后点重试。"
+      "端口 \(port) 被占用，可能另一个 Benjour 正在运行。退出它后点重试。"
     }
   }
 }

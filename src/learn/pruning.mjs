@@ -36,7 +36,7 @@ export function utilitySourceName(source, names) {
   const name = { textbook: '教材', book: '练习书', exam: '考试样题', literature: '文学', magazine: '杂志', rfi: 'RFI', acfle: 'ac-fle', connecteur: '连接词语块', free: '自编题库', unknown: '来源未记录' }[source?.kind] ?? '学习内容'
   const id = source?.id ?? source?.bookId ?? source?.group
   if (names) return `${names[JSON.stringify([source?.kind, id ?? 'unknown'])] ?? name}${source?.unit !== undefined ? ` · 单元 ${source.unit}` : ''}`
-  return `${name}${id ? ` · ${id === 'grammar-bank' ? 'Parcours 语法' : /^latelier-/u.test(id) ? `L’atelier ${id.slice(9).toUpperCase()}` : id}` : ''}${source?.unit ? ` · 单元 ${source.unit}` : ''}`
+  return `${name}${id ? ` · ${id === 'grammar-bank' ? 'Benjour 语法' : /^latelier-/u.test(id) ? `L’atelier ${id.slice(9).toUpperCase()}` : id}` : ''}${source?.unit ? ` · 单元 ${source.unit}` : ''}`
 }
 
 /** Filter a saved selection in memory as well as new plans. Undo restores its original IDs. */

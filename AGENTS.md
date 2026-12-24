@@ -1,4 +1,4 @@
-# Parcours 项目协作规则
+# Benjour 项目协作规则
 
 本文件适用于本仓库，只写本项目特有的事实和边界；通用的协作方式（范围、确认、验证、汇报）以运行环境已加载的全局协作偏好为准。
 
@@ -12,7 +12,7 @@
 
 ## 项目事实与按需参考
 
-- Parcours 是本地优先的法语学习应用，交付形态是 macOS App；Vite 页面用于开发和自动化测试，不是独立 Web 产品。从源码运行、检查命令和数据位置见 [开发说明](docs/development.md)。
+- Benjour 是本地优先的法语学习应用，交付形态是 macOS App；Vite 页面用于开发和自动化测试，不是独立 Web 产品。产品名是 Benjour（用户 2026-12-24 定）：App 包名、显示名、安装包、界面文字和文档都用它。Parcours 是代码里的旧名，只留在内部标识上（bundle id `com.xiu.parcours`、包内的可执行文件和 Helper、Swift 模块、数据目录 `Application Support/Parcours`、钥匙串项名、`PARCOURS_*` 环境变量、存储键），不随产品名改：改它们会动到真实学习记录、已存的密钥或系统权限。从源码运行、检查命令和数据位置见 [开发说明](docs/development.md)。
 - 代码分四处：`src/v3`（页面）、`src/learn`（页面和服务端共用的逻辑）、`server`（本机 Node 服务）、`macos`（SwiftUI + WKWebView 外壳）；设计依据见 [学习系统设计稿](docs/learning-system-v3.md)。学习记录以文件保存在 Application Support/Parcours/learn：只有 Mac 应用写真实目录，开发、预览和测试都用临时目录。更早那一版应用的代码已全部删除（2026-12-24，最后出现在提交 c87a0ba）；它留在本机的数据（WebKit 里的 IndexedDB、Application Support/Parcours/sync-state.json）现在的应用不读也不写，去留由用户决定。涉及持久化、备份或重置时，保留导出落盘、确认及失败保护。私有教材和音频按用户 2026-12-03 的决定进入自用版安装包（只读），只进单独的私有内容库仓库；不进可对外分发的安装包。本项目的代码仓库自 2026-12-10 起公开（用户定）：私有教材、书籍、杂志原文和音频一律不进本仓库，测试夹具用自编句子和虚构的片名、人名，不摘录原文。凭据一律不进仓库、安装包、日志或交付物。
 - 界面按 2026-12-06 的重设计实现（以 Neon 样机为基础，样式在 `src/v3/ui/v8.css` 及各页的 v8 样式文件）；还没清掉的旧样式见 [旧样式遗留清单](docs/redesign-1206-css-leftovers.md)。不做游戏窗口（用户 2026-11-05 定）。
 - Antigravity 的 Neon 出设计稿并做第二审核，只读代码、文档和演示内容，不读内容库和私有材料（用户 2026-12-06 定）。

@@ -13,7 +13,7 @@ struct RootView: View {
 
       switch model.serverState {
       case .idle, .starting:
-        ProgressView("正在打开 Parcours…")
+        ProgressView("正在打开 Benjour…")
           .controlSize(.small)
       case .failed(let message):
         VStack(spacing: 14) {

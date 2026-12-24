@@ -40,7 +40,7 @@ fi
 if [[ "${PARCOURS_VERIFY_EXISTING_APP:-0}" == "1" ]]; then
   MODE="${PARCOURS_SIGNING_MODE:-adhoc}"
   AUDIENCE="${PARCOURS_PACKAGE_AUDIENCE:-}"
-  "$ROOT_DIR/script/verify_macos_bundle.sh" "$ROOT_DIR/build/Parcours.app" "$MODE" "$AUDIENCE"
+  "$ROOT_DIR/script/verify_macos_bundle.sh" "$ROOT_DIR/build/Benjour.app" "$MODE" "$AUDIENCE"
 fi
 
 echo "macOS packaging static checks passed."

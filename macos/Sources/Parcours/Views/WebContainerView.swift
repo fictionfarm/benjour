@@ -152,7 +152,7 @@ struct WebContainerView: NSViewRepresentable {
       completionHandler: @escaping () -> Void
     ) {
       let alert = NSAlert()
-      alert.messageText = "Parcours"
+      alert.messageText = "Benjour"
       alert.informativeText = message
       alert.addButton(withTitle: "好")
       present(alert, for: webView) { _ in completionHandler() }

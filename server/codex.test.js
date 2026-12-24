@@ -247,7 +247,7 @@ test('friendlyCodexError turns the usage-limit message into Chinese with the tim
     .toBe('Codex 的使用额度已经用完，10 月 22 日 16:52 之后恢复。')
   expect(friendlyCodexError(new Error('You’ve hit your usage limit.'))).toBe('Codex 的使用额度已经用完，额度恢复后才能翻译、纠错和追问。')
   expect(friendlyCodexError(new Error('其他错误'))).toBe('其他错误')
-  // Real 11-05 sampling: shown as-is in English before; Parcours never switches model.
+  // Real 11-05 sampling: shown as-is in English before; Benjour never switches model.
   expect(friendlyCodexError(new Error('Selected model is at capacity. Please try a different model.'))).toBe('Codex 这会儿太忙（gpt-6-astra 满载），请过几分钟再试。')
 })
 

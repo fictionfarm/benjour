@@ -34,6 +34,6 @@ struct WebLoadErrorMessageTests {
   func timeoutMessageMatchesTheHealthCheck() {
     // 0.12 + 40 × (0.6 + 0.25) = 34.12 s, rounded up.
     #expect(FeatureServer.HealthCheck.maximumWaitSeconds == 35)
-    #expect(FeatureServerError.timedOut.errorDescription == "Parcours 的本机服务没有在 35 秒内启动。")
+    #expect(FeatureServerError.timedOut.errorDescription == "Benjour 的本机服务没有在 35 秒内启动。")
   }
 }

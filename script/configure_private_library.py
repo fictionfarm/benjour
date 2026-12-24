@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Populate Parcours' private library from the user's existing local copies."""
+"""Populate Benjour's private library from the user's existing local copies."""
 
 from __future__ import annotations
 

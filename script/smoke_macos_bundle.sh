@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SOURCE_APP="${1:-$ROOT_DIR/build/Parcours.app}"
+SOURCE_APP="${1:-$ROOT_DIR/build/Benjour.app}"
 TIMEOUT_SECONDS="${PARCOURS_SMOKE_TIMEOUT:-20}"
 
 fail() {
@@ -20,7 +20,7 @@ TEMP_BASE="${TMPDIR:-/tmp}"
 TEMP_BASE="${TEMP_BASE%/}"
 SMOKE_ROOT="$(/usr/bin/mktemp -d "$TEMP_BASE/parcours-bundle-smoke.XXXXXX")"
 SMOKE_ROOT="$(/bin/realpath "$SMOKE_ROOT")"
-COPIED_APP="$SMOKE_ROOT/Parcours.app"
+COPIED_APP="$SMOKE_ROOT/Benjour.app"
 HOME_DIR="$SMOKE_ROOT/home"
 DATA_DIR="$SMOKE_ROOT/data"
 TEMP_DIR="$SMOKE_ROOT/tmp"

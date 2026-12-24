@@ -31,7 +31,7 @@ make_library() {
 }
 
 new_app() {
-  local app="$WORK/$1/Parcours.app/Contents/Resources"
+  local app="$WORK/$1/Benjour.app/Contents/Resources"
   mkdir -p "$app"
   printf '%s' "$app"
 }

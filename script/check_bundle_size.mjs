@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const assetsDir = fileURLToPath(new URL('../dist/assets/', import.meta.url))
-// Parcours loads its pages from this Mac's own server, so download size is not the concern; this line only
+// Benjour loads its pages from this Mac's own server, so download size is not the concern; this line only
 // stops the chunks from growing further. The main chunk is about 1300 KiB (0.9.0–0.9.1).
 const limit = 1536 * 1024
 const oversized = readdirSync(assetsDir)

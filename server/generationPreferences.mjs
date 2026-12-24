@@ -1,6 +1,6 @@
 import { validateCodexEffort } from './codexPreferences.mjs'
 // Who drafts questions and redoes explanations. The learner chooses in 设置 › AI 服务;
-// Parcours never switches service on its own (a Codex failure does not fall back to DeepSeek).
+// Benjour never switches service on its own (a Codex failure does not fall back to DeepSeek).
 export const GENERATION_SERVICES = ['codex', 'deepseek', 'claude', 'openai', 'gemini']
 /** 用户 11-27 定：Codex 已退订，还没存过服务选择的档案（新档案）用 DeepSeek。存过的选择不动，Codex 仍可选。 */
 export const DEFAULT_GENERATION_SERVICE = 'deepseek'

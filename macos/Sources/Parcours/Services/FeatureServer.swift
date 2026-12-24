@@ -8,13 +8,13 @@ enum FeatureServerError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .missingRuntime(let path):
-      "Parcours 的本机服务缺少文件：\(path)"
+      "Benjour 的本机服务缺少文件：\(path)"
     case .exited(let diagnostic):
       diagnostic.isEmpty
-        ? "Parcours 的本机服务意外退出。"
-        : "Parcours 的本机服务意外退出：\(diagnostic)"
+        ? "Benjour 的本机服务意外退出。"
+        : "Benjour 的本机服务意外退出：\(diagnostic)"
     case .timedOut:
-      "Parcours 的本机服务没有在 \(FeatureServer.HealthCheck.maximumWaitSeconds) 秒内启动。"
+      "Benjour 的本机服务没有在 \(FeatureServer.HealthCheck.maximumWaitSeconds) 秒内启动。"
     }
   }
 }

@@ -26,7 +26,7 @@ export async function bankOutputRoot(to, inputs = []) {
   if (parts.includes('private-data')) throw new Error('private-data 只读')
   const profile = /\/Library\/Application Support\/Parcours(?:\/|$)/u.exec(root)
   if (profile
-    && !root.slice(0, profile.index).split(sep).some((p) => /^Parcours-Trial(?:-|$)/u.test(p))) throw new Error('真实 Parcours 档案只读')
+    && !root.slice(0, profile.index).split(sep).some((p) => /^Parcours-Trial(?:-|$)/u.test(p))) throw new Error('真实 Benjour 档案只读')
   for (let folder = root;; folder = dirname(folder)) {
     const exists = await stat(join(folder, '.git')).then(() => true).catch((e) => { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return false; throw e })
     if (exists) throw new Error('题库不能写进仓库（包括 tmp）')

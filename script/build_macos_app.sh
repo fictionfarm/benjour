@@ -32,9 +32,14 @@ if [[ "$SIGNING_MODE" == "adhoc" && "$PACKAGE_AUDIENCE" == "distribution" ]]; th
 fi
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# People see « Benjour »: the bundle's file name, its display name, the disk image. The code name Parcours
+# stays inside the bundle, where a rename buys nothing and can lose something: the executable (the scripts
+# find a running app with `pgrep -x Parcours`, an older install included), the helpers, and the bundle
+# identifier (the fixed port, the WebKit storage and the macOS permissions all go by it).
+PRODUCT_NAME="Benjour"
 APP_NAME="Parcours"
 BUNDLE_ID="com.xiu.parcours"
-DISPLAY_NAME="Parcours"
+DISPLAY_NAME="$PRODUCT_NAME"
 # Self-use build with the private content library inside (docs/macos-distribution.md, 自用版内封).
 # The library holds copyrighted material for the owner's own use: only an ad-hoc local-test build
 # may carry it, never a friend-test or distribution build.
@@ -48,11 +53,11 @@ if [[ -n "$CONTENT_LIBRARY" ]]; then
     echo "PARCOURS_CONTENT_LIBRARY must be a content library folder with manifest.json: $CONTENT_LIBRARY" >&2
     exit 1
   fi
-  DISPLAY_NAME="Parcours 自用版·不可分发"
+  DISPLAY_NAME="$PRODUCT_NAME 自用版·不可分发"
 fi
 MIN_SYSTEM_VERSION="14.0"
 ARCHITECTURE="$(uname -m)"
-APP_BUNDLE="$ROOT_DIR/build/$APP_NAME.app"
+APP_BUNDLE="$ROOT_DIR/build/$PRODUCT_NAME.app"
 APP_CONTENTS="$APP_BUNDLE/Contents"
 APP_MACOS="$APP_CONTENTS/MacOS"
 APP_HELPERS="$APP_CONTENTS/Helpers"
@@ -90,7 +95,7 @@ fi
 NODE_VERSION="$("$NODE_RUNTIME_INPUT" -p 'process.versions.node')"
 NODE_MAJOR="${NODE_VERSION%%.*}"
 if [[ "$NODE_MAJOR" != "$REQUIRED_NODE_MAJOR" ]]; then
-  echo "Parcours packages Node.js major $REQUIRED_NODE_MAJOR; found $NODE_VERSION at $NODE_RUNTIME_INPUT." >&2
+  echo "Benjour packages Node.js major $REQUIRED_NODE_MAJOR; found $NODE_VERSION at $NODE_RUNTIME_INPUT." >&2
   echo "Set PARCOURS_NODE_RUNTIME to a Node.js $REQUIRED_NODE_MAJOR executable." >&2
   exit 1
 fi
@@ -326,11 +331,11 @@ cat >"$INFO_PLIST" <<PLIST
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>口语练习时，Parcours 在这台 Mac 上录下你的声音并在本机转写。录音不会上传，30 天后自动删除。</string>
+  <string>口语练习时，Benjour 在这台 Mac 上录下你的声音并在本机转写。录音不会上传，30 天后自动删除。</string>
   <key>NSDownloadsFolderUsageDescription</key>
-  <string>仅当你明确选择下载文件夹中的 Édito 资料时，Parcours 才会只读访问它们，用于私人学习、播放和本地转录。</string>
+  <string>仅当你明确选择下载文件夹中的 Édito 资料时，Benjour 才会只读访问它们，用于私人学习、播放和本地转录。</string>
   <key>NSFileProviderDomainUsageDescription</key>
-  <string>Parcours 需要读取你存放在 iCloud 中的法语教材和原刊，用于本机阅读、核对来源及学习。</string>
+  <string>Benjour 需要读取你存放在 iCloud 中的法语教材和原刊，用于本机阅读、核对来源及学习。</string>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
 </dict>
@@ -342,24 +347,24 @@ PLIST
 
 if [[ "$PACKAGE_AUDIENCE" == "local-test" && -n "$CONTENT_LIBRARY" ]]; then
   printf '%s\n' \
-    'Parcours 自用版·不可分发' \
+    'Benjour 自用版·不可分发' \
     '' \
     '这个 App 内含私人版权内容（教材、考试、杂志、音频和个人资料），只供本人在自己的 Mac 上使用。' \
     '不得发给任何人，也不得上传到公开位置。' \
     '' \
-    'This Parcours build uses an ad-hoc development signature and carries private, copyrighted content.' \
+    'This Benjour build uses an ad-hoc development signature and carries private, copyrighted content.' \
     'It is not notarized and must not be sent to other users.' \
     >"$APP_RESOURCES/NOT-FOR-DISTRIBUTION.txt"
 elif [[ "$PACKAGE_AUDIENCE" == "local-test" ]]; then
   printf '%s\n' \
-    'This Parcours build uses an ad-hoc development signature.' \
+    'This Benjour build uses an ad-hoc development signature.' \
     'It is not notarized and must not be sent to other users.' \
     >"$APP_RESOURCES/NOT-FOR-DISTRIBUTION.txt"
 elif [[ "$PACKAGE_AUDIENCE" == "friend-test" ]]; then
   printf '%s\n' \
-    'Parcours friend test build — ad-hoc signed and not notarized.' \
+    'Benjour friend test build — ad-hoc signed and not notarized.' \
     'Requires macOS 14 or later on Apple Silicon.' \
-    'Install by dragging Parcours.app to Applications, then Control-click Parcours and choose Open.' \
+    'Install by dragging Benjour.app to Applications, then Control-click Benjour and choose Open.' \
     'Do not disable Gatekeeper. This is not a notarized public release.' \
     >"$APP_RESOURCES/FRIEND-TEST-UNNOTARIZED.txt"
 fi
