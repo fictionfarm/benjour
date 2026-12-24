@@ -17,14 +17,12 @@ describe('the Keychain under the test runner', () => {
   beforeEach(() => { calls.length = 0; saved = process.env.DEEPSEEK_API_KEY; delete process.env.DEEPSEEK_API_KEY })
   afterEach(() => { if (saved === undefined) delete process.env.DEEPSEEK_API_KEY; else process.env.DEEPSEEK_API_KEY = saved })
 
-  it('is not read for DeepSeek, 划词翻译, Google Drive or a profile item', async () => {
+  it('is not read for DeepSeek, 划词翻译 or a profile item', async () => {
     const { getDeepSeekCredential } = await import('./deepseek.mjs')
     const { getReadingCredential } = await import('./readingProvider.mjs')
-    const { keychainTokenStore } = await import('./googleDrive.mjs')
     const { runSecurity } = await import('./profileKeychain.mjs')
     expect(await getDeepSeekCredential()).toBeNull()
     expect(await getReadingCredential()).toBeNull()
-    await keychainTokenStore('/tmp/parcours-keychain-test').read().catch(() => undefined)
     expect(await runSecurity(['find-generic-password', '-s', 'x', '-w'])).toEqual({ code: 1, stdout: '' })
     expect(calls).toEqual([])
   })

@@ -6,7 +6,7 @@
  * the seen mark is written synchronously when the guide finishes. Nothing is left to save, so it
  * reports saved.
  */
-export type QuitSaveResult = { status: 'saved' } | { status: 'failed'; stage: 'draft' | 'mirror' }
+export type QuitSaveResult = { status: 'saved' } | { status: 'failed'; stage: 'draft' }
 type PrepareToQuit = () => Promise<QuitSaveResult>
 
 declare global {

@@ -5,29 +5,14 @@
 // (noSymlinks, as the exam and task stores already did): the write fails, nothing is changed.
 // macOS's own /var and /tmp aliases are allowed (see textbooks/paths.mjs).
 import { createHash, randomUUID } from 'node:crypto'
-import { lstatSync, realpathSync } from 'node:fs'
 import { appendFile, lstat, mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises'
-import { basename, dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { noSymlinks } from './textbooks/paths.mjs'
 
 /** Throws (`code: 'ESYMLINK'`) when any part of `path` that exists is a link. A missing tail is fine. */
 export async function refuseLinks(path) {
   try { await noSymlinks(path, { missing: true }) } catch (error) {
     if (error?.code) throw error
-    throw Object.assign(new Error('学习数据的文件夹里有符号链接，为了不写到别的档案里，这次没有保存。'), { code: 'ESYMLINK', statusCode: 500 })
-  }
-}
-
-/** refuseLinks for synchronous writers (googleDrive.mjs). Same rule: macOS's /var and /tmp aliases only. */
-export function refuseLinksSync(path) {
-  let current = sep
-  for (const part of resolve(path).split(sep).filter(Boolean)) {
-    current = resolve(current, part)
-    let info
-    try { info = lstatSync(current) } catch (error) { if (error.code === 'ENOENT') return; throw error }
-    if (!info.isSymbolicLink()) continue
-    const alias = { '/var': '/private/var', '/tmp': '/private/tmp' }[current]
-    if (alias && realpathSync(current) === alias) continue
     throw Object.assign(new Error('学习数据的文件夹里有符号链接，为了不写到别的档案里，这次没有保存。'), { code: 'ESYMLINK', statusCode: 500 })
   }
 }

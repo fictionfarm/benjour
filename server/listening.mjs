@@ -1,7 +1,6 @@
 import { XMLParser } from 'fast-xml-parser'
 import { JSDOM } from 'jsdom'
 
-export const RFI_FEED_URL = 'https://francaisfacile.rfi.fr/fr/podcasts/journal-en-fran%C3%A7ais-facile/podcast'
 const ALLOWED_HOST = 'francaisfacile.rfi.fr'
 const transcriptCache = new Map()
 
@@ -49,15 +48,6 @@ export function parseRfiFeed(xml) {
     audioUrl: pickEnclosure(item),
     source: 'RFI · Journal en français facile',
   })).filter((item) => item.title && item.pageUrl && item.audioUrl)
-}
-
-export async function fetchRfiFeed() {
-  const response = await fetch(RFI_FEED_URL, {
-    headers: { 'User-Agent': 'Parcours/0.2 (+local learning app)' },
-    signal: AbortSignal.timeout(20_000),
-  })
-  if (!response.ok) throw new Error(`RFI 节目列表读取失败（${response.status}）。`)
-  return parseRfiFeed(await response.text())
 }
 
 export function extractRfiTranscript(html, pageUrl, { minimumCharacters = 80 } = {}) {

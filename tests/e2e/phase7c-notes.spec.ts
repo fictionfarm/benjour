@@ -7,7 +7,7 @@ import { qa16Exam } from '../fixtures/qa16-exam'
 import { mockMainline } from './support/mainline'
 import type { Exam, ExamResult, SectionCode } from '../../src/v3/exams/types'
 
-test.skip(process.env.PARCOURS_NOTES_FIXTURE !== '1', '使用自编讲解专用构建 playwright.notes.config.ts。')
+test.skip(process.env.PARCOURS_NOTES_FIXTURE !== '1', '用 pnpm test:e2e:fixtures 运行（自编讲解构建）')
 
 function wave() {
   const samples = 8000 * 10, buffer = Buffer.alloc(44 + samples * 2)

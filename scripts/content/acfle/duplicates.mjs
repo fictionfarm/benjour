@@ -2,10 +2,10 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizeAnswer } from '../../../server/acfle/grade.mjs'
 import { verifiedAcfle } from '../../../server/acfle/verification.mjs'
-import { promptSimilarity } from '../../../server/exercisePromptSimilarity.mjs'
 import { acfleSegments } from '../../../src/learn/acfle.mjs'
 import { BOOK_IDS } from '../../../server/books/schema.mjs'
 import { readCorpus, readJson, privateOutput, writeNewDirectory } from './check-data.mjs'
+import { promptSimilarity } from './promptSimilarity.mjs'
 
 export const normalizedPrompt = (text) => normalizeAnswer(text.replace(/^\s*\d+[.)]\s*/gmu, '')
   .replace(/\{\{\d+\}\}|_{2,}|\.{3,}|…/gu, ' ___ ')).replace(/\s+/gu, ' ').trim()

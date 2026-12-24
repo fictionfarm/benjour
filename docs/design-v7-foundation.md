@@ -1,6 +1,6 @@
 # UI v7 视觉底座
 
-2026-11-10。变量定义在 [foundation.css](../src/v3/ui/foundation.css)，颜色仍在 `src/v3/shell/shell.css`。产品逻辑见 [product-v7-design.md](tasks/product-v7-design.md)，分轮计划见 [ui-v7-full-redesign.md](tasks/ui-v7-full-redesign.md)。
+2026-11-10。变量定义在 [foundation.css](../src/v3/ui/foundation.css)，颜色仍在 `src/v3/shell/shell.css`。
 
 新写和重做的页面只用这里的值。旧页面在轮到它那一轮时迁移，之前不动。
 

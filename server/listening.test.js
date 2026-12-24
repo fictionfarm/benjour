@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extractRfiDetails, extractRfiTranscript, fetchRfiFeed, fetchRfiTranscript, parseRfiFeed } from './listening.mjs'
+import { extractRfiDetails, extractRfiTranscript, fetchRfiTranscript, parseRfiFeed } from './listening.mjs'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -35,14 +35,6 @@ describe('RFI listening source', () => {
     expect(transcript).toContain('Tom & Zerya vont au marché !')
     expect(transcript).toContain('3 & 4 euros, et R&D reste')
     expect(transcript).not.toMatch(/&(?:nbsp|#\d+);/u)
-  })
-
-  it('fetches the official feed and rejects an upstream error', async () => {
-    const xml = `<?xml version="1.0"?><rss><channel><item><guid>episode-network</guid><title>Journal réseau</title><link>https://francaisfacile.rfi.fr/fr/podcasts/network</link><enclosure url="https://audio.audiomeans.fr/network.mp3" /></item></channel></rss>`
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(xml, { status: 200 })).mockResolvedValueOnce(new Response('', { status: 503 }))
-    vi.stubGlobal('fetch', fetchMock)
-    await expect(fetchRfiFeed()).resolves.toEqual([expect.objectContaining({ id: 'episode-network' })])
-    await expect(fetchRfiFeed()).rejects.toThrow('503')
   })
 
   it('allows only official transcript pages and caches a verified extraction', async () => {

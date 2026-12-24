@@ -184,7 +184,7 @@ for (const viewport of [{ width: 1040, height: 700 }, { width: 1440, height: 900
   })
 }
 test('v6 一层六个入口、页签归属与收起后的归属高亮', async ({ page }) => {
-  // Redesign 1206: no groups to fold; an entry's parts are the toolbar's 本区页签 (docs/redesign-1206-e2e-map.md).
+  // Redesign 1206: no groups to fold; an entry's parts are the toolbar's 本区页签.
   await page.goto('/#/')
   const nav = page.getByRole('navigation', { name: '主导航' })
   await expect(nav.getByRole('link')).toHaveCount(entries.length)
@@ -270,8 +270,8 @@ test('v6 只用键盘经过导航和任务', async ({ page }) => {
   await expect(page.getByRole('banner', { name: '学习工具栏' })).toContainText('变位速答')
 })
 test('v4 窄课本默认收起；真实夹具音频由顶栏播放且翻页不中断', async ({ page }) => {
-  // latelier-b1 and its invented.wav come from the phase 3 authored fixture (scripts/phase4/run-e2e.sh runs it so).
-  test.skip(!hasContentFixture('phase3'), '需要阶段 3 自编夹具')
+  // latelier-b1 and its invented.wav come from the authored textbook that playwright.textbook.config.ts puts on the shelf.
+  test.skip(!hasContentFixture('phase3'), '用 pnpm test:e2e:fixtures 运行（自编教材）')
   await page.setViewportSize({ width: 1040, height: 700 })
   await page.goto('/#/library/textbooks/latelier-b1/2')
   await expect(page.locator('.app3')).toHaveClass(/is-collapsed/)

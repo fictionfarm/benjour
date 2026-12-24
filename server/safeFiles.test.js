@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as fsPromises from 'node:fs/promises'
-import { appendFileSafe, appendLineSafe, damagedFiles, ensureDirectory, FolderBusyError, holdDamagedCopies, MAX_DAMAGED_COPIES, readJsonTolerant, refuseLinksSync, serialized, syncFile, writeFileAtomic } from './safeFiles.mjs'
+import { appendFileSafe, appendLineSafe, damagedFiles, ensureDirectory, FolderBusyError, holdDamagedCopies, MAX_DAMAGED_COPIES, readJsonTolerant, serialized, syncFile, writeFileAtomic } from './safeFiles.mjs'
 import { createWriteActivity } from './writeActivity.mjs'
 
 // Everything lives in a mkdtemp folder; the « other profile » is just another temporary folder.
@@ -24,7 +24,6 @@ describe('writing without following links', () => {
     await expect(writeFileAtomic(join(root, 'learn', 'settings.json'), '{}')).rejects.toMatchObject({ code: 'ESYMLINK' })
     await expect(appendFileSafe(join(root, 'learn', 'attempts.jsonl'), '{}\n')).rejects.toMatchObject({ code: 'ESYMLINK' })
     await expect(ensureDirectory(join(root, 'learn', 'cache'))).rejects.toMatchObject({ code: 'ESYMLINK' })
-    expect(() => refuseLinksSync(join(root, 'learn', 'token.json'))).toThrow('符号链接')
     expect(readdirSync(other)).toEqual([])
   })
 

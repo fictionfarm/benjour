@@ -2,7 +2,7 @@
 //
 // The installed app, the trial and any isolated copy each have their own data folder (their HOME differs;
 // the trial's is …/Parcours-Trial/home). Each keeps its key under its own account name, made from that
-// folder as googleDrive.mjs does for its token, so saving or removing a key in the trial never touches the
+// folder, so saving or removing a key in the trial never touches the
 // installed app's key. Keys saved before this (account « local-user », shared by every profile) still work:
 // reading tries this profile's item first and falls back to the shared one. Saving and removing only ever
 // act on this profile's item; the shared item is left to Keychain Access.

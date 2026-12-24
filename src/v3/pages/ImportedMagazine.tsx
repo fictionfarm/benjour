@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { frenchSpacing } from '@/lib/frenchSpacing'
+import { frenchSpacing } from '../reading/frenchSpacing'
 import { Link, useParams } from 'react-router-dom'
 import { ReadingTools } from '../reading/ReadingTools'
 import { ReadingChrome } from '../reading/ReadingChrome'
@@ -13,7 +13,7 @@ import { useHeadingAway, useNoteCount, useReaderSize } from '../reading/readerAs
 import { uploadedBooksApi, type ImportedArticleReading, type ImportedArticleSummary } from '../learn/uploadedBooks'
 import { ArticleSpreads } from './ArticleSpreads'
 import { catalogApi } from '../learn/catalog'
-import '@/features/seance/reader.css'
+import '../reading/reader.css'
 import './pages7.css'
 import './cahiers8.css'
 

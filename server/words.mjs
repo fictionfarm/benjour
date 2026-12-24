@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { ensureDirectory } from './safeFiles.mjs'
 import { join, resolve } from 'node:path'
 import { conservativeFrhelperEntry, EDITABLE_FIELDS, mergeWord, parseFrhelperCsv, validateWordInput, validateWordRecord, WordError } from '../src/learn/words.mjs'

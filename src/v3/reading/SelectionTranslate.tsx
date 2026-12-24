@@ -3,7 +3,7 @@ import { useContextMenuRegion, type ContextMenuItem } from '../ui/contextMenuReg
 import { useSpeech } from '../ui/useSpeech'
 import { speechChunks } from '../ui/speechCache'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { SelectionTranslation } from '@/lib/api'
+import type { SelectionTranslation } from './types'
 import { normalizeAnswer } from '@/learn/conjugation.mjs'
 import { isConjugatableVocabularyVerb } from '../words/presentation'
 import { normalizeLemma } from '@/learn/words.mjs'
@@ -15,7 +15,7 @@ import { collectExample, translateExample } from '../examples/actions'
 import type { ExampleStyle } from '@/learn/examples.mjs'
 import { FormAnalysis, FrhelperButton } from '../words/WordComponents'
 import { errorMessage, useFrhelper, useWords } from '../words/hooks'
-import '@/features/seance/selection-translate.css'
+import './selection-translate.css'
 
 // v3 owns the DeepSeek labels and selection lifecycle; the legacy component stays unchanged.
 

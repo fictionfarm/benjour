@@ -1,20 +1,19 @@
 import { materialWithdrawn } from '../src/learn/pruning.mjs'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { authorName, indexAuthor, looksLikeName } from './bylines.mjs'
 import { extractCahiersArticleLayout, renderCahiersPage } from './cahiers-layout.mjs'
 import { findIssueFile, issueSortKey, readerText, repairLostLigatures } from './cahiersIndex.mjs'
 import { existingBundledPath } from './contentLibrary.mjs'
-import { GOOGLE_DRIVE_MIRROR } from './googleDrive.mjs'
-import { streamFile } from './edito.mjs'
 
 const appSupport = join(homedir(), 'Library', 'Application Support', 'Parcours')
 export const PERSONAL_LIBRARY_ROOT = join(appSupport, 'library', 'Personal')
 export const CAHIERS_LIBRARY_ROOT = join(homedir(), 'Library', 'Mobile Documents', 'iCloud~com~apple~iBooks', 'Documents')
-// Issues arrive through Apple Books (iCloud) and through the Google Drive mirror; Apple Books wins for the same issue.
-export const CAHIERS_ROOTS = [CAHIERS_LIBRARY_ROOT, GOOGLE_DRIVE_MIRROR]
+// Issues arrive through Apple Books (iCloud). The folder Google Drive sync used to fill is still read (the sync
+// itself is gone); Apple Books wins for the same issue.
+export const CAHIERS_ROOTS = [CAHIERS_LIBRARY_ROOT, join(appSupport, 'library', 'Google Drive')]
 // The local (writable) reading index: refreshes write here, never into the bundled content library.
 export const CAHIERS_ARTICLES_PATH = join(appSupport, 'private-data', 'cahiers-articles.json')
 let archiveCache
@@ -40,41 +39,6 @@ export function personalLibraryRoots(env = process.env) {
   const bundled = existingBundledPath('personalNotes', env)
   return bundled ? [bundled, PERSONAL_LIBRARY_ROOT] : [PERSONAL_LIBRARY_ROOT]
 }
-
-function personalDocumentPath(file) {
-  for (const root of personalLibraryRoots()) {
-    const path = join(root, file)
-    if (existsSync(path)) return path
-  }
-  return undefined
-}
-
-const personalDocuments = [
-  {
-    id: 'drive-a1-notes', file: 'Notes sur le français A1.pdf', title: '我的 A1 法语笔记', type: 'course',
-    levels: ['diagnostic', 'A1', 'A2'], topics: ['发音', '基础语法', '课堂笔记'],
-    note: '已接入个人 A1 原始 PDF，可直接馆内阅读。',
-  },
-  {
-    id: 'drive-a2-notes', file: 'Notes sur le français A2.html', title: '我的 A2 法语笔记', type: 'course',
-    levels: ['A2', 'B1'], topics: ['词族', '代词', '时态', '课堂笔记'],
-    note: '已将个人 A2 笔记转换为本机可读版本，原 DOCX 仍完整保留。',
-  },
-  {
-    id: 'drive-reussir-delf-b2', file: 'Réussir le DELF B2.pdf', title: 'Réussir le DELF B2', type: 'exam',
-    levels: ['B2'], topics: ['DELF B2', '审题', '写作', '模拟'],
-    note: '已接入个人 DELF B2 备考原书，可直接馆内阅读。',
-  },
-]
-
-const monthNames = new Map([
-  [1, 'Janvier'], [2, 'Février'], [3, 'Mars'], [4, 'Avril'], [5, 'Mai'], [6, 'Juin'],
-  [7, 'Juillet–Août'], [8, 'Août'], [9, 'Septembre'], [10, 'Octobre'], [11, 'Novembre'], [12, 'Décembre'],
-])
-const monthNumbers = new Map([
-  ['janvier', 1], ['février', 2], ['mars', 3], ['avril', 4], ['mai', 5], ['juin', 6],
-  ['juillet', 7], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['décembre', 12],
-])
 
 function normalized(value) { return value.normalize('NFC') }
 
@@ -135,41 +99,8 @@ export function normalizeCahiersArticle(article) {
   }
 }
 
-function issueKey(fileName) {
-  const name = normalized(fileName).toLocaleLowerCase('fr')
-  const year = Number(name.match(/20\d{2}/)?.[0] ?? 0)
-  const numericMonth = Number(name.match(/20\d{2}[_ -](0[1-9]|1[0-2])/)?.[1] ?? 0)
-  const month = numericMonth || [...monthNumbers].find(([label]) => name.includes(label))?.[1] || 0
-  return year * 100 + month
-}
-
-function issueTitle(fileName) {
-  const key = issueKey(fileName)
-  const year = Math.floor(key / 100)
-  const month = key % 100
-  return `Cahiers du cinéma · ${monthNames.get(month) ?? String(month).padStart(2, '0')} ${year}`
-}
-
 function cahiersId(fileName) {
   return `cahiers-${createHash('sha1').update(normalized(fileName)).digest('hex').slice(0, 12)}`
-}
-
-function discoverCahiers() {
-  if (!existsSync(CAHIERS_LIBRARY_ROOT)) return []
-  return readdirSync(CAHIERS_LIBRARY_ROOT, { withFileTypes: true }).flatMap((entry) => {
-    const name = normalized(entry.name)
-    if (!entry.isFile() || !name.toLocaleLowerCase('fr').includes('cahiers') || extname(name).toLocaleLowerCase('fr') !== '.pdf') return []
-    const path = join(CAHIERS_LIBRARY_ROOT, entry.name)
-    return [{
-      id: cahiersId(entry.name),
-      title: issueTitle(entry.name),
-      period: issueTitle(entry.name).replace('Cahiers du cinéma · ', ''),
-      localPath: `/api/library/private/document?id=${encodeURIComponent(cahiersId(entry.name))}`,
-      bytes: statSync(path).size,
-      path,
-      sortKey: issueKey(entry.name),
-    }]
-  }).sort((left, right) => right.sortKey - left.sortKey)
 }
 
 export function indexedIssuePath(issue, roots = cahiersRoots()) {
@@ -177,78 +108,6 @@ export function indexedIssuePath(issue, roots = cahiersRoots()) {
   if (!fileName || basename(fileName) !== fileName || extname(fileName).toLocaleLowerCase('fr') !== '.pdf') return undefined
   if (cahiersId(fileName) !== issue?.id) return undefined
   return findIssueFile(roots, fileName) ?? join([roots].flat()[0], fileName)
-}
-
-function indexedCahiers() {
-  try {
-    return articleArchive().issues.flatMap((issue) => {
-      const path = indexedIssuePath(issue)
-      if (!path) return []
-      return [{
-        id: issue.id,
-        title: issue.title,
-        period: issue.title.replace('Cahiers du cinéma · ', ''),
-        localPath: `/api/library/private/document?id=${encodeURIComponent(issue.id)}`,
-        bytes: Number(issue.bytes) || 0,
-        path,
-        sortKey: issueKey(issue.fileName),
-      }]
-    })
-  } catch {
-    return discoverCahiers()
-  }
-}
-
-function personalResources() {
-  return personalDocuments.flatMap((document) => {
-    if (!personalDocumentPath(document.file)) return []
-    return [{
-      ...document,
-      source: 'Local', status: 'available',
-      license: '个人合法副本，只供本人使用；自用版 App 内置只读副本，不进可对外分发的安装包。',
-      tags: ['private-configured', 'user-provided', 'not-bundled'],
-      weekIds: document.id === 'drive-reussir-delf-b2' ? [61, 62, 63, 64] : Array.from({ length: 64 }, (_, index) => index + 1),
-      localPath: `/api/library/private/document?id=${encodeURIComponent(document.id)}`,
-      documentFormat: extname(document.file).toLocaleLowerCase('fr') === '.html' ? 'html' : 'pdf',
-    }]
-  })
-}
-
-export function buildPrivateLibraryCatalog() {
-  const magazines = indexedCahiers()
-  let readingCount = 0
-  try { readingCount = articleArchive().counts.articles } catch { /* Raw PDFs remain usable without the OCR index. */ }
-  const items = personalResources()
-  if (magazines.length) items.push({
-    id: 'drive-cahiers', title: '《Cahiers du cinéma》私人原刊', type: 'magazine',
-    levels: ['B1', 'B2'], topics: ['电影', '评论', '文化长读', '艺术写作'], source: 'Local', status: 'available',
-    license: '个人合法副本，只供本人使用；自用版 App 内置只读副本，不进可对外分发的安装包。',
-    tags: ['private-configured', 'user-provided', 'not-bundled'],
-    weekIds: [28, 35, 36, 49, 50, 55, 56, 59, 60, 62],
-    note: `已索引 ${magazines.length} 期原刊${readingCount ? `、${readingCount} 个连续精读单元` : ''}；最新为 ${magazines[0].period}。`,
-    localPath: 'parcours:cahiers-catalog',
-  })
-  return {
-    configured: items.length > 0,
-    items,
-    magazines: magazines.map(({ path: _path, sortKey: _sortKey, ...magazine }) => magazine),
-    counts: { personalDocuments: items.length - (magazines.length ? 1 : 0), magazines: magazines.length },
-  }
-}
-
-function resolvePrivateDocument(id) {
-  const personal = personalDocuments.find((document) => document.id === id)
-  if (personal) {
-    return personalDocumentPath(personal.file)
-  }
-  return indexedCahiers().find((issue) => issue.id === id)?.path
-}
-
-export function streamPrivateDocument(request, response, id) {
-  const path = resolvePrivateDocument(id)
-  if (!path) throw new Error('本机没有找到这份私人资料。')
-  const contentType = extname(path).toLocaleLowerCase('fr') === '.html' ? 'text/html; charset=utf-8' : 'application/pdf'
-  streamFile(request, response, path, contentType)
 }
 
 function validArchive(parsed) {
@@ -316,7 +175,6 @@ export function cahiersArchiveIssue(id) {
   const path = indexedIssuePath(issue)
   return { ...issue, path: path && existsSync(path) ? path : undefined }
 }
-
 
 export function cahiersIndex() {
   const archive = articleArchive()
@@ -550,46 +408,6 @@ async function repairedArticleTexts(id, texts) {
     repairedTexts.set(key, await repairLostLigatures(texts, { attested: attestedWord }))
   }
   return repairedTexts.get(key)
-}
-
-/**
- * The article exactly as the PDF's text layer gives it, without the reader's
- * repairs. Verified classroom materials hash this text against the original issue.
- */
-export async function cahiersArticleSource(id) {
-  if (!/^article-[a-f0-9]{14}$/.test(id)) throw new Error('电影手册文章编号无效。')
-  const archive = articleArchive()
-  let offset = 0
-  for (const issue of archive.issues) {
-    const localIndex = issue.articles.findIndex((article) => article.id === id)
-    if (localIndex < 0) {
-      offset += issue.articles.length
-      continue
-    }
-    const indexedArticle = normalizeCahiersArticle(issue.articles[localIndex])
-    let article = indexedArticle
-    try {
-      const path = indexedIssuePath(issue)
-      if (path) {
-        const extracted = await extractCahiersArticleLayout(path, indexedArticle)
-        const detectedSection = extracted.spreads.find((spread) => spread.section)?.section
-        article = {
-          ...indexedArticle,
-          ...(extracted.detectedTitle ? { title: extracted.detectedTitle } : {}),
-          ...(extracted.detectedAuthor ? { author: extracted.detectedAuthor } : {}),
-          ...(!indexedArticle.section && detectedSection ? { section: detectedSection } : {}),
-          spreads: extracted.spreads,
-        }
-      }
-    } catch { /* Fall back to the prebuilt text index when a private PDF is offline or unreadable. */ }
-    return {
-      issue: { id: issue.id, title: issue.title, number: issue.number, documentId: issue.id },
-      article,
-      originalUrl: `/api/library/private/document?id=${encodeURIComponent(issue.id)}`,
-      sequence: { index: offset + localIndex + 1, total: archive.counts.articles },
-    }
-  }
-  throw new Error('没有找到这篇电影手册文章。')
 }
 
 /**

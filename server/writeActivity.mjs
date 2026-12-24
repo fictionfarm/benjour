@@ -60,7 +60,6 @@ export const LEARN_WRITING_GETS = [
  * those that arrive while it runs leave no copy (safeFiles.mjs holdDamagedCopies). They are not refused.
  */
 export const LEARN_READING_GETS = [
-  '/api/listening/daily',
   '/api/listening/catalogue',
   '/api/listening/material',
   '/api/library/cahiers/daily',

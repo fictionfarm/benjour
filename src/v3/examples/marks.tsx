@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react'
-import { frenchSpacing } from '@/lib/frenchSpacing'
+import { frenchSpacing } from '../reading/frenchSpacing'
 import { useSearchParams } from 'react-router-dom'
 import type { Example } from '@/learn/examples.mjs'
 import { sourceKey, type SourceRef } from '@/learn/sourceRef.mjs'

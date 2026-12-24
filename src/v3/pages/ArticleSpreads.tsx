@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { frenchSpacing } from '@/lib/frenchSpacing'
-import { pageParagraphs } from '@/features/seance/readingParagraphs'
+import { frenchSpacing } from '../reading/frenchSpacing'
+import { pageParagraphs } from '../reading/readingParagraphs'
 import { ReadingParagraph } from '../reading/Paragraph'
 import { leadingFurniture } from '../reading/furniture'
 

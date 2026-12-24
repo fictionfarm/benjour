@@ -35,7 +35,6 @@ export class LearnError extends Error {
   }
 }
 
-export const DAILY_MINUTES = [15, 25, 35]
 export const DEFAULT_SETTINGS = {}
 
 /**

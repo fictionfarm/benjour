@@ -1,6 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema'
-import { READING_MODEL } from './readingProvider.mjs'
 import { createProfileKeychain } from './profileKeychain.mjs'
 
 export const CLAUDE_MODEL = 'claude-opus-5-5'
@@ -87,8 +86,6 @@ const defaultKeychain = createClaudeKeychain(process.env.VITEST ? { run: testRun
 export const readClaudeKey = () => defaultKeychain.read()
 /** Resolves `{ profile, shared }` (claudeStatus reads it); generationServicesStatus passes it straight on. */
 export const claudeKeyPresent = () => defaultKeychain.presence()
-export const saveClaudeKey = (key) => defaultKeychain.save(key)
-export const removeClaudeKey = () => defaultKeychain.remove()
 
 const defaultClient = (apiKey) => new Anthropic({ apiKey })
 

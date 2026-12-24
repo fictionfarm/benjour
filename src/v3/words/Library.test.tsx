@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SelectionTranslation } from '@/lib/api'
+import type { SelectionTranslation } from '../reading/types'
 import { validateWordInput, validateWordRecord, type WordRecord } from '@/learn/words.mjs'
 import { frhelperApi, referenceApi, wordsApi } from '../api'
 import { TranslationCard, type TranslateServices } from '../reading/SelectionTranslate'

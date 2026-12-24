@@ -33,7 +33,6 @@ const MAX_PARAGRAPHS = 50_000
 // Paragraph explanations take at most 3000 characters (readingExplain.mjs); longer blocks are cut at sentence ends.
 const PARAGRAPH_SPLIT = 2400
 const BOOK_ID = /^book-[a-f0-9]{16}$/u
-export const BOOK_FORMATS = Object.freeze(['epub', 'txt', 'pdf'])
 
 export class UploadedBookError extends Error {
   constructor(message, statusCode = 422) {

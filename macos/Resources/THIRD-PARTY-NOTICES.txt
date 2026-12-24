@@ -32,16 +32,8 @@ Bundled JavaScript and native dependencies
 The production dependency tree is embedded under
 Contents/Resources/RuntimeApp/node_modules. Package-specific license and
 notice files remain beside their packages. This includes the licenses
-shipped by transcribe-cpp, ggml, Koffi, React, Dexie, Zod, Readability,
-the Anthropic TypeScript SDK, the IBM Plex fonts, Newsreader, and their
-transitive dependencies.
-
-Offline learning library
-------------------------
-
-Parcours bundles Français interactif (COERLL, CC BY 4.0), French OER 3
-(CC BY-NC 4.0 with page-level exceptions), and Project Gutenberg eBook
-#4791. Attribution and exact checksums are stored beside the library files.
+shipped by transcribe-cpp, ggml, Koffi, React, the Anthropic TypeScript
+SDK, the IBM Plex fonts, Newsreader, and their transitive dependencies.
 
 Whisper model files and FFmpeg are not bundled in this application package.
 On macOS, Parcours uses the operating system's Audio File Convert utility

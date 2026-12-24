@@ -42,12 +42,12 @@ describe('an export or a restore under way', () => {
     expect(refusedDuringMaintenance('GET', at('/api/learn/mainline/today'))).toBe(true) // not checked: stays refused
   })
   it('waits for the GETs outside /api/learn/ that read the learn folder, without refusing them', () => {
-    for (const path of ['/api/listening/daily?date=2026-12-06', '/api/listening/catalogue', '/api/listening/material?textbook=x', '/api/library/cahiers/daily?preview=1', '/api/library/imported/magazines/daily?preview=1', '/api/ai/chats', '/api/ai/chats/c1']) {
+    for (const path of ['/api/listening/catalogue', '/api/listening/material?textbook=x', '/api/library/cahiers/daily?preview=1', '/api/library/imported/magazines/daily?preview=1', '/api/ai/chats', '/api/ai/chats/c1']) {
       expect(readsLearnFolder('GET', at(path))).toBe(true)
       expect(refusedDuringMaintenance('GET', at(path))).toBe(false)
     }
     expect(readsLearnFolder('GET', at('/api/listening/edito/audio'))).toBe(false) // a stream that reads no learning record
-    expect(readsLearnFolder('HEAD', at('/api/listening/daily'))).toBe(false)
+    expect(readsLearnFolder('HEAD', at('/api/listening/catalogue'))).toBe(false)
   })
   it('settlesWithin answers false when work runs past the limit', async () => {
     expect(await settlesWithin([Promise.resolve()], 50)).toBe(true)

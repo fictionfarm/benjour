@@ -64,7 +64,7 @@ content/
 
 ### 2.3 学习记录
 
-旧版独立页面与专属样式已删（2026-11-06 用户定，阶段 11b）；新 App 仍由 `src/main.tsx → src/v3/App.tsx` 启动。旧 IndexedDB、1–6 版备份、镜像恢复、迁移与退出前草稿保存保留，抽出的兼容依赖放在 `src/legacy`，不接入当前路由。以下 learn 文件记录不受这次删除影响。
+App 由 `src/main.tsx → src/v3/App.tsx` 启动。更早那一版应用（IndexedDB 档案、1–6 版备份、本机镜像）的代码已在 2026-12-24 全部删除，见 git 历史；以下 learn 文件记录与它无关。
 
 - 继续用 learn 目录下的 JSONL 文件，**只追加不修改**。新增的文件按阶段登记在本节，别的阶段不要动。
 - 每条新记录至少有：`at`（ISO 时间）、`sessionId`、`sourceRef`（指向内容时）、稳定的 `itemId`（指向一道题或一个条目时）。
@@ -165,7 +165,7 @@ interface SelectionPayload {
 | 2 | 教材导入、文字拼接、原文切分、本机识别模块 | `scripts/content/textbooks/`（新）、`scripts/content/ocr/`（新）、`server/textbooks/`（新，只读接口） | 无，和 1 并行 |
 | 3 | 教材阅读器、音频条、视频字幕、图片放大 | `src/v3/textbook/`（新） | 1、2 |
 | 3b | 练习书导入 | `scripts/content/books/`（新） | 2 的识别模块 |
-| v5 外壳 | 左栏任务 + 全局播放器，右边学习区（[design-v5](design-v5.md)）；游戏窗口已去掉（2026-11-05 用户定，阶段 11a 拿掉） | `src/v3/shell/` | 3 |
+| v5 外壳 | 左栏任务 + 全局播放器，右边学习区（界面后来按 2026-12-06 的重设计重做）；游戏窗口已去掉（2026-11-05 用户定，阶段 11a 拿掉） | `src/v3/shell/` | 3 |
 | 4 | 主线进首页（核心一局 + 加练队列），去掉时长选择 | `src/v3/learn/`、`src/v3/pages/Today.tsx` | 2、3 |
 | 5 | 盲听接入教材、练习册、考试音频 | `src/v3/listening/`、`server/listening*` | 2 |
 | 6 | 考试导入、分项练习、模拟考、关卡数据 | `scripts/content/exams/`、`src/v3/exams/`（新） | 2 的识别模块 |

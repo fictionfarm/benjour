@@ -12,13 +12,11 @@
 //      - Origin, when present, must equal the origin the request was addressed to (http://<Host>) or a
 //        trusted origin. "null" (sandboxed frames, file://, opaque redirects) is refused.
 //      - Sec-Fetch-Site, when present, must be same-origin or none (typed URL, native client).
-//        No exception: the Drive OAuth redirect that used to be one is retired (410).
 //
 // Trusted origins: PARCOURS_TRUSTED_ORIGINS (comma separated, loopback http origins only). Only the
 // demo dev page sets it, because its Vite server on another port proxies /api to this service with
 // the browser's Host and Origin unchanged. The macOS app needs none: its page and its API share one
-// origin, and the native sync server (LocalHTTPServer) is a separate Swift service the page calls,
-// not a caller of this one.
+// origin.
 
 const AUTHORITY = /^(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::[0-9]{1,5})?$/u
 const SERIALIZED_ORIGIN = /^http:\/\/(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::[0-9]{1,5})?$/u

@@ -1,5 +1,5 @@
 import { authorLine, statusText, useCatalogItem, type CatalogContents } from '../learn/catalog'
-import { frenchSpacing } from '@/lib/frenchSpacing'
+import { frenchSpacing } from '../reading/frenchSpacing'
 import { Empty } from '../ui/Empty'
 import { CatalogCover } from './LibraryParts'
 import './pages7.css'

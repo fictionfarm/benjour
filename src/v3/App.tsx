@@ -65,13 +65,6 @@ import './words/library.css'
 import './pages/pages5.css'
 import './ui/v8.css'
 
-declare global {
-  interface Window {
-    __parcoursPrepareToQuit?: () => Promise<{ status: 'saved' } | { status: 'failed'; stage: 'draft' | 'mirror' }>
-    __parcoursCancelQuit?: () => void
-  }
-}
-
 /** The Mac app asks before quitting; also flush the current free-reading visit. */
 function QuitHook() {
   const { flush } = useRecords()

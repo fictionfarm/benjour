@@ -195,8 +195,7 @@ describe('10a correction privacy and strict validation', () => {
   const task = { level: 'A1', rung: 2, template: { instruction: '写出要点', length: { unit: 'sentences', min: 3, max: 3 } } }
   const payload = () => taskMarkPayload(task, req, taskFixtureDraft, [{ question: 'Quelle couleur ?', answer: 'Bleue' }])
   it('keeps the approved prompt exact and shares the official 2023 grids, including A2 fallback', async () => {
-    const spec = await readFile(new URL('../docs/tasks/phase10a-stepped-tasks.md', import.meta.url), 'utf8')
-    expect(TASK_SYSTEM).toBe(spec.split('```text\n')[1].split('\n```')[0])
+    expect(TASK_SYSTEM).toBe(await readFile(new URL('../docs/tasks/prompts/task-correction.txt', import.meta.url), 'utf8'))
     expect(taskCriteria('A2')).toEqual(taskCriteria('A1'))
     expect(taskCriteria('B1').map((c) => ({ nameFr: c.nameFr, max: c.maxPoints, values: c.values }))).toEqual(GRIDS.find((g) => g.id === 'b1-b2-2023').exercises[0].criteria)
   })

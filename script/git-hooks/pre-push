@@ -83,7 +83,7 @@ while read -r local_ref local_oid remote_ref remote_oid; do
 done
 
 if [ "$failed" -ne 0 ]; then
-  echo "pre-push：推送已拒绝。先从提交里去掉上面的内容再推；确认是误报时的处理见 README 的「推送前检查」。" >&2
+  echo "pre-push：推送已拒绝。先从提交里去掉上面的内容再推；确认是误报时的处理见 docs/development.md 的「推送前检查」。" >&2
   exit 1
 fi
 exit 0

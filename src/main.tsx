@@ -1,4 +1,4 @@
-import { isMacApp } from '@/lib/platform'
+import { isMacApp } from '@/v3/shell/platform'
 import { mountApp } from '@/v3/appRoot'
 import { fetchJson } from '@/v3/api'
 import type { LearnRecords } from '@/v3/learn/types'

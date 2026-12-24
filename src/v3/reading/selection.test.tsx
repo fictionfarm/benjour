@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testi
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CahiersArticleReading, SelectionTranslation } from '@/lib/api'
+import type { CahiersArticleReading, SelectionTranslation } from './types'
 import { sourceKey } from '@/learn/sourceRef.mjs'
 import { examplesApi, frhelperApi, libraryApi, overridesApi, wordsApi } from '../api'
 import { RecordsContext, type RecordsState } from '../learn/recordsContext'

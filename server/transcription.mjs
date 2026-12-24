@@ -323,36 +323,6 @@ export function cancelModelDownload() {
   return { ...publicDownload(), state: 'cancelling' }
 }
 
-export async function importModelFromRequest(request, modelId, options = {}) {
-  const model = modelDefinition(modelId)
-  const directory = transcriptionModelDirectory(options.directory)
-  ensureDirectory(directory)
-  const target = join(directory, model.fileName)
-  const partPath = `${target}.${randomUUID()}.part`
-  const declaredBytes = Number(request.headers['content-length'])
-  if (Number.isFinite(declaredBytes) && declaredBytes > MAX_MODEL_BYTES) throw new Error('模型文件超过 Parcours 允许的 2.5 GB 上限。')
-  try {
-    await pipeline(
-      request,
-      byteCounter(() => undefined),
-      createWriteStream(partPath, { flags: 'wx', mode: 0o600 }),
-    )
-    const size = validateModelArtifact(partPath)
-    renameSync(partPath, target)
-    if (loadedModelId === modelId) {
-      await enqueueCompute(async () => {
-        loadedModel?.dispose()
-        loadedModel = undefined
-        loadedModelId = undefined
-      })
-    }
-    return { modelId, installed: true, installedBytes: size }
-  } catch (error) {
-    unlinkIfPresent(partPath)
-    throw error
-  }
-}
-
 function decodeWithFfmpeg(audioPath, options = {}) {
   return new Promise((resolveOuter, rejectOuter) => {
     const child = spawn(options.ffmpegPath ?? 'ffmpeg', [

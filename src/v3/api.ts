@@ -9,7 +9,7 @@ import type { WordInput, WordRecord } from '@/learn/words.mjs'
 import type { LookupEvent, WordReview } from '@/learn/wordReviews.mjs'
 import type { TenseReference } from './words/types'
 // The new app's calls to the local service. Nothing here touches the old app's archive.
-import type { CahiersArchiveIndex, CahiersArticleReading, SelectionTranslation } from '@/lib/api'
+import type { CahiersArchiveIndex, CahiersArticleReading, SelectionTranslation } from './reading/types'
 import type { TranslateServices } from './reading/SelectionTranslate'
 import type { Attempt, AudioAnalysis, AudioAnalysisMode, DebateReview, Flag, FluencyInput, FluencyRecord, LearnRecords, LearnSettings, ListeningInput, ListeningRecord, ReadingInput, ReadingRecord, WritingInput, WritingRecord, WritingResult, SpeakingInput, SpeakingRecord, DebateResult } from './learn/types'
 import type { BlindListening, ListeningBook, ListeningQuestions, ListeningRetellFeedback } from './learn/listening'
@@ -235,6 +235,24 @@ const keyApi = (service: KeyedService) => ({
 })
 export const keyApis: Record<KeyedService, ReturnType<typeof keyApi>> = { deepseek: keyApi('deepseek'), claude: keyApi('claude'), openai: keyApi('openai'), gemini: keyApi('gemini') }
 export const claudeApi = keyApis.claude
+
+export interface SpeechStatus {
+  available: boolean
+  message?: string
+  voice: {
+    id: string
+    name: string
+    language: string
+    gender: string
+    sampleRate: number
+    modelBytes: number
+    license: string
+    source: string
+  }
+}
+
+/** Whether the voice model on this Mac is ready (设置 › 语音与朗读). */
+export const speechStatus = () => fetchJson<SpeechStatus>('/api/speech/status')
 
 /** `onDemand`: the learner clicked to hear this text. Only then may the server use Google when it is chosen in
     设置 › 语音与朗读; automatic reading and prefetching leave it out and are read on this Mac. */

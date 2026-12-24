@@ -24,7 +24,7 @@ export async function getReadingCredential() {
   if (pasted) return pasted
   if (process.platform === 'darwin' && !realKeychainBlocked(execFileAsync)) {
     try {
-      // The isolated trial runs with a stand-in HOME; name the real login keychain the way googleDrive.mjs does.
+      // The isolated trial runs with a stand-in HOME; name the real login keychain.
       const loginKeychain = join(userInfo().homedir, 'Library', 'Keychains', 'login.keychain-db')
       const { stdout } = await execFileAsync('/usr/bin/security', [
         'find-generic-password', '-s', 'Parcours DSH DeepSeek API', '-a', 'local-user', '-w',

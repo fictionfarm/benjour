@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', 'artifacts/**', 'tmp/**', 'scripts/question-bank/batch-workflow.js'] },
+  // .claude/worktrees holds whole copies of this repository (one per agent session): linting them too ran out of memory.
+  { ignores: ['dist', 'build/**', 'playwright-report', 'test-results', 'artifacts/**', 'tmp/**', '.claude/**', 'scripts/question-bank/batch-workflow.js'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
     files: ['**/*.{ts,tsx}'],

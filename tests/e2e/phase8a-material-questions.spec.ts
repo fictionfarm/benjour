@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { LearnRecords } from '../../src/v3/learn/types'
 import type { MaterialQuestions } from '../../src/v3/materials/types'
-test.skip(process.env.PARCOURS_MATERIAL_FIXTURE !== '1', '通过 scripts/phase8a/run-e2e.sh 运行自编夹具')
+test.skip(process.env.PARCOURS_MATERIAL_FIXTURE !== '1', '用 pnpm test:e2e:fixtures 运行（自编夹具构建）')
 const evidence = process.env.PARCOURS_MATERIAL_EVIDENCE ?? ''
 function stages() { try { return readFileSync(join(evidence, 'progress.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((line) => (JSON.parse(line) as { stage: string }).stage) } catch { return [] } }
 function calls() { try { return readFileSync(join(evidence, 'model-calls.jsonl'), 'utf8').trim().split('\n').filter(Boolean).length } catch { return 0 } }
@@ -133,6 +133,8 @@ test('阶段 8a OCR 自评、取消、拒绝客户端正文', async ({ page }) =
   await key(page, '看参考答案')
   await expect(page.getByText('参考答案 · 请自行核对')).toBeVisible()
   await key(page, '自评需再练')
+  // The button after a saved answer: until it shows, the record may not be written yet.
+  await expect(page.getByRole('button', { name: /^(?:下一题|查看小结)$/u })).toBeVisible()
   const record = (await records(page)).materialAttempts?.at(-1)
   expect(record).toMatchObject({ accuracy: 'ocr', grading: 'self', selfAssessment: 'again' })
   expect(record).not.toHaveProperty('correct')

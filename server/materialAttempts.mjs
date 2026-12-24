@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { appendFileSafe, ensureDirectory } from './safeFiles.mjs'
 import { join, resolve } from 'node:path'
 

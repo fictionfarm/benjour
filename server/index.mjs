@@ -4,7 +4,6 @@ import { createTasksService } from './tasks.mjs'
 import { recordTaskMaterialOpen } from './taskMaterials.mjs'
 import { createUtilityService, magazineUtilityCatalogue } from './pruning.mjs'
 import { PruningError } from './pruning-store.mjs'
-import { materialWithdrawn, pruningState } from '../src/learn/pruning.mjs'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
@@ -12,10 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { buildEditoFeed, getEditoTranscript, streamEditoAudio, streamEditoDocument } from './edito.mjs'
 import { createEditoTranscriptStore, EditoTranscriptError } from './editoTranscripts.mjs'
-import { getPrivateMaterialCatalog, getPrivateMaterialLesson, PrivateMaterialError, streamPrivateMaterialAudio, streamPrivateMaterialDocument } from './private-materials.mjs'
-import { fetchRfiFeed, fetchRfiTranscript, rfiEpisodeDetails } from './listening.mjs'
-import { fetchPublicArticle } from './library.mjs'
-import { buildDailyListening, DAILY_LISTENING_SOURCES } from './daily-listening.mjs'
+import { fetchRfiTranscript, rfiEpisodeDetails } from './listening.mjs'
 import { listBlindEpisodes, nextBlindListening, withProgrammeLevel, ListeningError } from './blindListening.mjs'
 import { MaterialAttemptError } from './materialAttempts.mjs'
 import { materialQuestions, submitMaterialAttempt } from './materialQuestions.mjs'
@@ -62,12 +58,11 @@ import { claudeRoute } from './claude.mjs'
 import { deepSeekKeyRoute } from './deepseekKey.mjs'
 import { createAiChat, createAiChatRoutes, createAiModels } from './aiChat.mjs'
 import { createEditoGuard } from './editoGuard.mjs'
-import { retiredRoute } from './retiredRoutes.mjs'
 import { staticCandidate } from './staticPath.mjs'
 import { errorStatus, learnerMessage } from './errorStatus.mjs'
-import { localSpeakingFindings, readSpeechBody, speakingFeedback, speakingFollowUp, SpeakingError, transcribeSpeech } from './speaking.mjs'
+import { readSpeechBody, SpeakingError, transcribeSpeech } from './speaking.mjs'
 import { audioAnalysisRoute, AudioAnalysisError, readAnalyzeBody } from './audioAnalysis.mjs'
-import { buildPrivateLibraryCatalog, CAHIERS_ARTICLES_PATH, cahiersArticle, cahiersArticlePaths, cahiersRoots, cahiersIndex, cahiersPageImage, dailyCahiersArticle, streamPrivateDocument } from './private-library.mjs'
+import { CAHIERS_ARTICLES_PATH, cahiersArticle, cahiersArticlePaths, cahiersRoots, cahiersIndex, cahiersPageImage, dailyCahiersArticle } from './private-library.mjs'
 import { askCodexReading, closeCodex, codexStatus } from './codex.mjs'
 import { serverOptions } from './cli.mjs'
 import { armShutdownDeadline } from './shutdownDeadline.mjs'
@@ -77,9 +72,7 @@ import { pipeToResponse } from './streamResponse.mjs'
 import {
   cancelModelDownload,
   closeTranscriptionEngine,
-  importModelFromRequest,
   startModelDownload,
-  transcribeEditoAudio,
   TranscriptionNoSpeechError,
   transcriptionStatus,
 } from './transcription.mjs'
@@ -90,7 +83,6 @@ const { port, host } = serverOptions()
 // Only the demo dev page sets this: its Vite server on another port proxies /api here (see requestOrigin.mjs).
 const trustedOrigins = trustedOriginsFrom(process.env.PARCOURS_TRUSTED_ORIGINS)
 const MAX_BODY_BYTES = 600_000
-const dailyListeningCache = new Map()
 // New issues copied down from Google Drive join the magazine index; only the Mac app writes the learner's real index.
 // Issues are read from the bundled content library (self-use build), Apple Books and the Drive mirror;
 // new ones are indexed into the local private-data index only. The bundled index is read-only and its
@@ -127,20 +119,6 @@ async function bodyJson(request) {
   const raw = await readBodyText(request, MAX_BODY_BYTES)
   if (!raw) return {}
   try { return JSON.parse(raw) } catch { throw new Error('请求不是有效 JSON。') }
-}
-
-async function dailyListeningForDate(date) {
-  const decisions = (await learnStore.records()).pruning
-  const cacheKey = `${date}:${JSON.stringify([...pruningState(decisions).withdrawn])}`
-  const cached = dailyListeningCache.get(cacheKey)
-  if (cached) return cached
-  if (dailyListeningCache.size >= 8) dailyListeningCache.delete(dailyListeningCache.keys().next().value)
-  const pending = buildDailyListening(date, { sources: DAILY_LISTENING_SOURCES.filter((s) => !materialWithdrawn(decisions, 'rfi', s.id)) }).catch((error) => {
-    dailyListeningCache.delete(cacheKey)
-    throw error
-  })
-  dailyListeningCache.set(cacheKey, pending)
-  return pending
 }
 
 const learnStore = createLearnStore()
@@ -467,9 +445,6 @@ async function api(request, response, url) {
   if (url.pathname === '/api/learn/settings' && request.method === 'PUT') {
     json(response, 200, await learnStore.saveSettings(await bodyJson(request))); return true
   }
-  if (url.pathname === '/api/ai/status' && request.method === 'GET') {
-    json(response, 200, await codexStatus()); return true
-  }
   if (url.pathname === '/api/ai/codex/status' && request.method === 'GET') {
     json(response, 200, await codexStatus()); return true
   }
@@ -499,9 +474,6 @@ async function api(request, response, url) {
   if (url.pathname === '/api/ai/codex/reading' && request.method === 'POST') {
     const payload = await bodyJson(request)
     json(response, 200, await askCodexReading(payload.input ?? payload, { effort: payload.reasoningEffort })); return true
-  }
-  if (url.pathname === '/api/ai/key') {
-    json(response, 410, { error: 'Parcours 已改用 Codex 的 ChatGPT 登录，无需 API Key。' }); return true
   }
   if (url.pathname === '/api/transcription/status' && request.method === 'GET') {
     json(response, 200, await transcriptionStatus()); return true
@@ -534,11 +506,6 @@ async function api(request, response, url) {
   if (url.pathname === '/api/transcription/models/download' && request.method === 'DELETE') {
     json(response, 202, { download: cancelModelDownload() }); return true
   }
-  if (url.pathname === '/api/transcription/models/import' && request.method === 'POST') {
-    const modelId = request.headers['x-parcours-model-id']
-    if (typeof modelId !== 'string') throw new Error('缺少要导入的模型版本。')
-    json(response, 201, await importModelFromRequest(request, modelId)); return true
-  }
   if (url.pathname === '/api/learn/folder/reveal' && request.method === 'POST') {
     const payload = await bodyJson(request)
     json(response, 200, await learnFolder.reveal(payload.target ?? 'records')); return true
@@ -546,8 +513,6 @@ async function api(request, response, url) {
   if (url.pathname === '/api/library/cahiers/refresh' && request.method === 'POST') {
     json(response, 200, await refreshCahiersIndexInWorker(cahiersRefreshTarget())); return true
   }
-  const retired = retiredRoute(request.method, url.pathname)
-  if (retired) { json(response, 410, { error: retired }); return true }
   if (url.pathname === '/api/speaking/transcribe' && request.method === 'POST') {
     json(response, 200, await transcribeSpeech(await readSpeechBody(request), { settingsDirectory: learnStore.directory })); return true
   }
@@ -566,14 +531,6 @@ async function api(request, response, url) {
       if (handled) { json(response, handled.status, handled.payload); return true }
     } finally { response.off('close', cancel) }
   }
-  if (url.pathname === '/api/speaking/feedback' && request.method === 'POST') {
-    const payload = await bodyJson(request)
-    const [local, model] = await Promise.all([
-      Promise.resolve(localSpeakingFindings(Array.isArray(payload.segments) ? payload.segments.map(String) : [])),
-      speakingFeedback(payload, { effort: payload.reasoningEffort }),
-    ])
-    json(response, 200, { ...model, localFindings: local }); return true
-  }
   if (url.pathname === '/api/translate/selection' && request.method === 'POST') {
     const payload = await bodyJson(request)
     const controller = new AbortController()
@@ -582,22 +539,6 @@ async function api(request, response, url) {
     try { json(response, 200, await translateSelection(payload, { signal: controller.signal })) }
     finally { response.off('close', cancel) }
     return true
-  }
-  if (url.pathname === '/api/speaking/follow-up' && request.method === 'POST') {
-    const payload = await bodyJson(request)
-    json(response, 200, await speakingFollowUp(payload, { effort: payload.reasoningEffort })); return true
-  }
-  if (url.pathname === '/api/transcription/edito' && request.method === 'POST') {
-    const payload = await bodyJson(request)
-    const result = await transcribeEditoAudio(payload.collection, Number(payload.trackNumber), payload.modelId)
-    json(response, 200, result); return true
-  }
-  if (url.pathname === '/api/listening/feed' && request.method === 'GET') {
-    json(response, 200, { episodes: await fetchRfiFeed() }); return true
-  }
-  if (url.pathname === '/api/listening/daily' && request.method === 'GET') {
-    const date = url.searchParams.get('date') ?? new Date().toISOString().slice(0, 10)
-    json(response, 200, await dailyListeningForDate(date)); return true
   }
   if (url.pathname === '/api/listening/edito/feed' && request.method === 'GET') {
     json(response, 200, buildEditoFeed()); return true
@@ -628,31 +569,8 @@ async function api(request, response, url) {
     const payload = await bodyJson(request)
     json(response, 200, await rfiEpisodeDetails(payload.url)); return true
   }
-  if (url.pathname === '/api/library/article' && request.method === 'POST') {
-    const payload = await bodyJson(request)
-    json(response, 200, await fetchPublicArticle(payload.url)); return true
-  }
   if (url.pathname === '/api/library/edito/document' && ['GET', 'HEAD'].includes(request.method)) {
     streamEditoDocument(request, response, url.searchParams.get('kind') ?? '')
-    return true
-  }
-  if (url.pathname === '/api/library/private/catalog' && request.method === 'GET') {
-    json(response, 200, buildPrivateLibraryCatalog()); return true
-  }
-  if (url.pathname === '/api/library/materials' && request.method === 'GET') {
-    json(response, 200, await getPrivateMaterialCatalog()); return true
-  }
-  if (url.pathname === '/api/library/materials/lesson' && request.method === 'GET') {
-    json(response, 200, await getPrivateMaterialLesson(url.searchParams.get('id') ?? '')); return true
-  }
-  if (url.pathname === '/api/library/materials/audio' && ['GET', 'HEAD'].includes(request.method)) {
-    await streamPrivateMaterialAudio(request, response, url.searchParams.get('id') ?? ''); return true
-  }
-  if (url.pathname === '/api/library/materials/document' && ['GET', 'HEAD'].includes(request.method)) {
-    await streamPrivateMaterialDocument(request, response, url.searchParams.get('id') ?? ''); return true
-  }
-  if (url.pathname === '/api/library/private/document' && ['GET', 'HEAD'].includes(request.method)) {
-    streamPrivateDocument(request, response, url.searchParams.get('id') ?? '')
     return true
   }
   if (url.pathname === '/api/library/cahiers/daily' && request.method === 'GET') {
@@ -727,7 +645,7 @@ const server = createServer(async (request, response) => {
     const message = learnerMessage(error)
     if (error instanceof Error && message !== error.message) console.error(error)
     // Typed errors (the AI services' ClaudeError and GenerationProviderError included) answer with their own status.
-    const status = errorStatus(error, [PruningError, PrivateMaterialError, SpeakingError, AudioAnalysisError, TranslateError, LearnError, LearnFolderError, MaterialAttemptError, WordError, DebateError, WritingCorrectionError, ReadingExplainError, ListeningError, TranscriptionNoSpeechError,
+    const status = errorStatus(error, [PruningError, SpeakingError, AudioAnalysisError, TranslateError, LearnError, LearnFolderError, MaterialAttemptError, WordError, DebateError, WritingCorrectionError, ReadingExplainError, ListeningError, TranscriptionNoSpeechError,
       UploadedBookError, CatalogError, EditoTranscriptError, FolderBusyError])
     json(response, status, { error: message })
   }
@@ -742,7 +660,6 @@ server.listen(port, host, () => {
   if (!dev && process.env.PARCOURS_MAC_APP === '1') {
     // The first reading of 书库 reads every issue's masthead from its PDF (about 2 s): done now, not when the shelf opens (12-14).
     void libraryCatalog.list().catch(() => {})
-    // No Google Drive sync at startup: Drive is not built (its routes answer 410).
     void refreshCahiersIndexInWorker(cahiersRefreshTarget()).catch(() => undefined)
   }
 })

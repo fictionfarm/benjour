@@ -1,7 +1,6 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeAudioToFloat32,
@@ -10,7 +9,6 @@ import {
   continuationStart,
   CONTINUATION_RMS,
   hasGgufMagic,
-  importModelFromRequest,
   joinChunkTranscriptions,
   normalizeTranscriptionResult,
   parseFloat32Wave,
@@ -65,26 +63,16 @@ describe('local transcription service', () => {
     expect(preferredInstalledModelId(directory)).toBe('whisper-large-v3-turbo-q5')
   })
 
-  it('accepts only GGUF model artifacts and imports them into the fixed model directory', async () => {
+  it('accepts only GGUF model artifacts', () => {
     const directory = temporaryDirectory()
+    const model = join(directory, 'model.gguf')
     const payload = Buffer.alloc(1_000_100)
     payload.write('GGUF')
-    const request = Object.assign(Readable.from([payload]), { headers: { 'content-length': String(payload.length) } })
-
-    await expect(importModelFromRequest(request, 'whisper-large-v3-turbo-q5', { directory })).resolves.toMatchObject({
-      modelId: 'whisper-large-v3-turbo-q5', installed: true, installedBytes: payload.length,
-    })
-    const installedPath = join(directory, 'whisper-large-v3-turbo-Q5_K_M.gguf')
-    expect(hasGgufMagic(installedPath)).toBe(true)
-    expect(readFileSync(installedPath).subarray(0, 4).toString('ascii')).toBe('GGUF')
-
+    writeFileSync(model, payload)
+    expect(hasGgufMagic(model)).toBe(true)
     const invalid = join(directory, 'invalid.gguf')
     writeFileSync(invalid, 'not a model')
     expect(hasGgufMagic(invalid)).toBe(false)
-
-    const invalidPayload = Buffer.alloc(1_000_100)
-    const invalidRequest = Object.assign(Readable.from([invalidPayload]), { headers: { 'content-length': String(invalidPayload.length) } })
-    await expect(importModelFromRequest(invalidRequest, 'whisper-large-v3-turbo-q5', { directory })).rejects.toThrow(/不是有效的 GGUF/)
   })
 
   it('pins every model download URL to an upstream commit instead of a branch', () => {
