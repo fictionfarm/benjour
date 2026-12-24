@@ -123,7 +123,9 @@ export function makeSession({ current, records, today, at, candidates, mode = 'c
   const lastHeard = (medium) => Math.max(0, ...(records.mainline ?? []).filter((e) => e.type === 'listened' && e.sourceRef?.id === current.bookId && e.sourceRef.media === medium.id).map((e) => Date.parse(e.at)))
   const replay = [...current.audio].sort((a, b) => lastHeard(a) - lastHeard(b))[0]
   const lastBlind = (medium) => Math.max(0, ...(records.listening ?? []).filter((r) => r.sourceRef?.id === current.bookId && r.sourceRef.media === medium.id).map((r) => Date.parse(r.at)))
-  const blind = mode === 'extra' ? [...current.audio].sort((a, b) => lastBlind(a) - lastBlind(b))[0] : undefined
+  // More practice on the same day goes on with the unit's own pages while it has any (0.9.6): a blind listen to a
+  // track already heard took the place of the pages still unread, so the unit moved two pages a day at most.
+  const blind = mode === 'extra' && !pages.length ? [...current.audio].sort((a, b) => lastBlind(a) - lastBlind(b))[0] : undefined
   const fallback = current.level === 'A1'
     ? replay ? { ...base('input', 'relisten'), bookId: current.bookId, media: [replay], startedAt: at,
       pages: current.inputPages.filter((p) => replay.page === p.page || replay.locations?.some((l) => l.page === p.page)).slice(0, 1) }

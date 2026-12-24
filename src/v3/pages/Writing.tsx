@@ -90,7 +90,7 @@ function WritingEditor({ records, exam, sujetId, back, materialPrompt }: { recor
     if (exam) return SUJETS.find((sujet) => sujet.id === sujetId)
     const prompt = unitPrompt(activity.bookId, activity.unit)
     if (prompt) return { id: activity.task?.itemId ?? `mainline-${activity.bookId}-${activity.unit}-write`, level: activity.level,
-      titleFr: `Unité ${activity.unit}`, consigneFr: prompt.write, consigneZh: '围绕本单元写一段。', angleZh: '', words: WRITING_WORDS[activity.level] }
+      titleFr: `Unité ${activity.unit}`, consigneFr: prompt.write, consigneZh: prompt.writeZh ?? '围绕本单元写一段。', angleZh: '', words: WRITING_WORDS[activity.level] }
     return SUJETS.find((s) => s.id === activity.task?.itemId) ?? nextSujet(records.writing, SUJETS.filter((s) => s.level === activity.level))
   })
   const draftMode = materialPrompt ? 'material' : exam ? 'exam' : activity.context.sourceRef ? 'mainline' : 'daily'

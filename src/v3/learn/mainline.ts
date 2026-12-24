@@ -2,7 +2,7 @@ import { itemExcluded, practiceExclusions, materialWithdrawn } from '@/learn/pru
 import prompts from '../../../content/mainline/prompts.json'
 import { QUANTITIES } from './quantities'
 import { levelOf } from '@/learn/unitSteps.mjs'
-import { unitProgress, type UnitProgress } from '@/learn/mainline.mjs'
+import { listened, unitProgress, viewed, type UnitProgress } from '@/learn/mainline.mjs'
 import type { CoreTask, SessionCandidates, SessionSelection } from '@/learn/coreSession.mjs'
 import type { Textbook } from '../textbook/types'
 import type { Chunk, LearnRecords } from './types'
@@ -20,7 +20,7 @@ import { rotateReviews } from './rotation'
 import { wordReviewItems } from './wordReviews'
 
 export function unitPrompt(bookId: string, unit: string) {
-  const units = prompts.units as Record<string, Record<string, { write: string; speak: string }>>
+  const units = prompts.units as Record<string, Record<string, { write: string; speak: string; writeZh?: string; speakZh?: string }>>
   return units[bookId]?.[unit]
 }
 export function candidatesFor(current: UnitProgress, records: LearnRecords, today: string, mode: 'core' | 'extra' = 'core', chunks: Chunk[] = [], studiedUnits: UnitProgress[] = [], imported: ImportedReadingText[] = []): SessionCandidates {
@@ -75,11 +75,20 @@ export function currentForSession(session: SessionSelection | undefined, books: 
   const unit = book?.units.find((u) => String(u.unit) === session?.sourceRef.unit)
   return book && unit ? unitProgress(book, unit, books, records, BANK) : undefined
 }
-export const taskUrl = (task: CoreTask) => {
+/** The first of a reading task's pages that still has something to do: unread, or with one of the task's tracks unheard.
+    « 开始 » opens there. It used to open the task's first page every time, so a learner who had read and heard it was
+    sent back to it and had to find the next page alone. */
+export function resumePage(task: CoreTask, records: Partial<LearnRecords> | undefined) {
+  if (task.kind !== 'textbook' || !records || !task.bookId) return undefined
+  const bookId = task.bookId
+  return task.pages.find((page) => !viewed(records, bookId, page.page)
+    || task.media.some((medium) => (medium.page === page.page || medium.locations?.some((location) => location.page === page.page)) && !listened(records, bookId, medium.id)))
+}
+export const taskUrl = (task: CoreTask, first = task.pages[0]) => {
   const params = new URLSearchParams({ activity: task.activityId, book: task.sourceRef.id, unit: task.sourceRef.unit ?? '' })
   if (task.kind === 'textbook-listening') return textbookListeningUrl(task.bookId!, task.media[0].id, { mode: 'today', ...Object.fromEntries(params) })
   if (task.kind === 'relisten') params.set('relisten', task.media[0].id)
-  if (task.kind === 'textbook' || task.kind === 'relisten') return task.pages[0] ? `/library/textbooks/${task.bookId}/${task.pages[0].key}?${params}&from=today` : `/library/textbooks/${task.sourceRef.id}`
+  if (task.kind === 'textbook' || task.kind === 'relisten') return first ? `/library/textbooks/${task.bookId}/${first.key}?${params}&from=today` : `/library/textbooks/${task.sourceRef.id}`
   if (task.kind === 'grammar') return `/session?source=today&${params}`
   if (task.kind === 'quiz' || task.kind === 'quiz-review') return `/session?source=${task.kind}&${params}`
   if (task.kind === 'listening') return `/listening?mode=today&source=${task.sourceId}&${params}`

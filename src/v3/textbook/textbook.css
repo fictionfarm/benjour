@@ -28,6 +28,12 @@
 .textbook3-side { width: 180px; flex: none; overflow: auto; padding: 12px; border-left: 1px solid var(--v-line); }
 .textbook3-side h2 { font-size: 14px; margin: 0 0 8px; }
 .textbook3-side .textbook3-media-list { display: block; }
+.textbook3-media-list li { display: flex; align-items: center; gap: 6px; }
+.textbook3-heard { font: var(--type-small); color: var(--ui-muted); white-space: nowrap; }
+.textbook3-today { margin-top: 16px; }
+.textbook3-today ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.textbook3-today li { display: flex; align-items: baseline; gap: 8px; font: var(--type-small); color: var(--ui-muted); }
+.textbook3-today li a[aria-current] { font-weight: 600; }
 .textbook3-warning { margin: 0; padding: 4px 16px; background: var(--v-paper); }
 .textbook3-page-error { position: absolute; inset: auto 0 0; z-index: 4; background: var(--v-paper); color: var(--v-bad); padding: 8px; font-size: 13px; }
 .textbook3-overlay { position: fixed; inset: 16px 16px 16px 224px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 20px; border: 1px solid var(--v-line); background: var(--v-paper); color: var(--v-ink); overscroll-behavior: contain; }

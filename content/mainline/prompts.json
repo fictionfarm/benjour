@@ -1,29 +1,29 @@
 {
-  "source": "Claude 2026-10-29，按 L'atelier A1、A2 各单元标题写的入门输出题。只用于主线核心一局的「输出」；B1、B2 沿用现有题库。",
+  "source": "Claude 2026-10-29，按 L'atelier A1、A2 各单元标题写的入门输出题；2026-12-24 加了每道题的中文（writeZh、speakZh），A1 单元 0 的写作题改成只用问好和报名字。只用于主线核心一局的「输出」；B1、B2 沿用现有题库。",
   "words": { "A1": 40, "A2": 80, "B1": 160, "B2": 250 },
   "speakingSeconds": { "A1": 60, "A2": 120, "B1": 180, "B2": 240 },
   "units": {
     "latelier-a1": {
-      "0": { "write": "Présentez-vous : votre prénom, votre nationalité, votre ville et une langue que vous parlez.", "speak": "Dites bonjour et présentez-vous à la classe." },
-      "1": { "write": "Présentez une personne de votre famille ou un ami : son nom, son âge, sa profession.", "speak": "Qui est-ce ? Décrivez une personne sur une photo de votre téléphone." },
-      "2": { "write": "Écrivez un message à un ami pour proposer une sortie ce week-end.", "speak": "Qu'est-ce que vous aimez faire le week-end ? Pourquoi ?" },
-      "3": { "write": "Décrivez une ville où vous voulez aller cet été et dites pourquoi.", "speak": "Présentez une ville ou un pays que vous connaissez bien : où c'est, comment on y va, ce qu'on y fait." },
-      "4": { "write": "Écrivez votre liste de courses pour la semaine et un menu pour un dîner.", "speak": "Qu'est-ce que vous mangez au petit-déjeuner ? Et le soir ?" },
-      "5": { "write": "Racontez votre dernier week-end au passé composé.", "speak": "Racontez une journée importante de votre vie." },
-      "6": { "write": "Décrivez votre travail ou vos études : vos horaires, vos collègues, ce que vous aimez.", "speak": "Présentez un métier que vous aimez et dites pourquoi." },
-      "7": { "write": "Décrivez votre logement : les pièces, le quartier, ce qui vous plaît ou pas.", "speak": "Vous cherchez un appartement. Décrivez l'appartement idéal." },
-      "8": { "write": "Écrivez un message pour signaler un problème (retard, objet perdu, panne) et demander de l'aide.", "speak": "Vous êtes malade. Appelez votre travail pour l'expliquer." }
+      "0": { "write": "Écrivez un petit dialogue : deux personnes se disent bonjour, demandent et donnent leur prénom, puis se disent au revoir.", "writeZh": "写一段小对话：两个人互相问好，问对方叫什么、说出自己的名字，然后道别。", "speak": "Dites bonjour et présentez-vous à la classe.", "speakZh": "向全班问好，并介绍自己。" },
+      "1": { "write": "Présentez une personne de votre famille ou un ami : son nom, son âge, sa profession.", "writeZh": "介绍一位家人或朋友：姓名、年龄、职业。", "speak": "Qui est-ce ? Décrivez une personne sur une photo de votre téléphone.", "speakZh": "这是谁？描述你手机里一张照片上的人。" },
+      "2": { "write": "Écrivez un message à un ami pour proposer une sortie ce week-end.", "writeZh": "给朋友写一条消息，提议这个周末一起出去。", "speak": "Qu'est-ce que vous aimez faire le week-end ? Pourquoi ?", "speakZh": "你周末喜欢做什么？为什么？" },
+      "3": { "write": "Décrivez une ville où vous voulez aller cet été et dites pourquoi.", "writeZh": "描述一座你今年夏天想去的城市，并说说为什么。", "speak": "Présentez une ville ou un pays que vous connaissez bien : où c'est, comment on y va, ce qu'on y fait.", "speakZh": "介绍一座你熟悉的城市或一个国家：在哪里、怎么去、在那里做什么。" },
+      "4": { "write": "Écrivez votre liste de courses pour la semaine et un menu pour un dîner.", "writeZh": "写下你这一周的购物清单，再写一份晚餐的菜单。", "speak": "Qu'est-ce que vous mangez au petit-déjeuner ? Et le soir ?", "speakZh": "你早餐吃什么？晚上呢？" },
+      "5": { "write": "Racontez votre dernier week-end au passé composé.", "writeZh": "用复合过去时讲讲你上个周末做了什么。", "speak": "Racontez une journée importante de votre vie.", "speakZh": "讲讲你人生中重要的一天。" },
+      "6": { "write": "Décrivez votre travail ou vos études : vos horaires, vos collègues, ce que vous aimez.", "writeZh": "描述你的工作或学业：作息时间、同事，以及你喜欢的地方。", "speak": "Présentez un métier que vous aimez et dites pourquoi.", "speakZh": "介绍一个你喜欢的职业，并说说为什么。" },
+      "7": { "write": "Décrivez votre logement : les pièces, le quartier, ce qui vous plaît ou pas.", "writeZh": "描述你的住处：有哪些房间、所在的街区，哪些地方你喜欢、哪些不喜欢。", "speak": "Vous cherchez un appartement. Décrivez l'appartement idéal.", "speakZh": "你在找房子。描述你理想中的公寓。" },
+      "8": { "write": "Écrivez un message pour signaler un problème (retard, objet perdu, panne) et demander de l'aide.", "writeZh": "写一条消息说明遇到的问题（晚点、丢了东西、出了故障），并请人帮忙。", "speak": "Vous êtes malade. Appelez votre travail pour l'expliquer.", "speakZh": "你生病了。给单位打电话说明情况。" }
     },
     "latelier-a2": {
-      "0": { "write": "Vous commencez une nouvelle vie dans une autre ville. Écrivez à un ami : qu'est-ce qui change ?", "speak": "Parlez d'un nouveau départ dans votre vie." },
-      "1": { "write": "Vous avez une idée pour améliorer votre quartier. Présentez-la et expliquez pourquoi elle est utile.", "speak": "Proposez une idée de sortie à un groupe d'amis et convainquez-les." },
-      "2": { "write": "Répondez à un sondage : comment utilisez-vous votre temps libre ? Donnez des exemples.", "speak": "Un journaliste vous arrête dans la rue. Répondez à ses questions sur vos habitudes." },
-      "3": { "write": "Racontez une information ou une vidéo qui vous a surpris récemment et donnez votre avis.", "speak": "Présentez un réseau social que vous utilisez : avantages et inconvénients." },
-      "4": { "write": "Vous voulez changer quelque chose dans votre vie (travail, ville, habitudes). Expliquez quoi et pourquoi.", "speak": "Comparez votre vie aujourd'hui et il y a cinq ans." },
-      "5": { "write": "Racontez une expérience où vous avez travaillé en équipe. Qu'est-ce qui a bien marché ?", "speak": "Vous faites une activité en groupe (sport, musique, association) ? Dites où vous y allez, avec qui, et ce que vous n'aimez pas." },
-      "6": { "write": "Décrivez un objet, un lieu ou une œuvre que vous trouvez très beau.", "speak": "Présentez un film ou une exposition que vous avez aimé." },
-      "7": { "write": "Racontez un souvenir d'enfance avec un grand-parent ou une personne âgée.", "speak": "Racontez une tradition de votre famille." },
-      "8": { "write": "Écrivez un e-mail poli pour demander un service ou une information.", "speak": "Vous demandez à un voisin de vous aider. Expliquez la situation poliment." }
+      "0": { "write": "Vous commencez une nouvelle vie dans une autre ville. Écrivez à un ami : qu'est-ce qui change ?", "writeZh": "你在另一座城市开始了新生活。给朋友写信：有哪些变化？", "speak": "Parlez d'un nouveau départ dans votre vie.", "speakZh": "谈谈你人生中的一次重新开始。" },
+      "1": { "write": "Vous avez une idée pour améliorer votre quartier. Présentez-la et expliquez pourquoi elle est utile.", "writeZh": "你有一个改善所在街区的想法。介绍这个想法，并说明它为什么有用。", "speak": "Proposez une idée de sortie à un groupe d'amis et convainquez-les.", "speakZh": "向一群朋友提议一次外出活动，并说服他们。" },
+      "2": { "write": "Répondez à un sondage : comment utilisez-vous votre temps libre ? Donnez des exemples.", "writeZh": "回答一份问卷：你怎么安排空闲时间？举几个例子。", "speak": "Un journaliste vous arrête dans la rue. Répondez à ses questions sur vos habitudes.", "speakZh": "一位记者在街上拦住你。回答他关于你日常习惯的问题。" },
+      "3": { "write": "Racontez une information ou une vidéo qui vous a surpris récemment et donnez votre avis.", "writeZh": "讲一条最近让你吃惊的消息或一段视频，并说说你的看法。", "speak": "Présentez un réseau social que vous utilisez : avantages et inconvénients.", "speakZh": "介绍一个你在用的社交网络：优点和缺点。" },
+      "4": { "write": "Vous voulez changer quelque chose dans votre vie (travail, ville, habitudes). Expliquez quoi et pourquoi.", "writeZh": "你想改变生活中的某件事（工作、城市、习惯）。说明是什么、为什么。", "speak": "Comparez votre vie aujourd'hui et il y a cinq ans.", "speakZh": "比较你现在的生活和五年前的生活。" },
+      "5": { "write": "Racontez une expérience où vous avez travaillé en équipe. Qu'est-ce qui a bien marché ?", "writeZh": "讲一次你和别人合作的经历。哪些地方做得好？", "speak": "Vous faites une activité en groupe (sport, musique, association) ? Dites où vous y allez, avec qui, et ce que vous n'aimez pas.", "speakZh": "你参加什么集体活动（运动、音乐、社团）吗？说说去哪里、和谁一起，以及你不喜欢的地方。" },
+      "6": { "write": "Décrivez un objet, un lieu ou une œuvre que vous trouvez très beau.", "writeZh": "描述一件你觉得很美的物品、一个地方或一件作品。", "speak": "Présentez un film ou une exposition que vous avez aimé.", "speakZh": "介绍一部你喜欢的电影或一个展览。" },
+      "7": { "write": "Racontez un souvenir d'enfance avec un grand-parent ou une personne âgée.", "writeZh": "讲一段和祖父母或某位老人有关的童年回忆。", "speak": "Racontez une tradition de votre famille.", "speakZh": "讲讲你家里的一个传统。" },
+      "8": { "write": "Écrivez un e-mail poli pour demander un service ou une information.", "writeZh": "写一封礼貌的电子邮件，请人帮忙或询问信息。", "speak": "Vous demandez à un voisin de vous aider. Expliquez la situation poliment.", "speakZh": "你请邻居帮忙。礼貌地说明情况。" }
     }
   }
 }

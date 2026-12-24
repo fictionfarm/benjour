@@ -60,6 +60,20 @@ describe('open lines determine the core', () => {
     expect(unitFluencyVerbs('latelier-a1', '0')).toEqual(unitSyllabus('latelier-a1', '0').verbs)
   })
 })
+describe('more practice on the same day', () => {
+  it('goes on with the unit\'s unread pages, and turns to a blind listen only once the input is done', () => {
+    const { book, books, records } = setup()
+    visit(book, records, 2)
+    const current = mainlinePosition(books, records).current!
+    const more = makeSession({ current, records, today, at, candidates: candidatesFor(current, records, today, 'extra'), mode: 'extra' })!
+    expect(more.tasks[0]).toMatchObject({ kind: 'textbook', pages: [{ page: book.pages[2].page }, { page: book.pages[3].page }] })
+    visit(book, records, book.pages.length)
+    records.mainline!.push(...book.media.map((medium) => ({ type: 'listened' as const, at, sessionId: 'audio', sourceRef: { ...book.sourceRef, media: medium.id } })))
+    const read = mainlinePosition(books, records).current!
+    const after = makeSession({ current: read, records, today, at, candidates: candidatesFor(read, records, today, 'extra'), mode: 'extra' })!
+    expect(after.tasks[0]).toMatchObject({ kind: 'textbook-listening', pages: [] })
+  })
+})
 describe('A1 completed input fallback', () => {
   it('chooses the least recently heard track and requires a new 80% listened fact after session start', () => {
     const book = fixtureBook('latelier-a1', ['0']), records = emptyRecords()

@@ -2,7 +2,7 @@ import { ReadingTools } from '../reading/ReadingTools'
 import { PageHead } from '../ui/PageHead'
 import { MoreActions } from '../ui/MoreActions'
 import { ProgressWarning } from './ProgressWarning'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BookChrome } from '../reading/ReadingChrome'
 import { useBook } from './context'
@@ -11,10 +11,22 @@ import { PageSurface } from './PageSurface'
 import { DottedWords } from '../reading/DottedWords'
 import { MediaList } from './Textbooks'
 import type { TextbookPage } from './types'
+import { RecordsContext } from '../learn/recordsContext'
+import { TodayPlanContext } from '../learn/useTodayPlan'
+import { listened, viewed } from '@/learn/mainline.mjs'
 
 const PREFERENCE = 'parcours.textbook.spread'
 function savedSpread(): boolean | undefined {
   try { const value = localStorage.getItem(PREFERENCE); return value === 'double' ? true : value === 'single' ? false : undefined } catch { return undefined }
+}
+/** Arrived from 今天's reading: the day's pages, which are read, and how many of their tracks are still to hear. The
+    page itself said none of this (0.9.6): a learner could not tell here when the day's reading was done. */
+function useTodayPages(bookId: string, params: URLSearchParams) {
+  const plan = useContext(TodayPlanContext), records = useContext(RecordsContext)?.records
+  const task = params.get('from') === 'today' ? plan?.tasks.find((entry) => entry.kind === 'textbook' && entry.activityId === params.get('activity')) : undefined
+  if (!task || !records) return undefined
+  return task.pages.map((page) => ({ page, seen: viewed(records, bookId, page.page),
+    left: task.media.filter((medium) => (medium.page === page.page || medium.locations?.some((location) => location.page === page.page)) && !listened(records, bookId, medium.id)).length }))
 }
 function PageReader({ current }: { current: TextbookPage }) {
   const { book } = useBook()
@@ -35,6 +47,7 @@ function PageReader({ current }: { current: TextbookPage }) {
   const replay = book.media.find((medium) => medium.id === params.get('relisten') && medium.kind === 'audio')
   const nearby = replay ? [replay] : sideMedia(book, group)
   const back = turnPage(book.pages, current.key, double, -1), forward = turnPage(book.pages, current.key, double, 1)
+  const todayPages = useTodayPages(book.id, params)
   const go = (page?: TextbookPage) => { if (page) void navigate(`${pageUrl(book.id, page.key)}${params.size ? `?${params}` : ''}`) }
   useLayoutEffect(() => {
     const element = viewport.current
@@ -90,15 +103,22 @@ function PageReader({ current }: { current: TextbookPage }) {
     <ReadingTools key={current.key} root={viewport} />
     <ProgressWarning />
     {jumpError && <p id="textbook-page-error" className="error3 textbook3-warning" role="alert">{jumpError}</p>}
-    <div className={`textbook3-reading-area${nearby.length ? ' has-media' : ''}`}>
+    <div className={`textbook3-reading-area${nearby.length || todayPages ? ' has-media' : ''}`}>
       <div className={`textbook3-viewport${zoom ? ' is-zoomed' : ''}`} ref={viewport} tabIndex={0} aria-label="教材翻页区">
         <div className="textbook3-spread" style={{ width: group.reduce((n, p) => n + p.width * scale, 0) + (group.length - 1) * 16, height: Math.max(...group.map((p) => p.height)) * scale }}>
           {/* The text layer's words already kept on this Mac are dotted; nothing is asked of a model. */}
           <DottedWords>{[...group, ...(forward ? [forward] : [])].map((page) => <PageSurface key={page.key} page={page} scale={scale} active={group.some((visible) => visible.key === page.key)} />)}</DottedWords>
         </div>
       </div>
-      {nearby.length > 0 && <aside className="textbook3-side" aria-label="本页和本单元媒体">
+      {(nearby.length > 0 || todayPages) && <aside className="textbook3-side" aria-label="本页和本单元媒体">
         {nearby.length > 0 && <><h2>音频与视频</h2>{replay && <p className="note3">听到 80% 完成输入</p>}<MediaList media={nearby} page={current.page ?? undefined} /></>}
+        {todayPages && <section className="textbook3-today" aria-label="今天这一局的输入">
+          <h2>今天这一局</h2>
+          <ul>{todayPages.map(({ page, seen, left }) => <li key={page.key}>
+            <Link to={`${pageUrl(book.id, page.key)}?${params}`} aria-current={group.some((visible) => visible.key === page.key) ? 'page' : undefined}>p.{page.page}</Link>
+            <span>{!seen ? '未读' : left > 0 ? `还有 ${left} 条没听` : '✓ 读完听完'}</span></li>)}</ul>
+          {todayPages.every((row) => row.seen && row.left === 0) && <Link className="btn3 small" to="/">回到今天</Link>}
+        </section>}
       </aside>}
     </div>
   </div>

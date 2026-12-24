@@ -6,7 +6,7 @@ import { localDate } from './schedule'
 import { BANK } from './bank'
 import { exercisePool } from '@/learn/unitExercises.mjs'
 import { writingReviewItems } from './writing'
-import { candidatesFor, currentForSession, taskDescription, taskNames, taskUrl } from './mainline'
+import { candidatesFor, currentForSession, resumePage, taskDescription, taskNames, taskUrl } from './mainline'
 import type { LearnRecords } from './types'
 import type { Textbook } from '../textbook/types'
 import { chunkCatalogue, planChunks } from './chunks'
@@ -50,7 +50,7 @@ export function calculateTodayPlan(records: LearnRecords | undefined, today: str
     const stepId = task.kind === 'quiz' || task.kind === 'quiz-review' ? 'quiz' as const : task.line
     const step = current?.steps.find((entry) => entry.id === stepId)
     const advances = !step || !['complete', 'not-applicable'].includes(step.status)
-    return { ...task, id: task.line, name: stepId === 'quiz' ? '单元测验' : taskNames[task.line], stepId, advances, done: Boolean(task.done), to: taskUrl(task), available, locked,
+    return { ...task, id: task.line, name: stepId === 'quiz' ? '单元测验' : taskNames[task.line], stepId, advances, done: Boolean(task.done), to: taskUrl(task, resumePage(task, records) ?? task.pages[0]), available, locked,
       dueChunks: task.kind === 'retell' ? dueChunks : 0,
       description: taskDescription(task, task.reviewIds.flatMap((id) => exerciseLevels.get(id) ?? [])), saved: task.kind === 'quiz' || task.kind === 'quiz-review' || (records.mainline?.some((e) => e.type === 'session-started' && e.tasks.some((t) => t.activityId === task.activityId)) ?? false) }
   })

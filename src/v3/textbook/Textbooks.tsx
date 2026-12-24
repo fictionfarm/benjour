@@ -1,5 +1,5 @@
 import { ProgressWarning } from './ProgressWarning'
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FileText, SpeakerHigh, VideoCamera } from '@phosphor-icons/react'
 import { useBook } from './context'
@@ -7,15 +7,19 @@ import { mediaLabel, pageRange, pagesIn, pageUrl, unpagedMedia } from './model'
 import type { Medium, Section, Textbook, Unit } from './types'
 import { UnitSteps } from './UnitSteps'
 import { unitStepLinks } from './unitStepLinks'
-import { useRecords } from '../learn/recordsContext'
+import { RecordsContext, useRecords } from '../learn/recordsContext'
+import { listened } from '@/learn/mainline.mjs'
 import { useTodayPlan } from '../learn/useTodayPlan'
 import '../pages/tools7.css'
 import './contents7.css'
 
 export function MediaList({ media, page }: { media: Medium[]; page?: number }) {
-  const { play } = useBook()
+  const { play, book } = useBook()
+  // A track heard to its 80% is marked, so the list shows what is left on the page (0.9.6).
+  const records = useContext(RecordsContext)?.records
   return <ul className="textbook3-media-list">{media.map((medium) => <li key={medium.id}>
     <button type="button" className="btn3 quiet" onClick={(event) => play(medium, event.currentTarget, medium.locations.find((location) => location.page === page)?.page ?? medium.page ?? medium.locations.find((location) => location.page != null)?.page ?? undefined)}>播放 {mediaLabel(medium)}</button>
+    {medium.kind === 'audio' && records && listened(records, book.id, medium.id) && <span className="textbook3-heard">已听</span>}
   </li>)}</ul>
 }
 /* 课本目录 (2026-12-14), on the tool frame (tools7.css). Left: the units, each with how far it has been

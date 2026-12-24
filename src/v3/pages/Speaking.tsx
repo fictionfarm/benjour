@@ -71,7 +71,7 @@ function SpeakingRunner({ records, today, materialPrompt }: { records: LearnReco
     if (materialPrompt) return { id: materialPrompt.id, level: materialPrompt.level, titleFr: materialPrompt.material.label,
       textFr: materialPrompt.evidence.join('\n'), questionFr: materialPrompt.questionFr, questionZh: materialPrompt.explanationZh, anglesZh: materialPrompt.anglesZh }
     const prompt = today || activity.context.sourceRef ? unitPrompt(activity.bookId, activity.unit) : undefined
-    if (prompt) return { id: activity.task?.itemId ?? `mainline-${activity.bookId}-${activity.unit}-speak`, level: activity.level, titleFr: `Unité ${activity.unit}`, textFr: prompt.speak, questionFr: prompt.speak, questionZh: '用本单元学过的表达说一次。', anglesZh: [] }
+    if (prompt) return { id: activity.task?.itemId ?? `mainline-${activity.bookId}-${activity.unit}-speak`, level: activity.level, titleFr: `Unité ${activity.unit}`, textFr: prompt.speak, questionFr: prompt.speak, questionZh: prompt.speakZh ? `${prompt.speakZh}用本单元学过的表达说一次。` : '用本单元学过的表达说一次。', anglesZh: [] }
     return SPEAKING_DOCUMENTS.find((d) => d.id === activity.task?.itemId) ?? nextSpeakingDocument(records.speaking, today ? SPEAKING_DOCUMENTS.filter((d) => d.level === activity.level) : SPEAKING_DOCUMENTS) ?? (today ? undefined : SPEAKING_DOCUMENTS[0])
   })
   // The live examiner is told which material this is; the server looks the text up itself (server/speakingLive.mjs):
