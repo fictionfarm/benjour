@@ -118,7 +118,7 @@ describe('writing flow', () => {
     await submit()
     expect(writingApi.correct).toHaveBeenCalledWith(expect.stringContaining('Niveau A1, environ 40 mots'), text, false, 'medium', expect.any(AbortSignal))
     expect(vi.mocked(writingApi.correct).mock.calls[0][0]).not.toContain(DAILY_WRITING_REQUIREMENT)
-    expect(vi.mocked(writingApi.correct).mock.calls[0][0]).toContain('Présentez-vous')
+    expect(vi.mocked(writingApi.correct).mock.calls[0][0]).toContain('Écrivez un petit dialogue')
     expect(screen.getByRole('heading', { name: '批改结果' })).toHaveFocus()
     expect(screen.getAllByText('一段仿写不要求')).toHaveLength(2)
     expect([...document.querySelectorAll('.writing3-text mark')].map((mark) => mark.textContent)).toEqual(['allé', 'sont'])
