@@ -27,3 +27,4 @@ html:root .app3 .main3 .session5 .prompt3 .is-answer { opacity: 1; color: var(--
 html:root .app3 .main3 .session5 .flag3 { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
 html:root .app3 .main3 .page3.session5 .flag3 textarea { min-height: 56px; }
 html:root .app3 .main3 .session5 .writing3-review h2 { margin-bottom: var(--s-2); }
+html:root .app3 .main3 .session5 .prompt3 .session5-other-blanks { display: block; margin-top: 10px; color: var(--ui-muted); font: var(--type-small); }

@@ -254,6 +254,9 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
   const [before, rawAfter = ''] = item.prompt.split('___')
   const shownAnswer = result && !result.correct ? item.answer : response
   const after = afterBlank(rawAfter, shownAnswer || item.answer)
+  // A book sentence with several blanks is one item a blank: the others stand as « … » (0.9.6: with a single field and
+  // bare dots a learner could not tell which gap was asked, nor that the dots were gaps at all).
+  const otherBlanks = item.source === 'books' && item.type === 'cloze' ? (item.prompt.match(/(?<![^\s(«])…(?![^\s.,;:!?)»])/gu) ?? []).length : 0
   const insert = (character: string) => {
     const field = input.current
     if (!field) return
@@ -325,6 +328,7 @@ function Runner({ records, source, quiz }: { records: LearnRecords; source: Sess
               onChange={(event) => setResponse(event.target.value)} onKeyDown={keyDown} autoComplete="off" spellCheck={false} />
             {after}
             {item.hint && <span className="hint" lang="zh">（{item.hint}）</span>}
+            {otherBlanks > 0 && <span className="session5-other-blanks" lang="zh">这一句有 {otherBlanks + 1} 处空，这道题只填输入框这一处；「…」是别的空，另外出题。</span>}
           </p>
         ) : (
           <>

@@ -91,6 +91,8 @@ describe('accepted mistakes and review sentences', () => {
     expect(item.source).toBe('你写过的句子')
     expect(correctedSentence(item)).toBe('Hier, je pensais au cinéma. ')
     expect(grade(item, 'JE PENSAIS')).toEqual({ correct: true })
+    expect(grade(item, 'Hier, je pensais au cinéma.')).toEqual({ correct: true })
+    expect(grade(item, 'Hier, je pense au cinéma.')).toEqual({ correct: false })
     expect(grade({ ...item, answer: 'étais' }, 'etais')).toEqual({ correct: false, nearMiss: 'accents' })
     expect(grade(item, 'je pense')).toEqual({ correct: false })
   })

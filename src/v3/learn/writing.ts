@@ -85,7 +85,10 @@ export function writingReviewItems(records: WritingRecord[]): BankItem[] {
       const end = last ? last.index + last.segment.length : record.text.length
       const id = writingReviewId(record, range.index, correction)
       items.set(id, { id, point: 'writing', level: SUJETS.find((sujet) => sujet.id === record.sujetId)?.level ?? (record.sourceRef?.id === 'latelier-a1' ? 'A1' : record.sourceRef?.id === 'latelier-a2' ? 'A2' : 'B1'), type: 'correction',
-        prompt: record.text.slice(start, end), hint: '把标出的部分改对', answer: correction.corrected, accept: [],
+        // The whole sentence put right is an answer too (0.9.6): the page shows it as the key, and a learner who typed
+        // exactly that was marked wrong.
+        prompt: record.text.slice(start, end), hint: '把标出的部分改对', answer: correction.corrected,
+        accept: [record.text.slice(start, range.start) + correction.corrected + record.text.slice(range.end, end)],
         explanationZh: correction.explanationZh, source: '你写过的句子', sourceRef: record.sourceRef ?? { kind: 'free', id: 'writing-corrections', label: '习作改错句' },
         correction: { start: range.start - start, end: range.end - start, availableOn: localDate(record.at) } })
     }

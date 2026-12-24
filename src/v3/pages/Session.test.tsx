@@ -167,6 +167,15 @@ it.each(['cloze', 'sentence'] as const)('renders book context and examples but n
   } finally { remove() }
 })
 
+it('a book sentence with several blanks says which one is asked', () => {
+  const [question] = adaptBooks([{ ...authoredBooks[0], type: 'cloze', answers: ['la'], prompt: 'Mina pose … lampe sur ___ table… et sourit.', context: [] } as BookItem], { level: 'A1' })
+  const remove = registerUnitExerciseSource('authored-books', () => [question])
+  try {
+    open(6)
+    // One standing « … » is another blank; the dots closing « table… » are punctuation.
+    expect(screen.getByText('这一句有 2 处空，这道题只填输入框这一处；「…」是别的空，另外出题。')).toBeVisible()
+  } finally { remove() }
+})
 it('announces frozen review rotation and retains the original owner on both first answer and retry', async () => {
   const [question] = adaptAcfle([{ ...(authored[1] as AcfleItem), prompt: 'Nora {{1}} ici.', answers: [['habite']], blanks: 1 }], { level: 'A1' })
   const remove = registerUnitExerciseSource('rotation-ui-fixture', () => [question])
